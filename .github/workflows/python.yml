@@ -26,6 +26,7 @@ jobs:
   compatibility:
     name: Python 3.10 core
     runs-on: ubuntu-24.04
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
         with:
@@ -57,6 +58,7 @@ jobs:
   full:
     name: Python 3.13 full
     runs-on: ubuntu-24.04
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
         with:

@@ -55,21 +55,28 @@ def test_fork_keeps_the_connections_of_other_threads(archive: Path) -> None:
     parent = engine.open_reader()
     opened = threading.Event()
     done = threading.Event()
+    errors: list[BaseException] = []
 
     def hold() -> None:
-        dataset.read()
-        opened.set()
-        done.wait()
+        try:
+            dataset.read()
+        except BaseException as error:
+            errors.append(error)
+        finally:
+            opened.set()
+        done.wait(60)
 
     thread = threading.Thread(target=hold)
     thread.start()
     try:
-        opened.wait()
+        assert opened.wait(30), "the reading thread never finished its read"
+        if errors:
+            raise errors[0]
         # The child frees the locals of this thread while it starts.
         assert _run_forked(_read_in_child, dataset, parent) == 0
     finally:
         done.set()
-        thread.join()
+        thread.join(30)
 
 
 def test_reader_keeps_utc_offline(archive: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

@@ -246,7 +246,8 @@ def test_local_archive_extraction_survives_close(tmp_path: Path, collection: tac
 def test_concurrent_downloads_leave_one_valid_entry(
     tmp_path: Path, cache_dir: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    barrier = threading.Barrier(2)
+    # A timeout breaks the barrier if the other download fails instead of waiting forever.
+    barrier = threading.Barrier(2, timeout=30)
     download = cache._download
 
     def synchronized(url: str, target: Path) -> None:

@@ -95,6 +95,7 @@ include = ["taco/**", "tests/**", "examples/**", "hatch_build.py", "LICENSE", "R
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-q --strict-config --strict-markers"
+faulthandler_timeout = 300
 filterwarnings = ["error"]
 xfail_strict = true
 markers = ["integration: exercises installed optional runtimes with real files"]
