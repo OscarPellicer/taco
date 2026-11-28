@@ -426,3 +426,44 @@ def test_collection_wraps_model_serialization_errors(collection: taco.Collection
 
     with pytest.raises(CollectionError, match=r"group 'values'.*JSON serializable"):
         collection.replace(values=Values(value=object()))
+
+
+def _tasks_dataset(tmp_path: Path, tasks: list[str]) -> Path:
+    value = taco.Collection(
+        contract=taco.Contract(structure=["image.tif"]),
+        id="tasks",
+        description="Tasks",
+        licenses=["MIT"],
+        providers=["me"],
+        tasks=tasks,
+    )
+    path = tmp_path / "dataset"
+    with taco.open_writer(value, path) as writer:
+        writer.add(taco.Sample(id="a", assets=[taco.Asset(b"x", path="image.tif")]))
+        writer.run()
+    return path
+
+
+@pytest.mark.parametrize(
+    "task",
+    [
+        "oriented-object-detection",
+        "change-captioning",
+        "counting",
+        "visual-question-answering",
+        "visual-grounding",
+        "referring-segmentation",
+    ],
+)
+def test_recognized_tasks_validate_without_a_warning(tmp_path: Path, task: str) -> None:
+    report = taco.validate(_tasks_dataset(tmp_path, [task]))
+    assert report.ok
+    assert not [issue for issue in report.warnings if issue.code == "tasks"]
+
+
+def test_unknown_tasks_only_warn(tmp_path: Path) -> None:
+    report = taco.validate(_tasks_dataset(tmp_path, ["counting", "telepathy"]))
+    assert report.ok
+    assert [issue.message for issue in report.warnings if issue.code == "tasks"] == [
+        "unrecognized task types ['telepathy']"
+    ]

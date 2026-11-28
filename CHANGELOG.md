@@ -6,6 +6,12 @@ JavaScript reader are documented here. The format follows
 
 ## Unreleased
 
+### Added
+
+- Six recognized task names: `oriented-object-detection`, `change-captioning`,
+  `counting`, `visual-question-answering`, `visual-grounding` and
+  `referring-segmentation`. The specification now lists every recognized task.
+
 ## 0.15.0 - 2026-11-27
 
 ### Added
