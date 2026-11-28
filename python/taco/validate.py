@@ -18,7 +18,15 @@ from .container.view import DatasetView, open_view
 from .contract.collection import KNOWN_TASKS, Extent
 from .contract.contract import CHILDREN_LEVEL, SAMPLE_ID, SAMPLE_LEVEL, Contract
 from .contract.extension import CollectionSummary
-from .contract.extension_registry import OWNERS, checks, schema, unbundled, used_builtins, used_namespaces
+from .contract.extension_registry import (
+    OWNERS,
+    SUPPORTED_OWNERS,
+    checks,
+    schema,
+    unbundled,
+    used_builtins,
+    used_namespaces,
+)
 from .contract.naming import (
     COLLECTION_FILENAME,
     CURRENT_ID,
@@ -185,7 +193,7 @@ def _check_extensions(dataset: DatasetView, collector: _Collector) -> None:
         collector.error("extensions", f"taco:extensions lists TACO extensions that are not bundled: {missing}")
     for namespace in sorted(used_namespaces(document)):
         owner = OWNERS.get(namespace)
-        if owner is not None and owner not in listed:
+        if owner is not None and set(listed).isdisjoint(SUPPORTED_OWNERS[namespace]):
             collector.error("extensions", f"{namespace} fields need {owner} in taco:extensions")
     unknown = [identifier for identifier in listed if schema(identifier) is None and identifier not in missing]
     if unknown:

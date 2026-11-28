@@ -63,6 +63,7 @@
         <li><a href="../../spec/extensions/instrument.html">Instrument</a></li>
         <li><a href="../../spec/extensions/labels.html" class="here" aria-current="page">Labels</a></li>
         <li><a href="../../spec/extensions/ml.html">ML</a></li>
+        <li><a href="../../spec/extensions/scientific.html">Scientific</a></li>
       </ol>
     </nav>
 
@@ -70,14 +71,14 @@
       <h1>Labels Extension</h1>
 <ul class="list">
 <li><strong>Title:</strong> Labels</li>
-<li><strong>Identifier:</strong> <code>https://asterisk.coop/taco/spec/extensions/labels/v1.0.0/schema.json</code></li>
+<li><strong>Identifier:</strong> <code>https://asterisk.coop/taco/spec/extensions/labels/v1.1.0/schema.json</code></li>
 <li><strong>Namespace:</strong> <code>labels</code></li>
 <li><strong>Scope:</strong> Collection</li>
 <li><strong>Maturity:</strong> Pilot</li>
 <li><strong>Owner:</strong> Asterisk Labs</li>
 </ul>
-<p><a href="labels/v1.0.0/schema.json">JSON Schema</a> · <a href="labels/examples/COLLECTION.json">Example</a></p>
-<p>This extension stores the class name of each value in a file, such as a segmentation mask.</p>
+<p><a href="labels/v1.1.0/schema.json">JSON Schema</a> · <a href="labels/examples/COLLECTION.json">Example</a> · <a href="labels/v1.0.0/schema.json">Version 1.0.0</a></p>
+<p>This extension names the codes in a file or metadata column. Version 1.1.0 adds column labels and a required description for each class. Version 1.0.0 used plain names for file codes.</p>
 <h2 class="part" id="collection-fields">Collection fields</h2>
 <table class="spec">
 <thead>
@@ -91,20 +92,58 @@
 <tr>
 <td><code>labels:files</code></td>
 <td>object</td>
-<td>For each structure declaration, its values and their class names</td>
+<td>For each structure declaration, its values and their classes</td>
+</tr>
+<tr>
+<td><code>labels:columns</code></td>
+<td>object</td>
+<td>For each metadata field, its values and their classes</td>
 </tr>
 </tbody>
 </table>
-<pre><code class="language-json">&quot;labels:files&quot;: {&quot;mask.tif&quot;: {&quot;0&quot;: &quot;clear&quot;, &quot;1&quot;: &quot;thick_cloud&quot;, &quot;2&quot;: &quot;thin_cloud&quot;, &quot;3&quot;: &quot;shadow&quot;, &quot;255&quot;: &quot;unlabeled&quot;}}
+<pre><code class="language-json">&quot;labels:files&quot;: {
+  &quot;mask.tif&quot;: {
+    &quot;0&quot;: {&quot;name&quot;: &quot;clear&quot;, &quot;description&quot;: &quot;No clouds or shadows&quot;},
+    &quot;1&quot;: {&quot;name&quot;: &quot;thick_cloud&quot;, &quot;description&quot;: &quot;Opaque clouds that hide the surface&quot;},
+    &quot;255&quot;: {&quot;name&quot;: &quot;unlabeled&quot;, &quot;description&quot;: &quot;Pixels the annotators did not label&quot;}
+  }
+},
+&quot;labels:columns&quot;: {
+  &quot;scene:category&quot;: {
+    &quot;0&quot;: {&quot;name&quot;: &quot;forest&quot;, &quot;description&quot;: &quot;More than 60% tree cover&quot;},
+    &quot;1&quot;: {&quot;name&quot;: &quot;urban&quot;, &quot;description&quot;: &quot;Dense urban fabric, more than 80% sealed&quot;}
+  }
+}
 </code></pre>
-<p>Every key of <code>labels:files</code> MUST be a declaration in <code>taco:structure</code>. Codes are non-negative integers written as JSON keys, and names are non-empty strings. Names MUST NOT repeat within a file. Codes need not be contiguous. There is no special ignore value. A code to be ignored gets a name like any other, such as <code>unlabeled</code>.</p>
+<p>A dataset MUST store <code>labels:files</code>, <code>labels:columns</code>, or both, and neither may be empty.</p>
+<p>Codes are non-negative integers written as JSON keys and need not be contiguous. Each code maps to a class with exactly two non-empty strings: <code>name</code> and <code>description</code>. Names MUST NOT repeat within a file or column. There is no special ignore value. A code to be ignored gets a class like any other, such as <code>unlabeled</code>.</p>
+<p>Every key of <code>labels:files</code> MUST be a declaration in <code>taco:structure</code>. The file contents are not checked.</p>
+<p>Every key of <code>labels:columns</code> MUST be a field in <code>taco:metadata</code>. It may occur at more than one level; its codes have the same meaning at each. Each column MUST store integers or lists of integers, such as <code>list&lt;uint8&gt;</code>. Every non-null code MUST have a class. <code>taco.validate()</code> checks the stored rows.</p>
 <h2 class="part" id="level-fields">Level fields</h2>
 <p>None.</p>
 <h2 class="part" id="writer">Writer</h2>
-<pre><code class="language-python">from taco.extensions.collection.labels import Labels
+<pre><code class="language-python">from taco.extensions.collection.labels import Label, Labels
 
-taco.Collection(..., labels=Labels(files={&quot;mask.tif&quot;: {0: &quot;clear&quot;, 1: &quot;cloud&quot;, 255: &quot;unlabeled&quot;}}))
+taco.Collection(
+    ...,
+    labels=Labels(
+        files={
+            &quot;mask.tif&quot;: {
+                0: Label(&quot;clear&quot;, &quot;No clouds or shadows&quot;),
+                1: Label(&quot;thick_cloud&quot;, &quot;Opaque clouds that hide the surface&quot;),
+                255: Label(&quot;unlabeled&quot;, &quot;Pixels the annotators did not label&quot;),
+            }
+        },
+        columns={
+            &quot;scene:category&quot;: {
+                0: Label(&quot;forest&quot;, &quot;More than 60% tree cover&quot;),
+                1: Label(&quot;urban&quot;, &quot;Dense urban fabric, more than 80% sealed&quot;),
+            }
+        },
+    ),
+)
 </code></pre>
+<p>The 1.1.0 writer requires a <code>Label</code> for each code. Existing 1.0.0 datasets with plain names remain valid.</p>
 
     </article>
 

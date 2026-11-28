@@ -13,12 +13,16 @@ JavaScript reader are documented here. The format follows
 - Six recognized task names: `oriented-object-detection`, `change-captioning`,
   `counting`, `visual-question-answering`, `visual-grounding` and
   `referring-segmentation`. The specification now lists every recognized task.
+- Labels 1.1.0 adds `labels:columns` for integer metadata fields, including
+  lists of codes. `taco.validate()` reports codes missing from the label map.
 
 ### Changed
 
 - The `scientific` namespace now belongs to the scientific extension. A dataset
   that used `scientific:` fields as its own namespace must follow the extension,
   and `taco.validate()` reports any other key.
+- Labels 1.1.0 stores `Label(name, description)` objects instead of plain names
+  for file codes. The published 1.0.0 schema remains available for existing datasets.
 
 ## 0.15.0 - 2026-11-27
 

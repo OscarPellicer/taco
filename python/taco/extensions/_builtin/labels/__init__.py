@@ -1,8 +1,8 @@
 """Labels extension."""
 
 from .checks import check_dataset
-from .models import Labels
+from .models import Label, Labels
 
 MODELS: dict[str, type] = {}
 
-__all__ = ["MODELS", "Labels", "check_dataset"]
+__all__ = ["MODELS", "Label", "Labels", "check_dataset"]

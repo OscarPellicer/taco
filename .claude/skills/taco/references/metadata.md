@@ -185,6 +185,8 @@ a profile appears at several levels, the shallowest owns `extent`.
 ## Collection metadata
 
 ```python
+from taco.extensions.collection.labels import Label
+
 collection = taco.Collection(
     contract=contract,
     id="cloud-segmentation",          # no '/', '\', ':' or NUL; non-empty
@@ -196,7 +198,13 @@ collection = taco.Collection(
     curators=[{"name": "Cesar Aybar", "email": "cesar@asterisk.coop"}],
     keywords=["clouds"],
     extensions=["https://example.com/quality/v1.0.0/schema.json"],
-    labels=taco.extensions.collection.labels.Labels(files={"mask.tif": {0: "clear", 1: "cloud", 2: "shadow"}}),
+    labels=taco.extensions.collection.labels.Labels(
+        files={"mask.tif": {
+            0: Label("clear", "No clouds"),
+            1: Label("cloud", "Clouds"),
+            2: Label("shadow", "Cloud shadows"),
+        }}
+    ),
     source={"sensor": "Sentinel-2"},
     poi={"category": "volcano", "catalog": "Wikidata"},
 )

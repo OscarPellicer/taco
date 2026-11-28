@@ -406,7 +406,7 @@ def _reject_unbundled(extensions: Sequence[str]) -> None:
     if missing:
         raise CollectionError(
             f"taco:extensions lists TACO extensions that are not bundled: {missing}. "
-            f"The bundled TACO extensions are {sorted(builtin.identifier for builtin in BUILTINS.values())}"
+            f"The bundled TACO extensions are {sorted(identifier for builtin in BUILTINS.values() for identifier in builtin.identifiers)}"
         )
 
 

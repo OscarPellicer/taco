@@ -3,14 +3,35 @@ from __future__ import annotations
 import re
 from collections.abc import Mapping
 from numbers import Integral
-from typing import TYPE_CHECKING, Any, ClassVar
+from typing import TYPE_CHECKING, Annotated, Any, ClassVar
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_serializer
+import pyarrow as pa
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    StringConstraints,
+    ValidationInfo,
+    field_validator,
+    model_serializer,
+    model_validator,
+)
+from pydantic.dataclasses import dataclass
+
+from ....contract.types import parse_type
 
 if TYPE_CHECKING:  # pragma: no cover - typing only
     from ....contract.contract import Contract
 
 _CODE = re.compile(r"0|[1-9][0-9]*")
+_Text = Annotated[str, StringConstraints(pattern=r"\S")]
+
+
+@dataclass(frozen=True, config=ConfigDict(extra="forbid"))
+class Label:
+    """A class name and its description, both non-empty."""
+
+    name: _Text
+    description: _Text
 
 
 def _parse_code(value: object) -> int | None:
@@ -24,11 +45,85 @@ def _parse_code(value: object) -> int | None:
     return None
 
 
-class Labels(BaseModel):
-    """The class name of each value in a file.
+def _normalize(entries: Any) -> Any:
+    """Convert code keys to integers and reject duplicates."""
+    if not isinstance(entries, Mapping):
+        return entries
+    normalized = {}
+    for key, labels in entries.items():
+        if not isinstance(labels, Mapping):
+            normalized[key] = labels
+            continue
+        values = {}
+        for code, label in labels.items():
+            parsed = _parse_code(code)
+            if parsed is None:
+                raise ValueError(f"labels of {key!r} must use non-negative integer codes")
+            if parsed in values:
+                raise ValueError(f"labels of {key!r} must not repeat a code")
+            if isinstance(label, str):
+                raise ValueError(
+                    f'label {parsed} of {key!r} needs a description; use Label({label!r}, "what it means")'
+                )
+            values[parsed] = label
+        normalized[key] = values
+    return normalized
 
-    ``files`` maps a structure declaration to its values and their names, such
-    as ``{"mask.tif": {0: "clear", 1: "cloud", 255: "unlabeled"}}``.
+
+def _check_names(entries: dict[str, dict[int, Label]]) -> dict[str, dict[int, Label]]:
+    for key, labels in entries.items():
+        if not labels:
+            raise ValueError(f"labels of {key!r} must name at least one value")
+        if len({label.name for label in labels.values()}) != len(labels):
+            raise ValueError(f"labels of {key!r} must not repeat a name")
+    return entries
+
+
+def _holds_codes(dtype: pa.DataType) -> bool:
+    """Whether a column stores integers or lists of integers."""
+    if pa.types.is_list(dtype) or pa.types.is_large_list(dtype) or pa.types.is_fixed_size_list(dtype):
+        dtype = dtype.value_type
+    return bool(pa.types.is_integer(dtype))
+
+
+def column_levels(name: str, contract: Contract) -> list[str]:
+    """Return the metadata levels that declare a field."""
+    return [level for level, fields in contract.metadata.items() if name in fields]
+
+
+def column_problems(columns: Mapping[str, Any], contract: Contract) -> dict[str, str]:
+    """Find missing columns and columns with non-integer code types."""
+    problems = {}
+    for name in columns:
+        levels = column_levels(name, contract)
+        if not levels:
+            problems[name] = f"labels column {name!r} is not a metadata field"
+            continue
+        wrong = {
+            level: contract.metadata[level][name].type
+            for level in levels
+            if not _holds_codes(parse_type(contract.metadata[level][name].type))
+        }
+        if wrong:
+            found = ", ".join(f"{dtype} at {level}" for level, dtype in wrong.items())
+            problems[name] = f"labels column {name!r} must store integers or lists of integers, not {found}"
+    return problems
+
+
+def _stored(entries: dict[str, dict[int, Label]]) -> dict[str, dict[str, dict[str, str]]]:
+    return {
+        key: {
+            str(code): {"name": labels[code].name, "description": labels[code].description} for code in sorted(labels)
+        }
+        for key, labels in entries.items()
+    }
+
+
+class Labels(BaseModel):
+    """Classes for file values or integer metadata columns.
+
+    Supply ``files``, ``columns`` or both. Each code needs a ``Label`` with a
+    name and description.
     """
 
     model_config = ConfigDict(extra="forbid", frozen=True)
@@ -36,54 +131,46 @@ class Labels(BaseModel):
     __taco_scopes__: ClassVar[frozenset[str]] = frozenset({"collection"})
     __taco_namespace__: ClassVar[str | None] = "labels"
 
-    files: dict[str, dict[int, str]] = Field(min_length=1)
+    files: dict[str, dict[int, Label]] | None = None
+    columns: dict[str, dict[int, Label]] | None = None
 
-    @field_validator("files", mode="before")
+    @field_validator("files", "columns", mode="before")
     @classmethod
-    def _codes(cls, files: Any) -> Any:
-        if not isinstance(files, Mapping):
-            return files
-        normalized = {}
-        for path, labels in files.items():
-            if not isinstance(labels, Mapping):
-                normalized[path] = labels
-                continue
-            values = {}
-            for code, name in labels.items():
-                parsed = _parse_code(code)
-                if parsed is None:
-                    raise ValueError(f"labels of {path!r} must use non-negative integer codes")
-                if parsed in values:
-                    raise ValueError(f"labels of {path!r} must not repeat a code")
-                values[parsed] = name
-            normalized[path] = values
-        return normalized
+    def _codes(cls, entries: Any) -> Any:
+        return _normalize(entries)
 
-    @field_validator("files")
+    @field_validator("files", "columns")
     @classmethod
-    def _names(cls, files: dict[str, dict[int, str]]) -> dict[str, dict[int, str]]:
-        for path, labels in files.items():
-            if not labels:
-                raise ValueError(f"labels of {path!r} must name at least one value")
-            if any(not name.strip() for name in labels.values()):
-                raise ValueError(f"labels of {path!r} must use non-empty names")
-            if len(set(labels.values())) != len(labels):
-                raise ValueError(f"labels of {path!r} must not repeat a name")
-        return files
+    def _names(
+        cls, entries: dict[str, dict[int, Label]] | None, info: ValidationInfo
+    ) -> dict[str, dict[int, Label]] | None:
+        if entries is None:
+            return None
+        if not entries:
+            raise ValueError(f"labels {info.field_name} must not be empty")
+        return _check_names(entries)
+
+    @model_validator(mode="after")
+    def _something(self) -> Labels:
+        if self.files is None and self.columns is None:
+            raise ValueError("labels needs files or columns")
+        return self
 
     def __taco_check_contract__(self, contract: Contract) -> None:
-        unknown = sorted(set(self.files) - set(contract.structure))
-        if unknown:
-            raise ValueError(f"labels files {unknown} are not in taco:structure")
+        unknown = sorted(set(self.files or {}) - set(contract.structure))
+        problems = [f"labels files {unknown} are not in taco:structure"] if unknown else []
+        problems += column_problems(self.columns or {}, contract).values()
+        if problems:
+            raise ValueError("; ".join(problems))
 
     @model_serializer(mode="plain")
-    def _stored(self) -> dict[str, Any]:
-        # JSON keys are strings; keep the values in numeric order.
-        return {
-            "files": {
-                path: {str(value): classes[value] for value in sorted(classes)} for path, classes in self.files.items()
-            }
-        }
+    def _serialized(self) -> dict[str, Any]:
+        stored: dict[str, Any] = {}
+        if self.files is not None:
+            stored["files"] = _stored(self.files)
+        if self.columns is not None:
+            stored["columns"] = _stored(self.columns)
+        return stored
 
 
-__all__ = ["Labels"]
+__all__ = ["Label", "Labels", "column_levels", "column_problems"]

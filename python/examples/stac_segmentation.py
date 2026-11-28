@@ -7,7 +7,7 @@ import pyarrow as pa
 from pydantic import BaseModel, Field
 
 import taco
-from taco.extensions.collection.labels import Labels
+from taco.extensions.collection.labels import Label, Labels
 from taco.extensions.collection.ml import ML
 from taco.extensions.sample.split import Split
 
@@ -75,7 +75,15 @@ collection = taco.Collection(
         "bands": ["B02", "B03", "B04", "B08"],
         "note": "The arrays are synthetic; only their shape and scale resemble reflectance chips",
     },
-    labels=Labels(files={"label.npy": {0: "water", 1: "vegetation", 2: "urban"}}),
+    labels=Labels(
+        files={
+            "label.npy": {
+                0: Label("water", "Open water such as lakes, rivers and sea"),
+                1: Label("vegetation", "Forest, crops and grassland"),
+                2: Label("urban", "Buildings, roads and other sealed surfaces"),
+            }
+        }
+    ),
     ml=ML(inputs=["image.npy"], targets=["label.npy"]),
     optical={
         "sensor": "Sentinel-2 MSI",
@@ -182,5 +190,9 @@ assert dataset.sql('SELECT * FROM dataset ORDER BY "taco:sample_index"').equals(
 assert "majortom:code" in samples.column_names
 assert samples.column("stac:centroid").null_count == 0
 assert samples.column("stac:geometry").null_count == samples.num_rows
-assert dataset.collection.to_dict()["labels:files"]["label.npy"] == {"0": "water", "1": "vegetation", "2": "urban"}
+assert [label["name"] for label in dataset.collection.to_dict()["labels:files"]["label.npy"].values()] == [
+    "water",
+    "vegetation",
+    "urban",
+]
 assert taco.validate("stac-segmentation.zip").ok

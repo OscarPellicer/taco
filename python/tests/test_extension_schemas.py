@@ -23,7 +23,7 @@ NAMES = sorted(BUILTINS)
 
 
 def identifier(name: str) -> str:
-    return f"{BASE}/{name}/v1.0.0/schema.json"
+    return BUILTINS[name].identifier
 
 
 def load(path: Path) -> dict[str, Any]:
@@ -73,7 +73,7 @@ def document(structure: list[str], levels: dict[str, dict[str, Any]], extensions
 
 @pytest.mark.parametrize("name", NAMES)
 def test_schema_is_valid_and_matches_its_identifier(name: str) -> None:
-    schema = load(EXTENSIONS / name / "v1.0.0" / "schema.json")
+    schema = schema_of(identifier(name))
     jsonschema.Draft202012Validator.check_schema(schema)
     assert schema["$id"] == identifier(name)
     header = (EXTENSIONS / f"{name}.md").read_text(encoding="utf-8")
@@ -82,8 +82,13 @@ def test_schema_is_valid_and_matches_its_identifier(name: str) -> None:
 
 @pytest.mark.parametrize("name", NAMES)
 def test_package_ships_the_published_schema(name: str) -> None:
-    assert BUILTINS[name].identifier == identifier(name)
-    assert schema_of_package(identifier(name)) == load(EXTENSIONS / name / "v1.0.0" / "schema.json")
+    assert schema_of_package(identifier(name)) == schema_of(identifier(name))
+
+
+@pytest.mark.parametrize("name", ["labels"])
+def test_package_keeps_the_previous_schema(name: str) -> None:
+    old = f"{BASE}/{name}/v1.0.0/schema.json"
+    assert schema_of_package(old) == schema_of(old)
 
 
 @pytest.mark.parametrize("name", NAMES)
@@ -265,11 +270,32 @@ INVALID: dict[str, tuple[str, Callable[[dict[str, Any]], Any]]] = {
     ),
     # Labels
     "labels not listed": ("labels", without_extension("labels")),
-    "labels files missing": ("labels", drop("labels:files")),
+    "labels files and columns missing": ("labels", lambda d: [d.pop("labels:files"), d.pop("labels:columns")]),
+    "labels columns empty": ("labels", lambda d: d.update({"labels:columns": {}})),
+    "labels column without a namespace": (
+        "labels",
+        lambda d: d["labels:columns"].update({"category": {"0": {"name": "x", "description": "x"}}}),
+    ),
+    "column without labels": ("labels", lambda d: d["labels:columns"].update({"scene:other": {}})),
+    "column label value not an integer": (
+        "labels",
+        lambda d: d["labels:columns"]["scene:category"].update(water="x"),
+    ),
     "unknown labels field": ("labels", lambda d: d.update({"labels:scheme": "lc11"})),
     "label value not an integer": ("labels", lambda d: d["labels:files"]["mask.tif"].update(water="x")),
     "label value with leading zero": ("labels", lambda d: d["labels:files"]["mask.tif"].update({"01": "x"})),
-    "empty label name": ("labels", lambda d: d["labels:files"]["mask.tif"].update({"7": " "})),
+    "empty label name": (
+        "labels",
+        lambda d: d["labels:files"]["mask.tif"].update({"7": {"name": " ", "description": "x"}}),
+    ),
+    "label without a description": ("labels", lambda d: d["labels:files"]["mask.tif"]["0"].pop("description")),
+    "empty label description": ("labels", lambda d: d["labels:files"]["mask.tif"]["0"].update(description="")),
+    "label as a plain name": ("labels", lambda d: d["labels:files"]["mask.tif"].update({"0": "clear"})),
+    "label with an extra key": ("labels", lambda d: d["labels:files"]["mask.tif"]["0"].update(color="#fff")),
+    "column label without a description": (
+        "labels",
+        lambda d: d["labels:columns"]["scene:category"]["0"].pop("description"),
+    ),
     "file without labels": ("labels", lambda d: d["labels:files"].update({"image.tif": {}})),
     "labels level field": (
         "labels",

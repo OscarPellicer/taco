@@ -33,8 +33,8 @@ api/                  redirects from the old API pages
 `spec/index.html` and `spec/extensions/*.html` are generated from the Markdown beside
 them. After changing the specification or an extension document, run
 `python docs/_build/build.py --sync-spec --output _site --clean` so the pages in
-`docs/` match. The schema URLs under `spec/extensions/<name>/v1.0.0/` are extension
-identifiers: never move them.
+`docs/` match. Versioned schema URLs under `spec/extensions/` are extension
+identifiers. Keep published versions at their original paths.
 
 ## Logo
 

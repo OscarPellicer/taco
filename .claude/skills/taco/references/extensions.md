@@ -9,12 +9,11 @@ store dataset-level metadata in `COLLECTION.json`.
 
 `Collection.extensions` stores the JSON Schema URL of every extension in use.
 Built-ins are inferred from their namespaces (`stac`, `spatial`, `temporal`, `rumi`,
-`majortom`, `geoenrich`, `split`, `instrument`, `labels`, `ml`). Pass
-`extensions=[schema_url, ...]` for any other published
-extension. Under `https://asterisk.coop/taco/spec/extensions/` only the bundled
-identifiers are accepted. `taco.Collection` raises `CollectionError` for any other
-version of a built-in or any other name in that namespace, and `taco.validate` reports
-the same identifiers as not bundled.
+`majortom`, `geoenrich`, `split`, `instrument`, `labels`, `ml`, `scientific`). Pass
+`extensions=[schema_url, ...]` for another published extension. Under
+`https://asterisk.coop/taco/spec/extensions/`, only bundled identifiers are
+accepted. Labels accepts versions 1.0.0 and 1.1.0; new datasets use 1.1.0, while
+existing 1.0.0 datasets keep their identifier and schema.
 
 The dependency graph and runtime configuration exist only in the Python contract.
 `COLLECTION.json` stores the resulting columns and semantic collection metadata, not
@@ -40,7 +39,7 @@ publish the matching schema and example under `docs/spec/extensions/`.
 | `GeoEnrich(variables=None, backend="majortom-index", scale_m=5120, batch_size=250, max_concurrency=8, centroid="stac:centroid", code="majortom:code", index_url=...)` | the 10 km MajorTOM code by default; the centroid field for `earthengine` | one column per variable | sample |
 | `split.Split` (the class) | nothing | `split:split`: `train`, `validation`, `test` or `excluded`, at the `sample` level only; summarized as `split:counts` with all four keys | sample |
 | `collection.instrument.Instrument(files=..., instruments=...)` | nothing | `instrument:files` from the producer; `instrument:instruments` (AEOI records with only the used bands) and `instrument:catalogue` from the writer | collection |
-| `collection.labels.Labels(files=...)` | nothing | `labels:files`: each file's values and their class names, such as `{"mask.tif": {"0": "clear", "255": "unlabeled"}}`; no ignore value, an unannotated code is one more named class | collection |
+| `collection.labels.Labels(files=..., columns=...)` | nothing | Maps file or integer metadata codes to `Label(name, description)`; at least one map is required, and `validate()` checks stored column codes | collection |
 | `collection.ml.ML(inputs=..., targets=...)` | nothing | `ml:inputs` and `ml:targets`: structure declarations or metadata fields; at least one target, with no entry in both lists | collection |
 | `collection.scientific.Scientific(doi=..., citation=..., publications=...)` | nothing | Stores a dataset DOI, a dataset citation, and publication citations with optional DOIs and BibTeX entries; at least one is required | collection |
 

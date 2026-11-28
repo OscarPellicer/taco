@@ -940,7 +940,14 @@ collection = taco.Collection(
     licenses=["CC-BY-4.0"],
     providers=[{"name": "CSIC", "roles": ["producer"]}],
     tasks=["segmentation"],
-    labels=taco.extensions.collection.labels.Labels(files={"label.tif": {0: "clear", 1: "cloud"}}),
+    labels=taco.extensions.collection.labels.Labels(
+        files={
+            "label.tif": {
+                0: taco.extensions.collection.labels.Label("clear", "No clouds or shadows"),
+                1: taco.extensions.collection.labels.Label("cloud", "Clouds of any thickness"),
+            }
+        }
+    ),
     ml=taco.extensions.collection.ml.ML(inputs=["image.tif"], targets=["label.tif"]),
 )
 

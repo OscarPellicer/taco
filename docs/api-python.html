@@ -549,8 +549,8 @@ if __name__ == "__main__":
 
       <h3 id="builtins">Built-in extensions</h3>
       <p>Sample extensions live under <code>taco.extensions.sample</code> and bind to a <code>Level</code>. Collection extensions live under <code>taco.extensions.collection</code> and bind to <code>Collection</code>. Each uses its declared namespace.</p>
-      <p>Pass profiles and plain models as classes, such as <code>stac=STAC</code> or <code>split=Split</code>. Pass operations as instances, such as <code>majortom=MajorTOM(...)</code> or <code>rumi=Rumi(...)</code>. Collection extensions also use instances: <code>ml=ML(...)</code>, <code>labels=Labels(...)</code> and <code>instrument=Instrument(...)</code>.</p>
-<pre><code class="language-python">from taco.extensions.collection.labels import Labels
+      <p>Pass profiles and plain models as classes, such as <code>stac=STAC</code> or <code>split=Split</code>. Pass operations as instances, such as <code>majortom=MajorTOM(...)</code> or <code>rumi=Rumi(...)</code>. Collection extensions use instances, including <code>ml=ML(...)</code>, <code>labels=Labels(...)</code>, <code>scientific=Scientific(...)</code> and <code>instrument=Instrument(...)</code>.</p>
+<pre><code class="language-python">from taco.extensions.collection.labels import Label, Labels
 from taco.extensions.collection.ml import ML
 from taco.extensions.sample.geoenrich import GeoEnrich
 from taco.extensions.sample.majortom import MajorTOM
@@ -576,7 +576,7 @@ dem_collection = taco.Collection(
     description="Elevation tiles with a water mask",
     licenses=["CC-BY-4.0"],
     providers=["Example Lab"],
-    labels=Labels(files={"mask.tif": {0: "land", 1: "water"}}),
+    labels=Labels(files={"mask.tif": {0: Label("land", "Dry ground"), 1: Label("water", "Open water")}}),
     ml=ML(inputs=["dem.rumi"], targets=["mask.tif"]),
 )
 list(dem.metadata["sample"])

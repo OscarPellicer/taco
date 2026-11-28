@@ -19,10 +19,18 @@ class Builtin:
     name: str
     version: str
     namespaces: tuple[str, ...]
+    previous_versions: tuple[str, ...] = ()
+
+    def identifier_for(self, version: str) -> str:
+        return f"{BASE}/{self.name}/v{version}/schema.json"
 
     @property
     def identifier(self) -> str:
-        return f"{BASE}/{self.name}/v{self.version}/schema.json"
+        return self.identifier_for(self.version)
+
+    @property
+    def identifiers(self) -> tuple[str, ...]:
+        return (self.identifier, *(self.identifier_for(version) for version in self.previous_versions))
 
     @property
     def module(self) -> str:
@@ -38,13 +46,14 @@ BUILTINS = {
         Builtin("geoenrich", "1.0.0", ("geoenrich",)),
         Builtin("split", "1.0.0", ("split",)),
         Builtin("instrument", "1.0.0", ("instrument",)),
-        Builtin("labels", "1.0.0", ("labels",)),
+        Builtin("labels", "1.1.0", ("labels",), ("1.0.0",)),
         Builtin("ml", "1.0.0", ("ml",)),
         Builtin("scientific", "1.0.0", ("scientific",)),
     )
 }
 OWNERS = {namespace: builtin.identifier for builtin in BUILTINS.values() for namespace in builtin.namespaces}
-_BY_IDENTIFIER = {builtin.identifier: builtin for builtin in BUILTINS.values()}
+SUPPORTED_OWNERS = {namespace: builtin.identifiers for builtin in BUILTINS.values() for namespace in builtin.namespaces}
+_BY_IDENTIFIER = {identifier: builtin for builtin in BUILTINS.values() for identifier in builtin.identifiers}
 
 
 def unbundled(identifiers: Iterable[str]) -> list[str]:
@@ -71,7 +80,9 @@ def used_builtins(document: Mapping[str, Any]) -> list[Builtin]:
 
 def declared(document: Mapping[str, Any]) -> list[str]:
     identifiers = set(document.get("taco:extensions", ()))
-    identifiers.update(builtin.identifier for builtin in used_builtins(document))
+    for builtin in used_builtins(document):
+        if identifiers.isdisjoint(builtin.identifiers):
+            identifiers.add(builtin.identifier)
     return sorted(identifiers)
 
 
@@ -134,6 +145,8 @@ def schema(identifier: str) -> dict[str, Any] | None:
     builtin = _BY_IDENTIFIER.get(identifier)
     if builtin is None:
         return None
-    text = files(builtin.module).joinpath("schema.json").read_text(encoding="utf-8")
+    version = identifier.rpartition("/v")[2].partition("/")[0]
+    filename = "schema.json" if version == builtin.version else f"schema_v{version}.json"
+    text = files(builtin.module).joinpath(filename).read_text(encoding="utf-8")
     loaded: dict[str, Any] = json.loads(text)
     return loaded

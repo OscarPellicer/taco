@@ -18,19 +18,56 @@
     "mask.tif"
   ],
   "taco:metadata": {
-    "sample": {},
+    "sample": {
+      "scene:category": {
+        "type": "uint8",
+        "nullable": false,
+        "description": "Scene class code"
+      }
+    },
     "children": {}
   },
   "taco:extensions": [
-    "https://asterisk.coop/taco/spec/extensions/labels/v1.0.0/schema.json"
+    "https://asterisk.coop/taco/spec/extensions/labels/v1.1.0/schema.json"
   ],
   "labels:files": {
     "mask.tif": {
-      "0": "clear",
-      "1": "thick_cloud",
-      "2": "thin_cloud",
-      "3": "shadow",
-      "255": "unlabeled"
+      "0": {
+        "name": "clear",
+        "description": "No clouds or shadows"
+      },
+      "1": {
+        "name": "thick_cloud",
+        "description": "Opaque clouds that hide the surface"
+      },
+      "2": {
+        "name": "thin_cloud",
+        "description": "Semi-transparent clouds such as cirrus"
+      },
+      "3": {
+        "name": "shadow",
+        "description": "Surface darkened by a cloud shadow"
+      },
+      "255": {
+        "name": "unlabeled",
+        "description": "Pixels the annotators did not label"
+      }
+    }
+  },
+  "labels:columns": {
+    "scene:category": {
+      "0": {
+        "name": "forest",
+        "description": "More than 60% tree cover"
+      },
+      "1": {
+        "name": "urban",
+        "description": "Dense urban fabric, more than 80% sealed"
+      },
+      "2": {
+        "name": "water",
+        "description": "Open water such as lakes, rivers and sea"
+      }
     }
   }
 }

@@ -63,6 +63,7 @@
         <li><a href="../spec/extensions/instrument.html">Instrument</a></li>
         <li><a href="../spec/extensions/labels.html">Labels</a></li>
         <li><a href="../spec/extensions/ml.html">ML</a></li>
+        <li><a href="../spec/extensions/scientific.html">Scientific</a></li>
       </ol>
     </nav>
 
@@ -408,6 +409,7 @@
 <p><code>COLLECTION.json</code> contains the dataset description, contract, and collection metadata. Within a FOLDER or ZIP partition, each sample has a zero-based position. The <code>id</code> column defined in Section 7.2 is its logical identifier.</p>
 <p><code>COLLECTION.json</code> MUST be UTF-8 JSON conforming to RFC 8259. It MUST NOT repeat a key within an object, contain non-finite numbers such as NaN or Infinity or a number beyond the finite double range such as <code>1e400</code>, or nest beyond 256 levels.</p>
 <p>For this specification, <code>taco:version</code> MUST equal <code>3.0.0</code>. The <code>id</code> and <code>description</code> MUST be non-empty. The <code>licenses</code> and <code>providers</code> lists MUST each contain at least one entry. <code>tasks</code> MAY be omitted; when present it MUST contain at least one entry.</p>
+<p>A task SHOULD be one of <code>change-captioning</code>, <code>change-detection</code>, <code>classification</code>, <code>colorization</code>, <code>counting</code>, <code>deblurring</code>, <code>dehazing</code>, <code>denoising</code>, <code>detection</code>, <code>foundation-model</code>, <code>generative</code>, <code>image-captioning</code>, <code>inpainting</code>, <code>instance-segmentation</code>, <code>object-detection</code>, <code>oriented-object-detection</code>, <code>other</code>, <code>panoptic-segmentation</code>, <code>referring-segmentation</code>, <code>regression</code>, <code>scene-classification</code>, <code>segmentation</code>, <code>semantic-segmentation</code>, <code>similarity-search</code>, <code>style-transfer</code>, <code>super-resolution</code>, <code>visual-grounding</code>, <code>visual-question-answering</code>. <code>taco.validate()</code> warns about any other value.</p>
 <table class="spec">
 <thead>
 <tr>
@@ -572,6 +574,11 @@
 <tr>
 <td><a href="extensions/ml.html">ML</a></td>
 <td><code>ml</code></td>
+<td>Collection</td>
+</tr>
+<tr>
+<td><a href="extensions/scientific.html">Scientific</a></td>
+<td><code>scientific</code></td>
 <td>Collection</td>
 </tr>
 </tbody>
@@ -1058,7 +1065,14 @@ collection = taco.Collection(
     licenses=[&quot;CC-BY-4.0&quot;],
     providers=[{&quot;name&quot;: &quot;CSIC&quot;, &quot;roles&quot;: [&quot;producer&quot;]}],
     tasks=[&quot;segmentation&quot;],
-    labels=taco.extensions.collection.labels.Labels(files={&quot;label.tif&quot;: {0: &quot;clear&quot;, 1: &quot;cloud&quot;}}),
+    labels=taco.extensions.collection.labels.Labels(
+        files={
+            &quot;label.tif&quot;: {
+                0: taco.extensions.collection.labels.Label(&quot;clear&quot;, &quot;No clouds or shadows&quot;),
+                1: taco.extensions.collection.labels.Label(&quot;cloud&quot;, &quot;Clouds of any thickness&quot;),
+            }
+        }
+    ),
     ml=taco.extensions.collection.ml.ML(inputs=[&quot;image.tif&quot;], targets=[&quot;label.tif&quot;]),
 )
 
