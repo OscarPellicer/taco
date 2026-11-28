@@ -3,7 +3,6 @@
   <p>
     <a href="docs/spec/LICENSE"><img src="https://img.shields.io/badge/license-MIT-EAB308?style=flat-square" alt="License MIT"/></a>
     <a href="https://github.com/asterisk-labs/taco/actions/workflows/release.yml"><img src="https://github.com/asterisk-labs/taco/actions/workflows/release.yml/badge.svg?event=push" alt="Release"/></a>
-    <a href="https://github.com/asterisk-labs/taco/actions/workflows/python.yml"><img src="https://img.shields.io/badge/python%20coverage-88%25-brightgreen?style=flat-square" alt="Python coverage 88%"/></a>
     <a href="https://pypi.org/project/taco-eo"><img src="https://img.shields.io/pypi/v/taco-eo?label=python&logo=python&logoColor=white&color=3776AB&style=flat-square" alt="Python"/></a>
     <a href="https://pypi.org/project/taco-eo"><img src="https://img.shields.io/pypi/pyversions/taco-eo?style=flat-square" alt="Supported Python versions"/></a>
     <a href="https://asterisk-labs.r-universe.dev/taco"><img src="https://img.shields.io/badge/r--universe-taco-276DC3?logo=r&logoColor=white&style=flat-square" alt="R"/></a>
@@ -20,9 +19,8 @@ training or evaluation example as a sample, an atomic unit that keeps its files
 and metadata together.
 
 A contract defines the structure shared by all samples, allowing TACO to
-validate the dataset as it is built and filter it by region, time, cloud cover,
-split, or any other field before reading the files. TACO is agnostic to deep
-learning frameworks, programming languages, and operating systems.
+validate samples as they are written. Readers can filter metadata before opening
+payload files. Python, R, Julia and JavaScript have reader libraries.
 
 ## Bindings
 

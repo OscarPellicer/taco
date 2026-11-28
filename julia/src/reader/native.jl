@@ -135,16 +135,12 @@ function _load_core()
 end
 
 
-# A checkout of Taco.jl can be ahead of the released core that Artifacts.toml
-# names, so say which side is older and how to pair them.
 function _version_message(path, version)
-    message = "taco: the TACO core at $path has C API $version, expected $_API_VERSION. "
+    message = "taco: TACO core at $path has C API $version; Taco.jl requires $_API_VERSION. "
     if version < _API_VERSION
-        return message * "The core is older than this Taco.jl, as happens when Taco.jl comes from " *
-               "a source checkout ahead of the last release. Build the core with `make core` and " *
-               "set $_LIBRARY_ENV to it, or install a registered Taco release"
+        return message * "Core is older; build it with `make core` and set $_LIBRARY_ENV, or use a matching Taco.jl release"
     end
-    return message * "The core is newer than this Taco.jl; update Taco.jl or point $_LIBRARY_ENV at a matching core"
+    return message * "Core is newer; update Taco.jl or set $_LIBRARY_ENV to a matching core"
 end
 
 

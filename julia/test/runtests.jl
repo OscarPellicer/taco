@@ -16,8 +16,8 @@ const NESTED_FIXTURE = joinpath(@__DIR__, "data", "taco_nested.zip")
         @test_throws "unique" Taco.read(["a.zip", "a.zip"])
         @test_throws "NUL byte" Taco.read("bad\0.zip")
         @test_throws "entries must be non-empty" Taco.read(FIXTURE; files=[""])
-        @test occursin("older than this Taco.jl", Taco._version_message("old.dylib", Taco._API_VERSION - 1))
-        @test occursin("newer than this Taco.jl", Taco._version_message("new.dylib", Taco._API_VERSION + 1))
+        @test occursin("Core is older", Taco._version_message("old.dylib", Taco._API_VERSION - 1))
+        @test occursin("Core is newer", Taco._version_message("new.dylib", Taco._API_VERSION + 1))
     end
 
     @testset "read a TACO dataset" begin
@@ -202,9 +202,7 @@ const NESTED_FIXTURE = joinpath(@__DIR__, "data", "taco_nested.zip")
     end
 
     @testset "first reads on many threads" begin
-        # A first read extracts the archive and reports progress from inside the
-        # core. Many at once while the GC is busy used to hang, so they run in a
-        # child process that is killed if it does not finish.
+        # Bound a possible hang during concurrent first reads and allocations.
         mktempdir() do dir
             paths = [joinpath(dir, "copy-$index.zip") for index in 1:48]
             foreach(path -> cp(FIXTURE, path), paths)

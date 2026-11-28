@@ -85,8 +85,7 @@ Pkg.add("Taco")</code></pre>
       </ol>
       <p>The binding requires C API version 3 and refuses any other. <code>read_bytes</code> also checks that the chosen library provides its functions. A library that cannot be loaded throws an <code>ErrorException</code>:</p>
 <pre class="output"><code>taco: could not load the TACO core from /nonexistent/libtaco.dylib: could not load library "/nonexistent/libtaco.dylib" ... Build it with `make core` or set TACO_LIB</code></pre>
-      <p>A checkout of Taco.jl newer than the last release still names that release's archive in <code>Artifacts.toml</code>, which may carry an older C API. The error then says so and how to pair them:</p>
-<pre class="output"><code>taco: the TACO core at .../libtaco-0.14.2-macos-aarch64/lib/libtaco.dylib has C API 2, expected 3. The core is older than this Taco.jl, as happens when Taco.jl comes from a source checkout ahead of the last release. Build the core with `make core` and set TACO_LIB to it, or install a registered Taco release</code></pre>
+      <p>If a checkout uses a core with an older C API, build the core with <code>make core</code> and set <code>TACO_LIB</code>, or use a matching Taco.jl release. A newer core needs a newer Taco.jl or a matching <code>TACO_LIB</code>.</p>
       <p>The <a href="api-c.html#bindings">C page</a> lists which C functions each binding calls.</p>
 
       <h2 class="part" id="reading">Reading</h2>
@@ -289,7 +288,6 @@ filter(!startswith("."), readdir("taco-cache"))</code></pre>
 <pre><code class="sig language-julia">Taco.read_bytes(location::AbstractString) -&gt; Vector{UInt8}
 Taco.read_bytes(locations::AbstractVector) -&gt; Vector{Vector{UInt8}}</code></pre>
       <p>Returns the whole file as bytes, without GDAL. Pass a <code>::location</code> value, a local path or a URL. A vector returns one byte vector per location, in input order; Karu groups the requests into bounded batches. <code>~</code> and <code>~/</code> are expanded.</p>
-      <p>The artifact currently listed in <code>Artifacts.toml</code> predates this function. In a source checkout, run <code>make core</code> before calling it, or set <code>TACO_LIB</code> to a newer build.</p>
 <pre><code class="language-julia">bytes = Taco.read_bytes(row[1, "dem.rumi::location"])
 length(bytes), String(bytes[1:4])</code></pre>
 <pre class="output"><code>(42283, "RUMI")</code></pre>
@@ -306,7 +304,7 @@ DuckDB.QueryException: Catalog Error: Table with name children/missing does not 
       <p>Julia strings are UTF-8 whatever the locale, so a path such as <code>niño.zip</code> opens under <code>LC_ALL=C</code> too.</p>
 
       <h3 id="threads">Threads</h3>
-      <p>Tasks can call Taco concurrently, including on their first call. With <code>julia -t 4</code>, 32 first reads of different ZIPs finished in 1.3 s across three runs, or 2.3 to 2.5 s while another task stressed the garbage collector. Version 0.14.2 could deadlock in this case.</p>
+      <p>Tasks can call Taco concurrently, including on their first call. Tests cover concurrent reads while another task allocates memory.</p>
       <p>Calls that may wait on core locks run in a GC-safe region, allowing collection to proceed. See <a href="api-c.html#threads">Threads and shutdown</a> for the core's locks.</p>
 
       <nav class="pager" aria-label="Pages">
