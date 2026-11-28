@@ -52,6 +52,7 @@
       <p class="toc-title">API</p>
       <ol class="toc-pages">
         <li><a href="api.html">Overview</a></li>
+        <li><a href="api-extensions.html">Extensions</a></li>
         <li class="toc-group">Languages</li>
         <li><a href="api-python.html" class="here" aria-current="page">Python</a></li>
         <li><a href="api-r.html">R</a></li>
@@ -544,7 +545,7 @@ if __name__ == "__main__":
 <pre class="output"><code>.tacocat ['sized_train_part0001.zip', 'sized_train_part0002.zip', 'sized_train_part0003.zip', 'sized_test_part0001.zip']</code></pre>
 
       <h2 class="part" id="extensions">Extensions</h2>
-      <p>An extension adds fields at write time. <a href="api.html#extensions">Extensions</a> lists the built-in ones and what each stores. This section shows how to bind them in Python and how to write one.</p>
+      <p>An extension adds fields at write time. <a href="api-extensions.html">Extensions</a> covers each built-in one, its parameters and an example. This section shows how to bind them in Python and how to write one.</p>
 
       <h3 id="builtins">Built-in extensions</h3>
       <p>Sample extensions live under <code>taco.extensions.sample</code> and bind to a <code>Level</code>. Collection extensions live under <code>taco.extensions.collection</code> and bind to <code>Collection</code>. Each uses its declared namespace.</p>
@@ -591,88 +592,7 @@ list(dem.metadata["children"])
       <p>Some extensions do work at <code>run()</code>. <code>Rumi</code> reads each local <code>.rumi</code> file and needs <code>taco-eo[rumi]</code>. <code>GeoEnrich</code> with the default <code>majortom-index</code> backend downloads the Major TOM index into the <a href="#cache">cache</a> and revalidates it on every build, and with <code>backend="earthengine"</code> it needs <code>taco-eo[geoenrich]</code> and Earth Engine credentials.</p>
 
       <h3 id="custom">Writing an extension</h3>
-      <p>Subclass <code>taco.Extension</code>, a frozen dataclass, and bind an instance in a <code>Level</code>. The writer calls <code>run</code> once per batch, after the files are local.</p>
-      <table class="spec">
-        <tr><th>requires</th><td>A property: <code>tuple[str, ...]</code> of qualified fields it reads, from any group or another extension.</td></tr>
-        <tr><th>fields</th><td>A property: <code>pyarrow.Schema</code> of unqualified output fields. The writer adds the namespace. At least one field.</td></tr>
-        <tr><th>run(context)</th><td>Returns a mapping from each output field to a sequence with one value per row.</td></tr>
-        <tr><th>input_model</th><td>Optional property: a Pydantic model for values the producer also supplies, or <code>None</code>.</td></tr>
-        <tr><th>configuration()</th><td>Optional: JSON values describing the setup, kept in <code>Contract.operations</code> while writing and not stored.</td></tr>
-        <tr><th>collection_metadata()</th><td>Optional: parameters that change what a column means, stored in <code>COLLECTION.json</code> under the namespace and checked on append.</td></tr>
-        <tr><th>__taco_scopes__</th><td>Class variable, the scopes the extension allows. A set without <code>"sample"</code> keeps it out of levels; the default, an empty set, allows it anywhere.</td></tr>
-        <tr><th>__taco_namespace__</th><td>Class variable, the namespace the extension owns, or <code>None</code> to accept any.</td></tr>
-        <tr><th>__taco_complete_level__</th><td>Class variable, <code>True</code> to receive the whole level as one batch.</td></tr>
-        <tr><th>__taco_row_local__</th><td>Class variable, <code>True</code> to skip the check that the output of a row depends only on that row.</td></tr>
-      </table>
-      <p><code>taco.ExtensionContext</code> has <code>level</code>, a <code>str</code>; <code>columns</code>, a mapping from qualified field to the values of the batch; and <code>assets</code>, a tuple with the local <code>Path</code> of each row's file, or <code>None</code> for a folder row and for <code>sample</code> rows unless the structure is one fixed file.</p>
-<pre><code class="language-python">from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
-from typing import Any, ClassVar
-
-from taco.extensions.sample.stac import STAC
-
-
-@dataclass(frozen=True)
-class Pixels(taco.Extension):
-    """Number of pixels in the sample grid."""
-
-    __taco_scopes__: ClassVar[frozenset[str]] = frozenset({"sample"})
-
-    @property
-    def requires(self) -&gt; tuple[str, ...]:
-        return ("stac:proj_shape",)
-
-    @property
-    def fields(self) -&gt; pa.Schema:
-        return pa.schema([pa.field("count", pa.int64(), nullable=True, metadata={b"description": b"Pixels in the grid"})])
-
-    def run(self, context: taco.ExtensionContext) -&gt; Mapping[str, Sequence[Any]]:
-        shapes = context.columns["stac:proj_shape"]
-        return {"count": [None if shape is None else shape[0] * shape[1] for shape in shapes]}
-
-
-tiles = taco.Collection(
-    contract=taco.Contract(
-        structure=["image.bin"],
-        metadata=[taco.Level("sample", stac=STAC, majortom=MajorTOM(dist_km=10), pixels=Pixels())],
-    ),
-    id="lima-tiles",
-    description="Two 256 by 256 tiles over Lima",
-    licenses=["CC-BY-4.0"],
-    providers=["Example Lab"],
-)
-
-
-def tile(sample_id, west):
-    grid = STAC(
-        proj_code="EPSG:4326",
-        proj_shape=(256, 256),
-        proj_transform=(0.1 / 256, 0, west, 0, -0.1 / 256, -12.0),
-        datetime=datetime(2024, 1, 1, tzinfo=timezone.utc),
-    )
-    return taco.Sample(id=sample_id, assets=sample_id.encode(), metadata=taco.Metadata(stac=grid))
-
-
-with taco.open_writer(tiles, "lima.zip", overwrite=True) as writer:
-    writer.extend([tile("lima-a", -77.1), tile("lima-b", -77.0)])
-    writer.run()
-
-lima = taco.open_dataset("lima.zip")
-lima.sql('SELECT id, "stac:centroid", "majortom:code", "pixels:count" FROM dataset ORDER BY id').to_pylist()
-lima.collection.extent</code></pre>
-<pre class="output"><code>[{'id': 'lima-a',
-  'stac:centroid': {'lon': -77.05000305175781, 'lat': -12.050000190734863},
-  'majortom:code': 'MT10km_0135D_0839L',
-  'pixels:count': 65536},
- {'id': 'lima-b',
-  'stac:centroid': {'lon': -76.94999694824219, 'lat': -12.050000190734863},
-  'majortom:code': 'MT10km_0135D_0838L',
-  'pixels:count': 65536}]
-Extent(spatial=(-77.1, -12.1, -76.9, -12.0),
-       temporal=('2024-01-01T00:00:00Z', '2024-01-01T00:00:00Z'))</code></pre>
-      <p><code>STAC</code> computed the float32 centroid from the grid, <code>MajorTOM</code> read it, and <code>Pixels</code> ran on the shapes. The writer summarized the extent from the same rows. To check that an output does not depend on its batch, the writer runs the first row of each level again on its own. An extension that ranks rows within the batch fails:</p>
-<pre class="output"><code>SampleError: extension group 'rank' depends on the other rows of its batch; it runs once per batch, so a value that aggregates across samples belongs in a collection summary</code></pre>
-      <p>A private namespace such as <code>pixels</code> needs no identifier. For a published extension, pass its JSON Schema URL in <code>Collection(extensions=[...])</code>.</p>
+      <p>Subclass <code>taco.Extension</code> and bind an instance in a <code>Level</code>. <a href="api-extensions.html#custom">Writing an extension</a> lists what it defines, with a worked example.</p>
 
       <h2 class="part" id="tools">Validate, export and consolidate</h2>
       <p>The overview sums up these three calls under <a href="api.html#validate">Validate, export, consolidate</a>. They need the writer extra.</p>
@@ -786,7 +706,7 @@ ParserException: Parser Error: syntax error at or near ":"
 CatalogException: Catalog Error: Table with name children/missing does not exist!</code></pre>
 
       <nav class="pager" aria-label="Pages">
-        <a class="prev" href="api.html"><span>Previous</span>Overview</a>
+        <a class="prev" href="api-extensions.html"><span>Previous</span>Extensions</a>
         <a class="next" href="api-r.html"><span>Next</span>R</a>
       </nav>
     </article>

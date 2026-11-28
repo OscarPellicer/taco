@@ -31,6 +31,7 @@ IGNORED = shutil.ignore_patterns("_build", "README.md", ".DS_Store", "__pycache_
 REQUIRED = (
     "index.html",
     "api.html",
+    "api-extensions.html",
     "api-python.html",
     "api-r.html",
     "api-julia.html",

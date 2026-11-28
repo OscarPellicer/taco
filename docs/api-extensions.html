@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffffff">
+<meta name="description" content="The built-in TACO extensions: what each one stores, its parameters and an example.">
+<title>TACO · Extensions</title>
+<link rel="icon" href="assets/svg/taco-mark-static.svg?v=3" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=League+Spartan:wght@300;400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/css/reading.css?v=1">
+<link rel="stylesheet" href="assets/css/docs.css?v=2">
+</head>
+<body>
+<div class="page">
+  <header class="masthead">
+    <a class="lockup" href="index.html" aria-label="TACO home">
+      <img class="marksvg" src="assets/svg/taco-mark.svg?v=3" alt="">
+      <span class="wm-sm">TACO</span>
+    </a>
+
+    <div class="offsite" aria-label="Project links">
+      <a href="https://github.com/asterisk-labs/taco" title="GitHub" aria-label="TACO on GitHub" rel="noopener noreferrer">
+        <svg class="github" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 .3a12 12 0 0 0-3.8 23.4c.6.1.8-.3.8-.6v-2.1c-3.3.7-4-1.6-4-1.6-.5-1.4-1.3-1.7-1.3-1.7-1.1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1.1 1.8 2.8 1.3 3.5 1 .1-.8.4-1.3.8-1.6-2.7-.3-5.5-1.3-5.5-5.9 0-1.3.5-2.4 1.2-3.2-.1-.3-.5-1.5.1-3.2 0 0 1-.3 3.3 1.2a11.5 11.5 0 0 1 6 0c2.3-1.5 3.3-1.2 3.3-1.2.6 1.7.2 2.9.1 3.2.8.8 1.2 1.9 1.2 3.2 0 4.6-2.8 5.6-5.5 5.9.4.4.8 1.1.8 2.2v3.3c0 .3.2.7.8.6A12 12 0 0 0 12 .3"></path></svg>
+      </a>
+      <a class="pypi" href="https://pypi.org/project/taco-eo/" title="PyPI" aria-label="TACO on PyPI" rel="noopener noreferrer">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.3 14.3 4.7v6.6L8 14.7l-6.3-3.4V4.7Z"></path><path d="M1.7 4.7 8 8.1l6.3-3.4M8 8.1v6.6"></path></svg>
+        <img class="mark-color" src="assets/svg/pypi-color.svg" alt="" width="18" height="16">
+      </a>
+      <a class="cozip" href="https://asterisk.coop/cozip/" title="cozip" aria-label="cozip, the ZIP layout of TACO archives" rel="noopener noreferrer">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 2.5h11v11h-11Z"></path><path d="M2.5 5.5h11M7.2 5.5v2M8.8 7.5v2M7.2 9.5v2"></path></svg>
+        <img class="mark-color" src="assets/svg/cozip-mark-static.svg" alt="" width="16" height="16">
+      </a>
+      <a class="asterisk" href="https://asterisk.coop" title="asterisk labs" aria-label="asterisk labs" rel="noopener noreferrer">
+        <img class="mark-mono" src="assets/svg/asterisk-mark-black.svg" alt="" width="16" height="18">
+        <img class="mark-color" src="assets/svg/asterisk-mark-color.svg" alt="" width="16" height="18">
+      </a>
+    </div>
+
+    <nav class="nav" aria-label="Sections">
+      <a href="api.html" class="here">API</a>
+      <a href="playground/index.html">Playground</a>
+      <a href="spec/index.html">Spec</a>
+      <a href="deck/index.html">Deck</a>
+    </nav>
+  </header>
+
+  <main class="doc">
+    <nav class="toc" aria-label="Contents">
+      <p class="toc-title">API</p>
+      <ol class="toc-pages">
+        <li><a href="api.html">Overview</a></li>
+        <li><a href="api-extensions.html" class="here" aria-current="page">Extensions</a></li>
+        <li class="toc-group">Languages</li>
+        <li><a href="api-python.html">Python</a></li>
+        <li><a href="api-r.html">R</a></li>
+        <li><a href="api-julia.html">Julia</a></li>
+        <li><a href="api-c.html">C</a></li>
+        <li><a href="api-js.html">JavaScript</a></li>
+      </ol>
+    </nav>
+
+    <article class="content">
+      <h1>Extensions</h1>
+<p class="lede">An extension owns a namespace and adds fields to a dataset. A sample extension binds to a <code>Level</code> and writes columns; a collection extension binds to <code>Collection</code> and writes keys of <code>COLLECTION.json</code>. Only Python writes them. Every reader returns their columns like any other field.</p>
+
+      <h2 class="part" id="binding">Binding</h2>
+      <p>The keyword is the namespace. Pass a profile or plain model as a class, such as <code>stac=STAC</code> or <code>split=Split</code>, and its values row by row in <code>taco.Metadata</code>. Pass an operation as an instance, such as <code>majortom=MajorTOM(dist_km=10)</code>: the writer computes its columns. Collection extensions are always instances. A built-in must use its own namespace, and <code>Collection.extensions</code> records the schema URL of each one in use. Each section below shows its import.</p>
+      <table class="spec">
+        <thead><tr><th>extension</th><th>bind as</th><th>scope</th></tr></thead>
+        <tr><td><a href="#stac">STAC</a></td><td><code>stac=STAC</code>, <code>spatial=Spatial</code>, <code>temporal=Temporal</code></td><td>level</td></tr>
+        <tr><td><a href="#majortom">MajorTOM</a></td><td><code>majortom=MajorTOM(...)</code></td><td>level</td></tr>
+        <tr><td><a href="#geoenrich">GeoEnrich</a></td><td><code>geoenrich=GeoEnrich(...)</code></td><td>level</td></tr>
+        <tr><td><a href="#rumi">Rumi</a></td><td><code>rumi=Rumi(...)</code></td><td>level</td></tr>
+        <tr><td><a href="#split">Split</a></td><td><code>split=Split</code></td><td>level</td></tr>
+        <tr><td><a href="#instrument">Instrument</a></td><td><code>instrument=Instrument(...)</code></td><td>collection</td></tr>
+        <tr><td><a href="#labels">Labels</a></td><td><code>labels=Labels(...)</code></td><td>collection</td></tr>
+        <tr><td><a href="#ml">ML</a></td><td><code>ml=ML(...)</code></td><td>collection</td></tr>
+        <tr><td><a href="#scientific">Scientific</a></td><td><code>scientific=Scientific(...)</code></td><td>collection</td></tr>
+      </table>
+      <p>The writer orders extensions by the fields they read. A missing input fails when the contract is built: <code>ContractError: extensions at 'sample' require missing fields ['stac:centroid']</code>. The examples below share this setup and run in order:</p>
+<pre><code class="language-python">from datetime import datetime, timezone
+
+import taco
+from taco.extensions.sample.stac import STAC
+
+
+def grid(west, day=1):
+    return STAC(
+        proj_code="EPSG:4326",
+        proj_shape=(256, 256),
+        proj_transform=(0.1 / 256, 0, west, 0, -0.1 / 256, -12.0),
+        datetime=datetime(2024, 1, day, tzinfo=timezone.utc),
+    )
+
+
+def build(path, contract, samples, **collection):
+    value = taco.Collection(
+        contract=contract,
+        id=path.split(".")[0],
+        description="Tiles over Lima",
+        licenses=["CC-BY-4.0"],
+        providers=["Example Lab"],
+        **collection,
+    )
+    with taco.open_writer(value, path, overwrite=True) as writer:
+        writer.extend(samples)
+        writer.run()
+    return taco.open_dataset(path)</code></pre>
+
+      <h2 class="part" id="sample">Sample extensions</h2>
+
+      <h3 id="stac">STAC</h3>
+<pre><code class="sig language-python">STAC(*, geometry=None, bbox=None, centroid=None, datetime=None, start_datetime=None, end_datetime=None, proj_code=None, proj_shape=None, proj_transform=None)</code></pre>
+      <p>Where and when a sample was taken. Give a grid, as <code>proj_code</code>, <code>proj_shape</code> as <code>(height, width)</code> and a rasterio <code>proj_transform</code>, or an EPSG:4326 WKB <code>geometry</code>; and a <code>datetime</code> or an inclusive <code>start_datetime</code> and <code>end_datetime</code>. The writer fills the float32 <code>centroid</code>. <code>Spatial</code> keeps only the location fields and <code>Temporal</code> only the time fields. A level has at most one of the three.</p>
+<pre><code class="language-python">contract = taco.Contract(structure=["image.tif"], metadata=[taco.Level("sample", stac=STAC)])
+samples = [
+    taco.Sample(id="lima-a", assets=b"a", metadata=taco.Metadata(stac=grid(-77.1))),
+    taco.Sample(id="lima-b", assets=b"b", metadata=taco.Metadata(stac=grid(-77.0, day=2))),
+]
+lima = build("stac.zip", contract, samples)
+lima.read().select(["id", "stac:centroid", "stac:datetime"]).to_pylist()</code></pre>
+<pre class="output"><code>[{'id': 'lima-a',
+  'stac:centroid': {'lon': -77.05000305175781, 'lat': -12.050000190734863},
+  'stac:datetime': datetime.datetime(2024, 1, 1, 0, 0, tzinfo=zoneinfo.ZoneInfo(key='UTC'))},
+ {'id': 'lima-b',
+  'stac:centroid': {'lon': -76.94999694824219, 'lat': -12.050000190734863},
+  'stac:datetime': datetime.datetime(2024, 1, 2, 0, 0, tzinfo=zoneinfo.ZoneInfo(key='UTC'))}]</code></pre>
+      <p>Fields and rules: <a href="spec/extensions/stac.html">STAC extension</a>.</p>
+
+      <h3 id="majortom">MajorTOM</h3>
+<pre><code class="sig language-python">MajorTOM(dist_km=100, extra=(), latitude_range=(-85, 85), longitude_range=(-180, 180), sep="_", centroid="stac:centroid")</code></pre>
+      <p>The Major TOM grid cell of each sample's centroid.</p>
+      <table class="spec">
+        <tr><th>dist_km</th><td>Cell size of <code>majortom:code</code>, in kilometres.</td></tr>
+        <tr><th>extra</th><td>Names and cell sizes of more grids, each written as <code>majortom:&lt;name&gt;</code>.</td></tr>
+        <tr><th>latitude_range, longitude_range</th><td>The area the grid covers. A centroid outside it fails its sample.</td></tr>
+        <tr><th>sep</th><td>Separator inside a code.</td></tr>
+        <tr><th>centroid</th><td>The centroid field to read, such as <code>spatial:centroid</code>.</td></tr>
+      </table>
+      <p>The parameters are stored in <code>COLLECTION.json</code>, so an append with a different grid is rejected. Continuing the STAC example:</p>
+<pre><code class="language-python">from taco.extensions.sample.majortom import MajorTOM
+
+contract = taco.Contract(
+    structure=["image.tif"],
+    metadata=[taco.Level("sample", stac=STAC, majortom=MajorTOM(dist_km=10, extra={"code_100km": 100}))],
+)
+lima = build("majortom.zip", contract, samples)
+lima.read().select(["id", "majortom:code", "majortom:code_100km"]).to_pylist()
+lima.collection.metadata["majortom"]</code></pre>
+<pre class="output"><code>[{'id': 'lima-a',
+  'majortom:code': 'MT10km_0135D_0839L',
+  'majortom:code_100km': 'MT100km_0014D_0084L'},
+ {'id': 'lima-b',
+  'majortom:code': 'MT10km_0135D_0838L',
+  'majortom:code_100km': 'MT100km_0014D_0084L'}]
+{'dist_km': 10.0,
+ 'extra': {'code_100km': 100.0},
+ 'latitude_range': [-85.0, 85.0],
+ 'longitude_range': [-180.0, 180.0],
+ 'sep': '_',
+ 'centroid': 'stac:centroid'}</code></pre>
+      <p>Fields and rules: <a href="spec/extensions/majortom.html">MajorTOM extension</a>.</p>
+
+      <h3 id="geoenrich">GeoEnrich</h3>
+<pre><code class="sig language-python">GeoEnrich(variables=None, *, backend="majortom-index", scale_m=5120, batch_size=250, max_concurrency=8, centroid="stac:centroid", code="majortom:code", index_url=...)</code></pre>
+      <p>Values from global layers at each sample's position, one column per variable: <code>elevation</code>, <code>cisi</code>, <code>precipitation</code>, <code>temperature</code>, <code>soil_clay</code>, <code>soil_sand</code>, <code>soil_carbon</code>, <code>soil_bulk_density</code>, <code>soil_ph</code>, <code>gdp</code>, <code>human_modification</code>, <code>population</code>, <code>admin_countries</code>, <code>admin_states</code> and <code>admin_districts</code>. <code>None</code> selects all of them.</p>
+      <table class="spec">
+        <tr><th>backend</th><td><code>majortom-index</code> joins the 10 km <code>majortom:code</code> with the Major TOM index, downloaded into the cache. <code>earthengine</code> samples the layers at the centroid and needs <code>taco-eo[geoenrich]</code>.</td></tr>
+        <tr><th>scale_m</th><td>Sampling scale for <code>earthengine</code>, in metres.</td></tr>
+        <tr><th>batch_size, max_concurrency</th><td>How many points go in one Earth Engine request, and how many requests run at once.</td></tr>
+        <tr><th>centroid, code</th><td>The fields to read.</td></tr>
+      </table>
+      <p>The columns exist once the contract is built; the values are filled at <code>run()</code>:</p>
+<pre><code class="language-python">from taco.extensions.sample.geoenrich import GeoEnrich
+
+contract = taco.Contract(
+    structure=["image.tif"],
+    metadata=[
+        taco.Level(
+            "sample",
+            stac=STAC,
+            majortom=MajorTOM(dist_km=10),
+            geoenrich=GeoEnrich(["elevation", "population", "admin_countries"]),
+        )
+    ],
+)
+{name: str(field.type) for name, field in contract.metadata["sample"].items() if name.startswith("geoenrich:")}</code></pre>
+<pre class="output"><code>{'geoenrich:elevation': 'float',
+ 'geoenrich:population': 'float',
+ 'geoenrich:admin_countries': 'string'}</code></pre>
+      <p>Fields and rules: <a href="spec/extensions/geoenrich.html">GeoEnrich extension</a>.</p>
+
+      <h3 id="rumi">Rumi</h3>
+<pre><code class="sig language-python">Rumi(header=True, stats=False)</code></pre>
+      <p>The external header of each <code>.rumi</code> file, read back as <code>{file}::header</code>, and optional statistics. <code>stats</code> takes <code>True</code> for all, or names among <code>minimum</code>, <code>maximum</code>, <code>mean</code>, <code>stddev</code>, <code>p2</code> and <code>p98</code>, each optionally followed by <code>_b&lt;band&gt;</code>, <code>_t&lt;time&gt;</code> or both. Statistics skip only non-finite values. It reads local files at <code>run()</code> and needs <code>taco-eo[rumi]</code>.</p>
+<pre><code class="language-python">from taco.extensions.sample.rumi import Rumi
+
+contract = taco.Contract(
+    structure=["dem.rumi"],
+    metadata=[taco.Level("sample", rumi=Rumi(stats=["mean", "p98", "maximum_b1"]))],
+)
+{name: str(field.type) for name, field in contract.metadata["sample"].items()}</code></pre>
+<pre class="output"><code>{'rumi:header': 'binary', 'rumi:mean': 'double', 'rumi:p98': 'double', 'rumi:maximum_b1': 'double'}</code></pre>
+      <p>Fields and rules: <a href="spec/extensions/rumi.html">Rumi extension</a>.</p>
+
+      <h3 id="split">Split</h3>
+<pre><code class="sig language-python">Split(*, split: Literal["train", "validation", "test", "excluded"])</code></pre>
+      <p>The partition of each sample, at the <code>sample</code> level only and never null. The writer counts the samples of each partition in <code>split:counts</code>, and <code>partition_by="split:split"</code> writes one ZIP per partition.</p>
+<pre><code class="language-python">from taco.extensions.sample.split import Split
+
+contract = taco.Contract(structure=["image.tif"], metadata=[taco.Level("sample", split=Split)])
+lima = build(
+    "split.zip",
+    contract,
+    [
+        taco.Sample(id="lima-a", assets=b"a", metadata=taco.Metadata(split=Split(split="train"))),
+        taco.Sample(id="lima-b", assets=b"b", metadata=taco.Metadata(split=Split(split="test"))),
+    ],
+)
+lima.sql('SELECT id FROM dataset WHERE "split:split" = \'train\'').to_pylist()
+lima.collection.metadata["split"]</code></pre>
+<pre class="output"><code>[{'id': 'lima-a'}]
+{'counts': {'train': 1, 'validation': 0, 'test': 1, 'excluded': 0}}</code></pre>
+      <p>Fields and rules: <a href="spec/extensions/split.html">Split extension</a>.</p>
+
+      <h2 class="part" id="collection">Collection extensions</h2>
+
+      <h3 id="instrument">Instrument</h3>
+<pre><code class="sig language-python">Instrument(*, files, instruments=None)</code></pre>
+      <p>The instruments and ordered bands of each file. Identifiers come from the bundled <a href="https://github.com/awesome-spectral-indices/awesome-earth-observation-instruments" rel="noopener noreferrer">AEOI</a> catalogue, and the writer stores each record with only the bands in use. Use <code>instruments</code> for an instrument AEOI does not list. It works offline.</p>
+<pre><code class="language-python">from taco.extensions.collection.instrument import Instrument
+
+contract = taco.Contract(structure=["s2.tif"])
+plain = [taco.Sample(id="lima-a", assets=taco.Asset(b"a", path="s2.tif"))]
+lima = build(
+    "instrument.zip",
+    contract,
+    plain,
+    instrument=Instrument(files={"s2.tif": {"instruments": ["MSI_S2A"], "bands": ["B4", "B8"]}}),
+)
+stored = lima.collection.metadata["instrument"]
+stored["files"]
+sorted(stored["instruments"]["MSI_S2A"]["bands"])
+stored["catalogue"]["name"]</code></pre>
+<pre class="output"><code>{'s2.tif': {'instruments': ['MSI_S2A'], 'bands': ['B4', 'B8']}}
+['B4', 'B8']
+'Awesome Earth Observation Instruments'</code></pre>
+      <p>Fields and rules: <a href="spec/extensions/instrument.html">Instrument extension</a>.</p>
+
+      <h3 id="labels">Labels</h3>
+<pre><code class="sig language-python">Labels(*, files=None, columns=None)
+Label(name, description)</code></pre>
+      <p>Names the integer codes of a file, such as a mask, or of a metadata column. Every code needs a <code>Label</code> with a name and a description; names do not repeat within a file or column. A column may hold integers or lists of integers, and <code>taco.validate()</code> reports stored codes without a label.</p>
+<pre><code class="language-python">from taco.extensions.collection.labels import Label, Labels
+from pydantic import BaseModel
+
+
+class Scene(BaseModel):
+    category: int
+
+
+contract = taco.Contract(
+    structure=["mask.tif"],
+    metadata=[taco.Level("sample", scene=Scene)],
+)
+lima = build(
+    "labels.zip",
+    contract,
+    [taco.Sample(id="lima-a", assets=taco.Asset(b"a", path="mask.tif"), metadata=taco.Metadata(scene=Scene(category=1)))],
+    labels=Labels(
+        files={"mask.tif": {0: Label("land", "Dry ground"), 1: Label("water", "Open water")}},
+        columns={"scene:category": {0: Label("rural", "Mostly fields"), 1: Label("urban", "Mostly buildings")}},
+    ),
+)
+lima.collection.metadata["labels"]["columns"]
+taco.validate("labels.zip").ok</code></pre>
+<pre class="output"><code>{'scene:category': {'0': {'name': 'rural', 'description': 'Mostly fields'},
+                    '1': {'name': 'urban', 'description': 'Mostly buildings'}}}
+True</code></pre>
+      <p>Fields and rules: <a href="spec/extensions/labels.html">Labels extension</a>.</p>
+
+      <h3 id="ml">ML</h3>
+<pre><code class="sig language-python">ML(*, inputs=[], targets)</code></pre>
+      <p>Which structure declarations or metadata fields a model reads and which it predicts. At least one target, and no entry in both lists.</p>
+<pre><code class="language-python">from taco.extensions.collection.ml import ML
+
+contract = taco.Contract(structure=["s2.tif", "mask.tif"])
+pair = [taco.Sample(id="lima-a", assets=[taco.Asset(b"a", path="s2.tif"), taco.Asset(b"m", path="mask.tif")])]
+lima = build("ml.zip", contract, pair, tasks=["semantic-segmentation"], ml=ML(inputs=["s2.tif"], targets=["mask.tif"]))
+lima.collection.metadata["ml"]</code></pre>
+<pre class="output"><code>{'inputs': ['s2.tif'], 'targets': ['mask.tif']}</code></pre>
+      <p>Fields and rules: <a href="spec/extensions/ml.html">ML extension</a>.</p>
+
+      <h3 id="scientific">Scientific</h3>
+<pre><code class="sig language-python">Scientific(*, doi=None, citation=None, publications=None)
+Publication(citation, doi=None, bibtex=None)</code></pre>
+      <p>How to cite the dataset: its DOI, its citation, the publications that describe it, or any of them. A DOI is written without <code>https://doi.org/</code> and does not repeat.</p>
+<pre><code class="language-python">from taco.extensions.collection.scientific import Publication, Scientific
+
+lima = build(
+    "scientific.zip",
+    taco.Contract(structure=["image.tif"]),
+    [taco.Sample(id="lima-a", assets=b"a")],
+    scientific=Scientific(
+        doi="10.5281/zenodo.1234567",
+        citation="Doe, J. (2025). Tiles over Lima (Version 1.0) [Data set]. Zenodo.",
+        publications=[Publication("Doe, J. (2025). Mapping Lima. Example Journal, 12, 345.", doi="10.1234/lima.345")],
+    ),
+)
+lima.collection.metadata["scientific"]</code></pre>
+<pre class="output"><code>{'doi': '10.5281/zenodo.1234567',
+ 'citation': 'Doe, J. (2025). Tiles over Lima (Version 1.0) [Data set]. Zenodo.',
+ 'publications': [{'citation': 'Doe, J. (2025). Mapping Lima. Example Journal, 12, 345.',
+                   'doi': '10.1234/lima.345'}]}</code></pre>
+      <p>Fields and rules: <a href="spec/extensions/scientific.html">Scientific extension</a>.</p>
+
+      <h2 class="part" id="custom">Writing an extension</h2>
+      <p>Subclass <code>taco.Extension</code>, a frozen dataclass, and bind an instance in a <code>Level</code>. The writer calls <code>run</code> once per batch, after the files are local.</p>
+      <table class="spec">
+        <tr><th>requires</th><td>A property: <code>tuple[str, ...]</code> of qualified fields it reads, from any group or another extension.</td></tr>
+        <tr><th>fields</th><td>A property: <code>pyarrow.Schema</code> of unqualified output fields. The writer adds the namespace. At least one field.</td></tr>
+        <tr><th>run(context)</th><td>Returns a mapping from each output field to a sequence with one value per row.</td></tr>
+        <tr><th>input_model</th><td>Optional property: a Pydantic model for values the producer also supplies, or <code>None</code>.</td></tr>
+        <tr><th>configuration()</th><td>Optional: JSON values describing the setup, kept in <code>Contract.operations</code> while writing and not stored.</td></tr>
+        <tr><th>collection_metadata()</th><td>Optional: parameters that change what a column means, stored in <code>COLLECTION.json</code> under the namespace and checked on append.</td></tr>
+        <tr><th>__taco_scopes__</th><td>Class variable, the scopes the extension allows. A set without <code>"sample"</code> keeps it out of levels; the default, an empty set, allows it anywhere.</td></tr>
+        <tr><th>__taco_namespace__</th><td>Class variable, the namespace the extension owns, or <code>None</code> to accept any.</td></tr>
+        <tr><th>__taco_complete_level__</th><td>Class variable, <code>True</code> to receive the whole level as one batch.</td></tr>
+        <tr><th>__taco_row_local__</th><td>Class variable, <code>True</code> to skip the check that the output of a row depends only on that row.</td></tr>
+      </table>
+      <p><code>taco.ExtensionContext</code> has <code>level</code>, a <code>str</code>; <code>columns</code>, a mapping from qualified field to the values of the batch; and <code>assets</code>, a tuple with the local <code>Path</code> of each row's file, or <code>None</code> for a folder row and for <code>sample</code> rows unless the structure is one fixed file.</p>
+<pre><code class="language-python">from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
+from typing import Any, ClassVar
+
+import pyarrow as pa
+from taco.extensions.sample.stac import STAC
+
+
+@dataclass(frozen=True)
+class Pixels(taco.Extension):
+    """Number of pixels in the sample grid."""
+
+    __taco_scopes__: ClassVar[frozenset[str]] = frozenset({"sample"})
+
+    @property
+    def requires(self) -&gt; tuple[str, ...]:
+        return ("stac:proj_shape",)
+
+    @property
+    def fields(self) -&gt; pa.Schema:
+        return pa.schema([pa.field("count", pa.int64(), nullable=True, metadata={b"description": b"Pixels in the grid"})])
+
+    def run(self, context: taco.ExtensionContext) -&gt; Mapping[str, Sequence[Any]]:
+        shapes = context.columns["stac:proj_shape"]
+        return {"count": [None if shape is None else shape[0] * shape[1] for shape in shapes]}
+
+
+tiles = taco.Collection(
+    contract=taco.Contract(
+        structure=["image.bin"],
+        metadata=[taco.Level("sample", stac=STAC, majortom=MajorTOM(dist_km=10), pixels=Pixels())],
+    ),
+    id="lima-tiles",
+    description="Two 256 by 256 tiles over Lima",
+    licenses=["CC-BY-4.0"],
+    providers=["Example Lab"],
+)
+
+
+def tile(sample_id, west):
+    grid = STAC(
+        proj_code="EPSG:4326",
+        proj_shape=(256, 256),
+        proj_transform=(0.1 / 256, 0, west, 0, -0.1 / 256, -12.0),
+        datetime=datetime(2024, 1, 1, tzinfo=timezone.utc),
+    )
+    return taco.Sample(id=sample_id, assets=sample_id.encode(), metadata=taco.Metadata(stac=grid))
+
+
+with taco.open_writer(tiles, "lima.zip", overwrite=True) as writer:
+    writer.extend([tile("lima-a", -77.1), tile("lima-b", -77.0)])
+    writer.run()
+
+lima = taco.open_dataset("lima.zip")
+lima.sql('SELECT id, "stac:centroid", "majortom:code", "pixels:count" FROM dataset ORDER BY id').to_pylist()
+lima.collection.extent</code></pre>
+<pre class="output"><code>[{'id': 'lima-a',
+  'stac:centroid': {'lon': -77.05000305175781, 'lat': -12.050000190734863},
+  'majortom:code': 'MT10km_0135D_0839L',
+  'pixels:count': 65536},
+ {'id': 'lima-b',
+  'stac:centroid': {'lon': -76.94999694824219, 'lat': -12.050000190734863},
+  'majortom:code': 'MT10km_0135D_0838L',
+  'pixels:count': 65536}]
+Extent(spatial=(-77.1, -12.1, -76.9, -12.0),
+       temporal=('2024-01-01T00:00:00Z', '2024-01-01T00:00:00Z'))</code></pre>
+      <p><code>STAC</code> computed the float32 centroid from the grid, <code>MajorTOM</code> read it, and <code>Pixels</code> ran on the shapes. The writer summarized the extent from the same rows. To check that an output does not depend on its batch, the writer runs the first row of each level again on its own. An extension that ranks rows within the batch fails:</p>
+<pre class="output"><code>SampleError: extension group 'rank' depends on the other rows of its batch; it runs once per batch, so a value that aggregates across samples belongs in a collection summary</code></pre>
+      <p>A private namespace such as <code>pixels</code> needs no identifier. For a published extension, pass its JSON Schema URL in <code>Collection(extensions=[...])</code>.</p>
+
+
+      <nav class="pager" aria-label="Pages">
+        <a class="prev" href="api.html"><span>Previous</span>Overview</a>
+        <a class="next" href="api-python.html"><span>Next</span>Python</a>
+      </nav>
+    </article>
+
+    <nav class="toc onpage" aria-label="On this page">
+      <p class="toc-title">On this page</p>
+      <ol class="toc-sections">
+        <li><a href="#binding">Binding</a></li>
+        <li><a href="#sample">Sample extensions</a></li>
+        <li><a href="#collection">Collection extensions</a></li>
+        <li><a href="#custom">Writing an extension</a></li>
+      </ol>
+    </nav>
+  </main>
+
+  <footer class="colophon">
+    <span>Made with</span>
+    <span class="heart" role="img" aria-label="love"></span>
+    <span>by</span>
+    <a class="by" href="https://asterisk.coop" rel="noopener noreferrer" aria-label="Asterisk Labs">
+      <img src="assets/svg/asterisk-mark.svg" alt="Asterisk Labs">
+    </a>
+  </footer>
+</div>
+<script src="assets/js/toc.js?v=1" defer></script>
+<script src="assets/js/code.js?v=1" defer></script>
+<script src="assets/js/steps.js?v=1" defer></script>
+</body>
+</html>

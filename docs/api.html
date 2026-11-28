@@ -52,6 +52,7 @@
       <p class="toc-title">API</p>
       <ol class="toc-pages">
         <li><a href="api.html" class="here" aria-current="page">Overview</a></li>
+        <li><a href="api-extensions.html">Extensions</a></li>
         <li class="toc-group">Languages</li>
         <li><a href="api-python.html">Python</a></li>
         <li><a href="api-r.html">R</a></li>
@@ -244,7 +245,7 @@
         <tr><td><a href="spec/extensions/ml.html">ML</a></td><td><code>ml</code></td><td>Which files or fields are model inputs and which are targets.</td></tr>
         <tr><td><a href="spec/extensions/scientific.html">Scientific</a></td><td><code>scientific</code></td><td>A dataset DOI, its citation, and publication citations.</td></tr>
       </table>
-      <p>A namespace that no listed extension owns is yours: its fields are valid and carry the meaning you give them in their descriptions.</p>
+      <p><a href="api-extensions.html">Extensions</a> shows how to bind each one, its parameters and an example. A namespace that no listed extension owns is yours: its fields are valid and carry the meaning you give them in their descriptions.</p>
 
       <h2 class="part" id="containers">Containers</h2>
       <p>The same dataset can be stored three ways, and every reader opens all three with the same call.</p>
@@ -432,7 +433,7 @@ dem.shape, dem.min(), dem.max()</code></pre>
       <p>A TACO ZIP is a cozip, so <a href="https://asterisk.coop/cozip/api.html#verify" rel="noopener noreferrer"><code>cozip.verify</code></a> checks its index and hash from the URL. It took 1.6 s for a 1.23 GB partition of Major TOM Core-DEM. Then paste the URL into the <a href="playground/index.html">playground</a> to browse it.</p>
 
       <nav class="pager" aria-label="Pages">
-        <a class="next" href="api-python.html"><span>Next</span>Python</a>
+        <a class="next" href="api-extensions.html"><span>Next</span>Extensions</a>
       </nav>
     </article>
 
