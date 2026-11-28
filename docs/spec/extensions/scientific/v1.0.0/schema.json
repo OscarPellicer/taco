@@ -1,0 +1,109 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://asterisk.coop/taco/spec/extensions/scientific/v1.0.0/schema.json",
+  "title": "Scientific",
+  "description": "How to cite a dataset: its own DOI, its citation, and the publications that describe it.",
+  "type": "object",
+  "required": [
+    "taco:extensions",
+    "taco:metadata"
+  ],
+  "anyOf": [
+    {
+      "required": [
+        "scientific:doi"
+      ]
+    },
+    {
+      "required": [
+        "scientific:citation"
+      ]
+    },
+    {
+      "required": [
+        "scientific:publications"
+      ]
+    }
+  ],
+  "properties": {
+    "taco:extensions": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "contains": {
+        "const": "https://asterisk.coop/taco/spec/extensions/scientific/v1.0.0/schema.json"
+      }
+    },
+    "taco:metadata": {
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/$defs/level"
+      }
+    },
+    "scientific:doi": {
+      "$ref": "#/$defs/doi"
+    },
+    "scientific:citation": {
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "scientific:publications": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/publication"
+      }
+    }
+  },
+  "propertyNames": {
+    "anyOf": [
+      {
+        "not": {
+          "pattern": "^scientific:"
+        }
+      },
+      {
+        "enum": [
+          "scientific:doi",
+          "scientific:citation",
+          "scientific:publications"
+        ]
+      }
+    ]
+  },
+  "$defs": {
+    "level": {
+      "type": "object",
+      "propertyNames": {
+        "not": {
+          "pattern": "^scientific:"
+        }
+      }
+    },
+    "doi": {
+      "type": "string",
+      "pattern": "^10\\.[0-9]{4,9}(\\.[0-9]+)*/\\S+$"
+    },
+    "publication": {
+      "type": "object",
+      "required": [
+        "citation"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "citation": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "doi": {
+          "$ref": "#/$defs/doi"
+        },
+        "bibtex": {
+          "type": "string",
+          "pattern": "^\\s*@[A-Za-z]+\\s*\\{[\\s\\S]*\\}\\s*$"
+        }
+      }
+    }
+  }
+}

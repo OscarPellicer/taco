@@ -61,9 +61,9 @@ A group is bound to what it can describe through `__taco_scopes__`:
 | `taco.extensions.sample.<name>` | `sample` | Fields in any metadata level |
 | `taco.extensions.collection.<name>` | `collection` | Fields in `COLLECTION.json` |
 
-The library ships `Split` for sample partitions and `Instrument`, `Labels` and
-`ML` for collection metadata. Define a Pydantic model in your own namespace for
-other fields.
+The library ships `Split` for sample partitions and `Instrument`, `Labels`,
+`ML` and `Scientific` for collection metadata. Define a Pydantic model in your
+own namespace for other fields.
 
 Collection models cannot be bound to levels, and sample models cannot be passed to
 `Collection`. An unscoped `BaseModel` works in either place. Rumi also requires a

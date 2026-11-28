@@ -275,6 +275,29 @@ INVALID: dict[str, tuple[str, Callable[[dict[str, Any]], Any]]] = {
         "labels",
         lambda d: sample(d).update({"labels:class": {"type": "string", "nullable": True, "description": ""}}),
     ),
+    # Scientific
+    "scientific not listed": ("scientific", without_extension("scientific")),
+    "scientific doi, citation and publications missing": (
+        "scientific",
+        lambda d: [d.pop("scientific:doi"), d.pop("scientific:citation"), d.pop("scientific:publications")],
+    ),
+    "scientific with an empty citation": ("scientific", lambda d: d.update({"scientific:citation": " "})),
+    "scientific publications empty": ("scientific", lambda d: d.update({"scientific:publications": []})),
+    "scientific doi with a resolver": ("scientific", lambda d: d.update({"scientific:doi": "https://doi.org/10.1/x"})),
+    "scientific doi not a doi": ("scientific", lambda d: d.update({"scientific:doi": "zenodo.1234"})),
+    "publication without a citation": ("scientific", lambda d: d["scientific:publications"][0].pop("citation")),
+    "publication with an empty citation": (
+        "scientific",
+        lambda d: d["scientific:publications"][0].update(citation=" "),
+    ),
+    "publication doi not a doi": ("scientific", lambda d: d["scientific:publications"][0].update(doi="x")),
+    "publication bibtex not bibtex": ("scientific", lambda d: d["scientific:publications"][0].update(bibtex="x")),
+    "publication with an extra key": ("scientific", lambda d: d["scientific:publications"][0].update(url="x")),
+    "unknown scientific field": ("scientific", lambda d: d.update({"scientific:url": "x"})),
+    "scientific level field": (
+        "scientific",
+        lambda d: sample(d).update({"scientific:doi": {"type": "string", "nullable": True, "description": ""}}),
+    ),
     # Instrument
     "instrument not listed": ("instrument", without_extension("instrument")),
     "instrument files missing": ("instrument", drop("instrument:files")),

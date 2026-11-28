@@ -42,6 +42,7 @@ publish the matching schema and example under `docs/spec/extensions/`.
 | `collection.instrument.Instrument(files=..., instruments=...)` | nothing | `instrument:files` from the producer; `instrument:instruments` (AEOI records with only the used bands) and `instrument:catalogue` from the writer | collection |
 | `collection.labels.Labels(files=...)` | nothing | `labels:files`: each file's values and their class names, such as `{"mask.tif": {"0": "clear", "255": "unlabeled"}}`; no ignore value, an unannotated code is one more named class | collection |
 | `collection.ml.ML(inputs=..., targets=...)` | nothing | `ml:inputs` and `ml:targets`: structure declarations or metadata fields; at least one target, with no entry in both lists | collection |
+| `collection.scientific.Scientific(doi=..., citation=..., publications=...)` | nothing | Stores a dataset DOI, a dataset citation, and publication citations with optional DOIs and BibTeX entries; at least one is required | collection |
 
 An extension or Pydantic model may declare `__taco_levels__` to restrict its levels
 (empty means any level), and `__taco_nullable__ = False` to require a value in

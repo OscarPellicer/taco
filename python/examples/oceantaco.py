@@ -8,6 +8,7 @@ import pyarrow as pa
 from pydantic import BaseModel, Field
 
 import taco
+from taco.extensions.collection.scientific import Publication, Scientific
 from taco.extensions.sample.split import Split
 
 
@@ -104,15 +105,14 @@ collection = taco.Collection(
         "dataset_doi": "10.57967/hf/8171",
         "note": "Workflow inspiration only; every value in this example is synthetic",
     },
-    scientific={
-        "publications": [
-            {
-                "doi": "10.5194/essd-2026-232",
-                "citation": "Lehmann et al. (2026), OceanTACO: A Multi-Sensor Global Ocean Sea Surface State Dataset",
-                "summary": "Motivation for the synthetic multi-sensor collocation workflow",
-            }
+    scientific=Scientific(
+        publications=[
+            Publication(
+                "Lehmann et al. (2026), OceanTACO: A Multi-Sensor Global Ocean Sea Surface State Dataset",
+                doi="10.5194/essd-2026-232",
+            )
         ]
-    },
+    ),
 )
 
 windows = [

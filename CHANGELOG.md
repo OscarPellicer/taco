@@ -8,9 +8,17 @@ JavaScript reader are documented here. The format follows
 
 ### Added
 
+- The scientific extension stores a dataset DOI, a dataset citation, and
+  publication citations with optional DOIs and BibTeX entries.
 - Six recognized task names: `oriented-object-detection`, `change-captioning`,
   `counting`, `visual-question-answering`, `visual-grounding` and
   `referring-segmentation`. The specification now lists every recognized task.
+
+### Changed
+
+- The `scientific` namespace now belongs to the scientific extension. A dataset
+  that used `scientific:` fields as its own namespace must follow the extension,
+  and `taco.validate()` reports any other key.
 
 ## 0.15.0 - 2026-11-27
 

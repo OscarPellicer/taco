@@ -31,7 +31,7 @@ def centroid(x: float, y: float) -> dict[str, float]:
 
 def test_extensions_are_grouped_by_scope() -> None:
     assert taco.extensions.sample.__all__ == ["geoenrich", "majortom", "rumi", "split", "stac"]
-    assert taco.extensions.collection.__all__ == ["instrument", "labels", "ml"]
+    assert taco.extensions.collection.__all__ == ["instrument", "labels", "ml", "scientific"]
     assert taco.extensions.sample.stac.STAC is taco.extensions._builtin.stac.models.STAC
     assert taco.extensions.sample.stac.STAC.__taco_scopes__ == frozenset({"sample"})
     for name in ("STAC", "Spatial", "Rumi", "MajorTOM", "GeoEnrich", "stac", "rumi", "majortom", "geoenrich"):
@@ -179,12 +179,12 @@ def test_collection_models() -> None:
         licenses=["MIT"],
         providers=["me"],
         legend=labels,
-        scientific=publications,
+        references=publications,
     )
     values = collection.to_dict()
     assert values["legend:classes"][0]["category"] == "1"
     assert values["legend:num_classes"] == 2
-    assert values["scientific:publications"][0]["doi"] == "10.0/x"
+    assert values["references:publications"][0]["doi"] == "10.0/x"
 
 
 def test_major_tom_vector_batch() -> None:

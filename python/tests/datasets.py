@@ -471,7 +471,7 @@ def derived_metadata() -> DatasetCase:
                 sensor="synthetic",
                 bands=[models.SpectralBand(name="B02", index=0)],
             ),
-            scientific=models.Publications(
+            references=models.Publications(
                 publications=[
                     models.Publication(
                         doi="10.0000/taco.test",

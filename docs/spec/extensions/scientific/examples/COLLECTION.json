@@ -1,0 +1,34 @@
+{
+  "taco:version": "3.0.0",
+  "id": "scientific-example",
+  "description": "Example collection using the scientific extension",
+  "licenses": [
+    "CC-BY-4.0"
+  ],
+  "providers": [
+    {
+      "name": "Asterisk Labs",
+      "roles": [
+        "producer"
+      ]
+    }
+  ],
+  "taco:structure": [
+    "image.tif"
+  ],
+  "taco:metadata": {
+    "sample": {}
+  },
+  "taco:extensions": [
+    "https://asterisk.coop/taco/spec/extensions/scientific/v1.0.0/schema.json"
+  ],
+  "scientific:doi": "10.5281/zenodo.1234567",
+  "scientific:citation": "Doe, J. and Roe, R. (2025). Example scenes (Version 1.0) [Data set]. Zenodo.",
+  "scientific:publications": [
+    {
+      "citation": "Doe, J. and Roe, R. (2025). A global dataset of example scenes. Example Journal, 12, 345.",
+      "doi": "10.1234/example.2025.345",
+      "bibtex": "@article{doe2025example,\n  title={A global dataset of example scenes},\n  author={Doe, Jane and Roe, Richard},\n  journal={Example Journal},\n  volume={12},\n  pages={345},\n  year={2025}\n}"
+    }
+  ]
+}
