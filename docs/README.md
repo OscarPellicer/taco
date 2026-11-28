@@ -24,7 +24,7 @@ api.html              how TACO works and what every binding shares
 api-*.html            one page per language
 spec/                 SPEC.md, the extension documents, their schemas and examples
 playground/           browser viewer for public datasets
-onepager/             printable project summary
+onepager/             printable project summary, linked from the deck
 deck/                 presentation
 assets/               styles, scripts and figures
 api/                  redirects from the old API pages

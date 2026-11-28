@@ -1,0 +1,26 @@
+/* The switch between the slides and the one-pager, which share the Deck entry of the navbar. */
+.deck-switch {
+  position: fixed;
+  top: 10px;
+  left: 50%;
+  z-index: 1000;
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  transform: translateX(-50%);
+  border: 1px solid #dedede;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, .92);
+  font: 500 12px/1 'JetBrains Mono', 'SFMono-Regular', monospace;
+}
+.deck-switch a {
+  padding: 6px 12px;
+  border-radius: 999px;
+  color: #5c6370;
+  text-decoration: none;
+}
+.deck-switch a:hover { color: #000; }
+.deck-switch a[aria-current="page"] { background: #000; color: #fff; }
+.deck-switch a:focus-visible { outline: 2px solid #492ae8; outline-offset: 2px; }
+.is-embedded .deck-switch { display: none; }
+@media print { .deck-switch { display: none; } }
