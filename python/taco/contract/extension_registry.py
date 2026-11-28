@@ -84,16 +84,40 @@ def models() -> dict[str, type]:
     return {namespace: model for builtin in BUILTINS.values() for namespace, model in load(builtin).MODELS.items()}
 
 
+def _namespace_classes(builtin: Builtin, module: ModuleType) -> list[tuple[str, type]]:
+    """Return the public classes of a built-in with the namespace each binds, in export order."""
+    found = []
+    for name in module.__all__:
+        value = getattr(module, name)
+        namespace = getattr(value, "__taco_namespace__", None) if isinstance(value, type) else None
+        if namespace in builtin.namespaces:
+            found.append((namespace, value))
+    return found
+
+
 def bindings() -> dict[str, type]:
-    """Return the built-in model or extension class that binds each namespace."""
+    """Return the built-in model or extension class that binds each namespace.
+
+    A namespace with several classes is bound by the one its package lists in MODELS.
+    """
     found: dict[str, type] = {}
     for builtin in BUILTINS.values():
         module = load(builtin)
-        for name in module.__all__:
-            value = getattr(module, name)
-            namespace = getattr(value, "__taco_namespace__", None) if isinstance(value, type) else None
-            if namespace in builtin.namespaces:
-                found[namespace] = value
+        for namespace, value in _namespace_classes(builtin, module):
+            found.setdefault(namespace, value)
+        found.update(
+            {namespace: model for namespace, model in module.MODELS.items() if namespace in builtin.namespaces}
+        )
+    return found
+
+
+def namespace_summaries() -> dict[str, list[Any]]:
+    """Return every collection summary a built-in namespace can produce, across all its classes."""
+    found: dict[str, list[Any]] = {}
+    for builtin in BUILTINS.values():
+        for namespace, value in _namespace_classes(builtin, load(builtin)):
+            summaries = found.setdefault(namespace, [])
+            summaries += [summary for summary in getattr(value, "__taco_summaries__", ()) if summary not in summaries]
     return found
 
 

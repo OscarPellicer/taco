@@ -75,7 +75,8 @@ def merge_collections(paths: tuple[Location, ...], opened: Sequence[native.Nativ
         values = [document[name] for document in documents if document.get(name) is not None]
         if values:
             namespace, _, field = name.partition(":")
-            groups[namespace] = {**collections[0].metadata.get(namespace, {}), field: combine(values)}
+            group = groups.get(namespace, collections[0].metadata.get(namespace, {}))
+            groups[namespace] = {**group, field: combine(values)}
     return collections[0].replace(extent=Extent.union(extents), **groups)
 
 

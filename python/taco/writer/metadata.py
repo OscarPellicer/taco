@@ -12,7 +12,7 @@ import pyarrow.parquet as pq
 from ..container.parquet import encoding_hints, parquet_writer_options
 from ..contract.contract import SAMPLE_ID, SAMPLE_LEVEL, Contract
 from ..contract.extension import CollectionSummary
-from ..contract.extension_registry import models
+from ..contract.extension_registry import namespace_summaries
 from ..contract.naming import (
     CURRENT_ID,
     DATA_DIR,
@@ -52,13 +52,16 @@ def _level_summaries(contract: Contract, level: str) -> list[tuple[str, type[Col
         return [(group.namespace, summary) for group in groups for summary in group.summaries]
 
     # A contract read from COLLECTION.json has no models, but a built-in keeps
-    # its namespace, which is enough to find its summaries.
-    namespaces = {name.partition(":")[0] for name in contract.metadata[level]}
+    # its namespace, which is enough to find its summaries. A namespace may have
+    # several models, so a summary applies only when the level has its fields.
+    fields = contract.metadata[level]
+    namespaces = {name.partition(":")[0] for name in fields}
     return [
         (namespace, summary)
-        for namespace, model in models().items()
+        for namespace, summaries in namespace_summaries().items()
         if namespace in namespaces
-        for summary in getattr(model, "__taco_summaries__", ())
+        for summary in summaries
+        if all(f"{namespace}:{name}" in fields for name in summary.requires)
     ]
 
 

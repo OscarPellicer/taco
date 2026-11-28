@@ -17,7 +17,7 @@ import taco.reader.dataset as dataset_module
 import taco.reader.engine as engine
 import taco.reader.inspect as inspect_module
 import taco.reader.native as native
-from taco.contract.extension_registry import models
+from taco.contract.extension_registry import namespace_summaries
 from taco.errors import ContainerError
 
 from .datasets import get_case
@@ -225,7 +225,7 @@ def test_source_list_rejects_split_counts_it_cannot_add(tmp_path: Path) -> None:
 
 def test_source_lists_know_every_builtin_summary() -> None:
     # The reader names the summaries itself, as it cannot import the extensions.
-    fields = {summary.field for model in models().values() for summary in getattr(model, "__taco_summaries__", ())}
+    fields = {summary.field for summaries in namespace_summaries().values() for summary in summaries}
     assert fields == {"extent", *collection_module._SUMMARIES}
 
 
