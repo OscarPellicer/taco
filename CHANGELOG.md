@@ -6,6 +6,8 @@ JavaScript reader are documented here. The format follows
 
 ## Unreleased
 
+## 0.15.1 - 2026-11-28
+
 ### Added
 
 - The scientific extension stores a dataset DOI, a dataset citation, and
@@ -23,6 +25,11 @@ JavaScript reader are documented here. The format follows
   and `taco.validate()` reports any other key.
 - Labels 1.1.0 stores `Label(name, description)` objects instead of plain names
   for file codes. The published 1.0.0 schema remains available for existing datasets.
+
+### Fixed
+
+- Python `read_bytes` raises `ValueError` for an empty location or one that
+  contains a NUL byte, instead of passing it to the core.
 
 ## 0.15.0 - 2026-11-27
 
