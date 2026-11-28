@@ -169,7 +169,7 @@ peaks.slice(0, 1).to_pylist()</code></pre>
       <h3 id="read_bytes">read_bytes</h3>
 <pre><code class="sig language-python">taco.read_bytes(location) -&gt; bytes
 taco.read_bytes(locations) -&gt; list[bytes]</code></pre>
-      <p>Reads a <code>::location</code> value, local path or URI into memory without GDAL (<a href="api.html#files">Open a file</a>). Pass a <code>str</code>, <code>os.PathLike</code> or sequence of either. A sequence returns a list in input order; an empty one returns <code>[]</code>. A leading <code>~</code> is expanded. Unreadable locations raise <code>ContainerError</code>.</p>
+      <p>Reads a <code>::location</code> value, local path or URI into memory without GDAL (<a href="api.html#files">Open a file</a>). Pass a <code>str</code>, <code>os.PathLike</code> or sequence of either. A sequence returns a list in input order; an empty one returns <code>[]</code>. A leading <code>~</code> is expanded. Empty or NUL-containing locations raise <code>ValueError</code>; unreadable locations raise <code>ContainerError</code>.</p>
 <pre><code class="language-python">locations = peaks.column("dem.rumi::location").to_pylist()
 dem = taco.read_bytes(locations[0])
 dems = taco.read_bytes(locations[:100])

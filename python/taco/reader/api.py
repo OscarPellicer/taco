@@ -50,6 +50,10 @@ def read_bytes(location: str | PathLike[str] | Sequence[str | PathLike[str]]) ->
 
 def _expand(location: str | PathLike[str]) -> str:
     value = fspath(location)
+    if not value:
+        raise ValueError("locations must be non-empty")
+    if "\0" in value:
+        raise ValueError("locations must not contain a NUL byte")
     return str(Path(value).expanduser()) if value.startswith("~") else value
 
 

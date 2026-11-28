@@ -234,6 +234,10 @@ def test_read_bytes_takes_paths_and_reports_bad_locations(
     monkeypatch.setenv("HOME", str(tmp_path))
     assert taco.read_bytes("~/payload.bin") == b"payload"
     assert taco.read_bytes([]) == []
+    with pytest.raises(ValueError, match="non-empty"):
+        taco.read_bytes("")
+    with pytest.raises(ValueError, match="NUL byte"):
+        taco.read_bytes(str(payload_file) + "\0missing")
 
     archive = str((data / "single.zip").resolve())
     with pytest.raises(ContainerError, match="could not resolve"):
