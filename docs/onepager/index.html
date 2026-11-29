@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>TACO v3.0.0 — One Pager</title>
+  <title>TACO v3.0.0 One Pager</title>
   <link rel="stylesheet" href="style.css?v=2">
   <link rel="stylesheet" href="../shared/navigation.css">
   <link rel="stylesheet" href="../shared/deck-switch.css?v=1">
@@ -133,7 +133,7 @@
           <p>
             <span class="bold">Structural immutability.</span> The contract (σ,&nbsp;μ)
             is fixed at creation time. Adding new file types or metadata fields
-            requires a new major dataset version. Bounded sequences allow controlled
+            makes a different dataset, with a new <code>id</code>. Bounded sequences allow controlled
             variation, but samples cannot evolve independently. TACO trades open-ended
             structure for predictable paths, schema validation, and reproducible
             releases.
@@ -258,9 +258,9 @@
             <span class="bold">Self-contained.</span> Data and metadata travel together.
             <span class="bold">Contract-first.</span> Structure declared before data is written.
             <span class="bold">Cloud-optimized.</span> Partial reads via byte-range access.
-            <span class="bold">Language-agnostic.</span> DuckDB exposes one reader to Python, R, and Julia.
-            <span class="bold">Supports FAIR datasets.</span> Description, licensing,
-            providers, and extents are mandatory and explicit.
+            <span class="bold">Shared reader core.</span> Python, R and Julia use libtaco with DuckDB.
+            <span class="bold">Described.</span> A description, licenses, and
+            providers are required in every collection.
           </p>
         </div>
 
