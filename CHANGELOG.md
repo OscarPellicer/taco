@@ -6,6 +6,8 @@ JavaScript reader are documented here. The format follows
 
 ## Unreleased
 
+## 0.16.0 - 2026-11-29
+
 ### Added
 
 - C API 4 adds `taco_open_all`, `taco_collection` and `TACO_ERR_ARGUMENT`.
@@ -13,6 +15,9 @@ JavaScript reader are documented here. The format follows
 
 ### Changed
 
+- TACO is now licensed under the BSD 3-Clause License. Earlier releases
+  remain under the MIT License. Release archives and wheels now carry the
+  Karu, curl, OpenSSL and zlib licence texts.
 - Source lists open up to 16 partitions concurrently.
 - Remote ZIP opens request the size and index prefix concurrently, then fetch
   the hash window with the metadata. Small `COLLECTION.json` files can be read

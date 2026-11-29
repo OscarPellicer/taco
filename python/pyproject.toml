@@ -9,10 +9,10 @@ build-backend = "hatchling.build"
 
 [project]
 name = "taco-eo"
-version = "0.15.1"
+version = "0.16.0"
 description = "Python bindings to libtaco, the reference library for the TACO format."
 readme = "README.md"
-license = "MIT"
+license = "BSD-3-Clause"
 license-files = ["LICENSE"]
 requires-python = ">=3.10"
 authors = [

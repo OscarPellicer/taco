@@ -1,4 +1,4 @@
-AC_INIT([taco], [0.15.1])
+AC_INIT([taco], [0.16.0])
 AC_CONFIG_SRCDIR([DESCRIPTION])
 
 AC_PROG_CXX

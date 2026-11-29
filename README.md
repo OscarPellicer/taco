@@ -1,7 +1,7 @@
 <div align="center">
   <img src="docs/images/banner.svg" alt="TACO — AI-ready Earth Observation datasets." width="700"/>
   <p>
-    <a href="docs/spec/LICENSE"><img src="https://img.shields.io/badge/license-MIT-EAB308?style=flat-square" alt="License MIT"/></a>
+    <a href="LICENSE"><img src="https://img.shields.io/badge/license-BSD--3--Clause-EAB308?style=flat-square" alt="License BSD-3-Clause"/></a>
     <a href="https://github.com/asterisk-labs/taco/actions/workflows/release.yml"><img src="https://github.com/asterisk-labs/taco/actions/workflows/release.yml/badge.svg?event=push" alt="Release"/></a>
     <a href="https://pypi.org/project/taco-eo"><img src="https://img.shields.io/pypi/v/taco-eo?label=python&logo=python&logoColor=white&color=3776AB&style=flat-square" alt="Python"/></a>
     <a href="https://pypi.org/project/taco-eo"><img src="https://img.shields.io/pypi/pyversions/taco-eo?style=flat-square" alt="Supported Python versions"/></a>
@@ -52,7 +52,7 @@ npx skills add asterisk-labs/taco
 
 ## License
 
-MIT.
+BSD 3-Clause. See [`LICENSE`](LICENSE).
 
 ## Partners
 

@@ -229,6 +229,11 @@ jobs:
           cp core/include/taco/taco.h staged/
           cp python/LICENSE staged/LICENSE
           cp extern/karu/LICENSE staged/karu-LICENSE
+          for dependency in curl openssl zlib; do
+            notice="$VCPKG_INSTALLED_DIR/${{ matrix.triplet }}/share/$dependency/copyright"
+            if [ -f "$notice" ]; then cp "$notice" "staged/$dependency-LICENSE"; fi
+          done
+          test -f staged/curl-LICENSE && test -f staged/openssl-LICENSE
           cp README.md staged/
 
       - name: Stage artifact (Windows)
@@ -239,6 +244,11 @@ jobs:
           Copy-Item core\include\taco\taco.h staged\
           Copy-Item python\LICENSE staged\LICENSE
           Copy-Item extern\karu\LICENSE staged\karu-LICENSE
+          foreach ($dependency in 'curl', 'openssl', 'zlib') {
+            $notice = "$env:VCPKG_INSTALLED_DIR\${{ matrix.triplet }}\share\$dependency\copyright"
+            if (Test-Path $notice) { Copy-Item $notice "staged\$dependency-LICENSE" }
+          }
+          if (-not ((Test-Path staged\curl-LICENSE) -and (Test-Path staged\openssl-LICENSE))) { throw "missing curl or OpenSSL notice" }
           Copy-Item README.md staged\
 
       - uses: actions/upload-artifact@v7
@@ -320,13 +330,14 @@ jobs:
         if: runner.os != 'Windows'
         run: |
           mkdir -p python/taco/_lib
-          cp libtaco-bin/${{ matrix.library }} python/taco/_lib/
+          cp libtaco-bin/${{ matrix.library }} libtaco-bin/*-LICENSE python/taco/_lib/
 
       - name: Bundle core (Windows)
         if: runner.os == 'Windows'
         run: |
           New-Item -ItemType Directory -Force -Path python\taco\_lib | Out-Null
           Copy-Item libtaco-bin\taco.dll python\taco\_lib\
+          Copy-Item libtaco-bin\*-LICENSE python\taco\_lib\
 
       - working-directory: python
         run: python -m build --wheel --outdir ../wheelhouse-raw
@@ -588,7 +599,7 @@ jobs:
               linux-*) mkdir -p "$stage/lib"; cp "$directory/libtaco.so" "$stage/lib/" ;;
             esac
             cp "$directory/taco.h" "$stage/include/taco/"
-            cp "$directory/LICENSE" "$directory/karu-LICENSE" "$directory/README.md" "$stage/"
+            cp "$directory/LICENSE" "$directory"/*-LICENSE "$directory/README.md" "$stage/"
             tar czf "release-files/${package}.tar.gz" -C staging "$package"
             if [[ "$platform" == windows-* ]]; then
               (cd staging && zip -qr "../release-files/${package}.zip" "$package")

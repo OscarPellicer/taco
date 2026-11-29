@@ -1,6 +1,6 @@
 {
   "name": "@asterisk-labs/taco",
-  "version": "0.15.1",
+  "version": "0.16.0",
   "description": "JavaScript reader for the TACO format, independent of libtaco.",
   "type": "module",
   "exports": {
@@ -53,5 +53,5 @@
   },
   "homepage": "https://github.com/asterisk-labs/taco/tree/main/javascript#readme",
   "bugs": "https://github.com/asterisk-labs/taco/issues",
-  "license": "MIT"
+  "license": "BSD-3-Clause"
 }

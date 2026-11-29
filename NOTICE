@@ -1,4 +1,16 @@
-TACO includes third-party material.
+TACO
+Copyright (c) 2026, Asterisk Labs
+Licensed under the BSD 3-Clause License, see LICENSE.
+
+The native library libtaco statically links the following software. Release
+archives and wheels carry each licence text beside the library.
+
+  Karu                    MIT              karu-LICENSE
+  curl                    curl license     curl-LICENSE
+  OpenSSL 3               Apache 2.0       openssl-LICENSE
+  zlib, through curl      zlib             zlib-LICENSE
+
+Other third-party material:
 
 Awesome Earth Observation Instruments
 https://github.com/awesome-spectral-indices/awesome-earth-observation-instruments
