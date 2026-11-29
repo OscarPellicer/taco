@@ -8,6 +8,9 @@ JavaScript reader are documented here. The format follows
 
 ### Changed
 
+- The core builds with Karu 0.5.1 instead of 0.2.3. Transfers use 4 I/O
+  threads and up to 8 attempts, interrupted reads resume when an ETag pins the
+  object, and S3 regions and DNS lookups are reused across reads.
 - libtaco exports only the `taco_*` C API on Linux and macOS. The statically
   linked Karu, curl, OpenSSL and zlib no longer leak symbols that could bind to
   a host's own copies.

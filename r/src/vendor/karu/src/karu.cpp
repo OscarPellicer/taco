@@ -2,6 +2,7 @@
 
 #include "client.hpp"
 #include "config.hpp"
+#include "download.hpp"
 #include "error.hpp"
 #include "locator.hpp"
 #include "runtime/batch.hpp"
@@ -9,7 +10,9 @@
 #include "text.hpp"
 #include "uri.hpp"
 
+#include <cstddef>
 #include <cstdlib>
+#include <cstring>
 #include <limits>
 #include <memory>
 #include <new>
@@ -67,6 +70,94 @@ std::vector<karu::Request> convert_requests(const karu_req* requests, std::size_
                                           request.if_match == nullptr ? "" : request.if_match});
     }
     return converted;
+}
+
+void store_object_info(karu_object_info* out, std::uint64_t size, const std::string& etag) {
+    out->size = size;
+    if (out->struct_size >= offsetof(karu_object_info, etag) + sizeof(out->etag)) {
+        // Return an empty ETag rather than a truncated, unusable validator.
+        const bool fits = etag.size() < sizeof(out->etag);
+        if (fits)
+            std::memcpy(out->etag, etag.data(), etag.size());
+        out->etag[fits ? etag.size() : 0] = '\0';
+    }
+}
+
+bool download_options(const karu_download_options* options, karu::DownloadSettings& result) {
+    if (options == nullptr)
+        return true;
+    constexpr std::size_t minimum_size =
+        offsetof(karu_download_options, chunk_size) + sizeof(options->chunk_size);
+    if (options->struct_size < minimum_size) {
+        karu::set_error("karu_client_download: download options structure is too small");
+        return false;
+    }
+    const auto available = [&](std::size_t offset, std::size_t size) {
+        return options->struct_size >= offset + size;
+    };
+    result.chunk_size = options->chunk_size;
+    if (available(offsetof(karu_download_options, parallelism), sizeof(options->parallelism)))
+        result.parallelism = options->parallelism;
+    if (available(offsetof(karu_download_options, overwrite), sizeof(options->overwrite))) {
+        if (options->overwrite != 0 && options->overwrite != 1) {
+            karu::set_error("karu_client_download: overwrite must be zero or one");
+            return false;
+        }
+        result.overwrite = options->overwrite != 0;
+    }
+    if (available(offsetof(karu_download_options, progress), sizeof(options->progress)))
+        result.progress = options->progress;
+    if (available(offsetof(karu_download_options, progress_user_data),
+                  sizeof(options->progress_user_data))) {
+        result.progress_user_data = options->progress_user_data;
+    }
+    if (result.chunk_size == 0 || result.chunk_size == KARU_TO_END) {
+        karu::set_error("karu_client_download: chunk_size must be nonzero and finite");
+        return false;
+    }
+    if (result.parallelism == 0 || result.parallelism > std::numeric_limits<std::size_t>::max()) {
+        karu::set_error("karu_client_download: parallelism is outside the supported range");
+        return false;
+    }
+    if (result.chunk_size > std::numeric_limits<std::size_t>::max() ||
+        result.parallelism > std::numeric_limits<std::size_t>::max() / result.chunk_size) {
+        karu::set_error("karu_client_download: chunk_size times parallelism is too large");
+        return false;
+    }
+    return true;
+}
+
+void store_download_result(karu_download_result* out, const karu::DownloadSummary& summary) {
+    if (out == nullptr)
+        return;
+    const auto available = [out](std::size_t offset, std::size_t size) {
+        return out->struct_size >= offset + size;
+    };
+    if (available(offsetof(karu_download_result, size), sizeof(out->size)))
+        out->size = summary.size;
+    if (available(offsetof(karu_download_result, downloaded), sizeof(out->downloaded)))
+        out->downloaded = summary.downloaded;
+    if (available(offsetof(karu_download_result, received_bytes), sizeof(out->received_bytes)))
+        out->received_bytes = summary.received_bytes;
+    if (available(offsetof(karu_download_result, retries), sizeof(out->retries)))
+        out->retries = summary.retries;
+    if (available(offsetof(karu_download_result, throttled), sizeof(out->throttled)))
+        out->throttled = summary.throttled;
+    if (available(offsetof(karu_download_result, new_connections), sizeof(out->new_connections))) {
+        out->new_connections = summary.new_connections;
+    }
+    if (available(offsetof(karu_download_result, resumed), sizeof(out->resumed)))
+        out->resumed = summary.resumed;
+    if (available(offsetof(karu_download_result, credential_refreshes),
+                  sizeof(out->credential_refreshes))) {
+        out->credential_refreshes = summary.credential_refreshes;
+    }
+    if (available(offsetof(karu_download_result, etag), sizeof(out->etag))) {
+        const bool fits = summary.etag.size() < sizeof(out->etag);
+        if (fits)
+            std::memcpy(out->etag, summary.etag.data(), summary.etag.size());
+        out->etag[fits ? summary.etag.size() : 0] = '\0';
+    }
 }
 
 bool submit_options(const karu::ClientOptions& defaults, const karu_submit_options* overrides,
@@ -461,6 +552,96 @@ karu_status karu_client_size(karu_client* client, const karu_locator* locator, u
     }
 }
 
+karu_status karu_client_stat(karu_client* client, const karu_locator* locator,
+                             karu_object_info* out) {
+    karu::clear_error();
+    if (client == nullptr || locator == nullptr || out == nullptr) {
+        karu::set_error("karu_client_stat: null argument");
+        return KARU_ERR_INVALID;
+    }
+    if (out->struct_size < offsetof(karu_object_info, size) + sizeof(out->size)) {
+        karu::set_error("karu_client_stat: struct_size is too small");
+        return KARU_ERR_INVALID;
+    }
+    try {
+        std::uint64_t size = 0;
+        std::string etag;
+        const karu_status status = client->acquire_engine()->object_info(*locator, size, etag);
+        if (status != KARU_OK)
+            return status;
+        store_object_info(out, size, etag);
+        return KARU_OK;
+    } catch (...) {
+        return exception_status("karu_client_stat");
+    }
+}
+
+karu_status karu_client_read_ends(karu_client* client, const karu_locator* locator, void* head,
+                                  uint64_t head_length, void* tail, uint64_t tail_length,
+                                  karu_object_info* out) {
+    karu::clear_error();
+    if (client == nullptr || locator == nullptr || out == nullptr ||
+        (head == nullptr && head_length > 0) || (tail == nullptr && tail_length > 0)) {
+        karu::set_error("karu_client_read_ends: null argument");
+        return KARU_ERR_INVALID;
+    }
+    if (out->struct_size < offsetof(karu_object_info, size) + sizeof(out->size)) {
+        karu::set_error("karu_client_read_ends: struct_size is too small");
+        return KARU_ERR_INVALID;
+    }
+    if (head_length == KARU_TO_END || tail_length == KARU_TO_END ||
+        head_length > std::numeric_limits<std::size_t>::max() ||
+        tail_length > std::numeric_limits<std::size_t>::max()) {
+        karu::set_error("karu_client_read_ends: lengths must be finite");
+        return KARU_ERR_INVALID;
+    }
+    try {
+        std::uint64_t size = 0;
+        std::string etag;
+        const karu_status status = client->acquire_engine()->read_ends(
+            *locator, {static_cast<std::byte*>(head), static_cast<std::size_t>(head_length)},
+            {static_cast<std::byte*>(tail), static_cast<std::size_t>(tail_length)}, size, etag);
+        if (status != KARU_OK)
+            return status;
+        store_object_info(out, size, etag);
+        return KARU_OK;
+    } catch (...) {
+        return exception_status("karu_client_read_ends");
+    }
+}
+
+karu_status karu_client_download(karu_client* client, const karu_locator* locator,
+                                 const char* destination, const karu_download_options* options,
+                                 karu_download_result* out_result) {
+    karu::clear_error();
+    if (client == nullptr || locator == nullptr || destination == nullptr) {
+        karu::set_error("karu_client_download: null argument");
+        return KARU_ERR_INVALID;
+    }
+    if (destination[0] == '\0') {
+        karu::set_error("karu_client_download: destination is empty");
+        return KARU_ERR_INVALID;
+    }
+    if (out_result != nullptr &&
+        out_result->struct_size < offsetof(karu_download_result, size) + sizeof(out_result->size)) {
+        karu::set_error("karu_client_download: result structure is too small");
+        return KARU_ERR_INVALID;
+    }
+    try {
+        karu::DownloadSettings settings;
+        if (!download_options(options, settings))
+            return KARU_ERR_INVALID;
+        karu::DownloadSummary summary;
+        const karu_status status = karu::download(client, locator, destination, settings, summary);
+        if (status != KARU_OK)
+            return status;
+        store_download_result(out_result, summary);
+        return KARU_OK;
+    } catch (...) {
+        return exception_status("karu_client_download");
+    }
+}
+
 karu_status karu_client_submit(karu_client* client, const karu_req* requests, size_t count,
                                karu_batch** out_batch) {
     karu::clear_error();
@@ -488,6 +669,11 @@ karu_status karu_batch_next(karu_batch* batch, karu_done* out, int timeout_ms) {
         karu::set_error("karu_batch_next: null argument");
         return KARU_ERR_INVALID;
     }
+    if (batch->inherited()) {
+        karu::set_error("karu_batch_next: the batch was submitted by another process; "
+                        "batches do not cross fork()");
+        return KARU_ERR_INVALID;
+    }
     try {
         karu::Completion completion;
         const karu_status status = batch->next(completion, timeout_ms);
@@ -505,9 +691,51 @@ karu_status karu_batch_next(karu_batch* batch, karu_done* out, int timeout_ms) {
     }
 }
 
+karu_status karu_batch_get_stats(const karu_batch* batch, karu_batch_stats* out) {
+    karu::clear_error();
+    if (batch == nullptr || out == nullptr) {
+        karu::set_error("karu_batch_get_stats: null argument");
+        return KARU_ERR_INVALID;
+    }
+    if (batch->inherited()) {
+        karu::set_error("karu_batch_get_stats: the batch was submitted by another process; "
+                        "batches do not cross fork()");
+        return KARU_ERR_INVALID;
+    }
+    if (out->struct_size < offsetof(karu_batch_stats, transfers) + sizeof(out->transfers)) {
+        karu::set_error("karu_batch_get_stats: struct_size is too small");
+        return KARU_ERR_INVALID;
+    }
+    const auto& counters = batch->counters;
+    const auto copy = [out](std::size_t offset, std::uint64_t& field,
+                            const std::atomic<std::uint64_t>& counter) {
+        if (out->struct_size >= offset + sizeof(field))
+            field = counter.load(std::memory_order_relaxed);
+    };
+    copy(offsetof(karu_batch_stats, transfers), out->transfers, counters.transfers);
+    copy(offsetof(karu_batch_stats, transfers_finished), out->transfers_finished,
+         counters.transfers_finished);
+    copy(offsetof(karu_batch_stats, requested_bytes), out->requested_bytes,
+         counters.requested_bytes);
+    copy(offsetof(karu_batch_stats, received_bytes), out->received_bytes, counters.received_bytes);
+    copy(offsetof(karu_batch_stats, retries), out->retries, counters.retries);
+    copy(offsetof(karu_batch_stats, throttled), out->throttled, counters.throttled);
+    copy(offsetof(karu_batch_stats, new_connections), out->new_connections,
+         counters.new_connections);
+    copy(offsetof(karu_batch_stats, resumed), out->resumed, counters.resumed);
+    copy(offsetof(karu_batch_stats, credential_refreshes), out->credential_refreshes,
+         counters.credential_refreshes);
+    return KARU_OK;
+}
+
 void karu_batch_free(karu_batch* batch) {
     if (batch == nullptr)
         return;
+    if (batch->inherited()) {
+        // The child has no workers to finish this batch and may inherit a
+        // locked mutex. Leave it allocated until the child exits.
+        return;
+    }
     std::unique_ptr<karu::BatchCore> owned(batch);
     const auto engine = owned->owner;
     if (engine)

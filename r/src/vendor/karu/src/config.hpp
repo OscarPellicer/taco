@@ -32,6 +32,16 @@ struct CredentialCallback {
     ~CredentialCallback();
 };
 
+// A parsed KARU_HTTP_HEADERS entry, or the error that stopped parsing.
+struct ConfiguredHeader {
+    std::string name;
+    std::string lowercase_name;
+    std::string value;
+    bool malformed = false;
+
+    bool operator==(const ConfiguredHeader&) const = default;
+};
+
 struct PathOptions {
     std::string prefix;
     OptionMap values;
@@ -41,12 +51,13 @@ struct PathOptions {
 
 struct ClientOptions {
     int concurrency = 64;
+    int io_threads = 4;
     std::uint64_t coalesce_gap = 1u << 20;
     std::uint64_t coalesce_limit = 64u << 20;
     std::size_t coalesce_parts = 1024;
     std::uint64_t coalesce_amplification = 16;
     std::uint64_t range_fallback_limit = 8u << 20;
-    int max_attempts = 3;
+    int max_attempts = 8;
     long request_timeout_seconds = 120;
     long connect_timeout_seconds = 30;
     long low_speed_time_seconds = 60;
@@ -101,7 +112,15 @@ class ConfigSnapshot {
     [[nodiscard]] bool discover_default_credentials() const noexcept {
         return discover_default_credentials_;
     }
-    [[nodiscard]] HttpRequestOptions http_options(std::string_view path) const;
+    // HTTP options are client-wide and computed by freeze(); path is unused.
+    [[nodiscard]] HttpRequestOptions http_options(std::string_view path = {}) const {
+        static_cast<void>(path);
+        return http_;
+    }
+    [[nodiscard]] const std::vector<ConfiguredHeader>& configured_headers() const noexcept {
+        return configured_headers_;
+    }
+    [[nodiscard]] bool has_configured_headers() const noexcept { return has_configured_headers_; }
     [[nodiscard]] const ClientOptions& client_options() const noexcept { return client_; }
     [[nodiscard]] bool operator==(const ConfigSnapshot&) const noexcept = default;
 
@@ -116,6 +135,12 @@ class ConfigSnapshot {
     std::string system_ca_bundle_;
     bool discover_default_credentials_ = false;
     ClientOptions client_;
+    HttpRequestOptions http_ = default_http_options();
+    std::vector<ConfiguredHeader> configured_headers_;
+    bool has_configured_headers_ = false;
+
+    [[nodiscard]] static HttpRequestOptions default_http_options();
+    [[nodiscard]] HttpRequestOptions compute_http_options() const;
 
     friend class ConfigBuilder;
 };

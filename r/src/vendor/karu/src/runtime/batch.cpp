@@ -1,9 +1,11 @@
 #include "batch.hpp"
 
+#include "../platform.hpp"
+
 #include <chrono>
 #include <utility>
 
-karu_batch::karu_batch() = default;
+karu_batch::karu_batch() : owner_process(karu::os::pid()) {}
 
 karu_status karu_batch::next(karu::Completion& out, int timeout_ms) {
     std::unique_lock lock(mutex);
@@ -45,13 +47,6 @@ bool karu_batch::is_cancelled() const {
     return cancelled.load(std::memory_order_acquire);
 }
 
-std::string karu_batch::region_hint(std::string_view resource) const {
-    std::lock_guard lock(mutex);
-    const auto found = regions.find(std::string(resource));
-    return found == regions.end() ? std::string{} : found->second;
-}
-
-void karu_batch::remember_region(std::string resource, std::string region) {
-    std::lock_guard lock(mutex);
-    regions.insert_or_assign(std::move(resource), std::move(region));
+bool karu_batch::inherited() const {
+    return owner_process != karu::os::pid();
 }
