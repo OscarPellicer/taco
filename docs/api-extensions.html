@@ -64,23 +64,93 @@
 
     <article class="content">
       <h1>Extensions</h1>
-<p class="lede">An extension owns a namespace and adds fields to a dataset. A sample extension binds to a <code>Level</code> and writes columns; a collection extension binds to <code>Collection</code> and writes keys of <code>COLLECTION.json</code>. Only Python writes them. Every reader returns their columns like any other field.</p>
+<p class="lede">An extension adds fields under its own namespace. A sample extension binds to a <a href="api-python.html#level"><code>Level</code></a> and writes columns. A collection extension binds to <a href="api-python.html#collection"><code>Collection</code></a> and writes keys of <a href="spec/index.html#55-collection"><code>COLLECTION.json</code></a>. Only <a href="api-python.html#writing">Python</a> writes them; every reader returns them as plain fields.</p>
 
       <h2 class="part" id="binding">Binding</h2>
-      <p>The keyword is the namespace. Pass a profile or plain model as a class, such as <code>stac=STAC</code> or <code>split=Split</code>, and its values row by row in <code>taco.Metadata</code>. Pass an operation as an instance, such as <code>majortom=MajorTOM(dist_km=10)</code>: the writer computes its columns. Collection extensions are always instances. A built-in must use its own namespace, and <code>Collection.extensions</code> records the schema URL of each one in use. Each section below shows its import.</p>
+      <p>The keyword is the namespace. A profile such as <a href="#stac"><code>STAC</code></a> or <a href="#split"><code>Split</code></a> is passed as a class, and its values row by row in <a href="api-python.html#sample"><code>taco.Metadata</code></a>. An operation such as <a href="#majortom"><code>MajorTOM(dist_km=10)</code></a> is passed as an instance, and <a href="api-python.html#open_writer">the writer</a> computes its columns. Collection extensions, such as <a href="#labels"><code>Labels</code></a>, are instances.</p>
+      <figure class="steps" data-step="1">
+        <div class="steps-say">
+          <p data-k="1" data-name="levels"><b>Levels.</b> A sample extension binds to a <code>Level</code> and <mark class="steps-mark">writes columns of that level</mark>, one value per row. Here <a href="#stac">STAC</a>, <a href="#majortom">MajorTOM</a> and <a href="#split">Split</a> fill the <code>sample</code> table, and <a href="#rumi">Rumi</a> fills <code>children</code>.</p>
+          <p data-k="2" data-name="collection"><b>Collection.</b> A collection extension binds to <code>Collection</code> and <mark class="steps-mark">writes keys of <code>COLLECTION.json</code></mark>. The writer adds the counts and parameters of the sample extensions there too.</p>
+          <p data-k="3" data-name="order"><b>Order.</b> The writer runs extensions <mark class="steps-mark">in the order of the fields they read</mark>. <a href="#stac">STAC</a> writes the centroid, <a href="#majortom">MajorTOM</a> reads it, and <a href="#geoenrich">GeoEnrich</a> reads the MajorTOM code. A missing input fails when the contract is built.</p>
+        </div>
+        <div class="steps-view">
+        <svg viewBox="0 0 660 236" role="img" aria-label="Three views of where extensions write. Sample extensions write columns of the level they bind to: stac:centroid, majortom:code and split:split in the sample table, rumi:header and rumi:mean in the children table. Collection extensions write keys of COLLECTION.json such as labels:files, ml:inputs and scientific:doi, beside split:counts and the MajorTOM parameters. Extensions run in the order of the fields they read: STAC writes stac:centroid, MajorTOM reads it and writes majortom:code, GeoEnrich reads that.">
+          <defs><marker id="ext-head" markerWidth="8" markerHeight="8" refX="6.5" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#492ae8"></path></marker></defs>
+
+          <g data-k="1">
+            <rect x="0" y="8" width="660" height="58" fill="#f6f6f4"></rect>
+            <text class="tc-mono" x="16" y="32">taco.Level("sample", stac=STAC, majortom=MajorTOM(dist_km=10), split=Split)</text>
+            <text class="tc-mono" x="16" y="52">taco.Level("children", rumi=Rumi(stats=["mean"]))</text>
+
+            <text class="tc-title" x="0" y="96">sample</text>
+            <rect class="tc-box" x="0" y="106" width="380" height="66"></rect>
+            <text class="tc-mono is-head" x="10" y="122">id</text>
+            <text class="tc-mono is-head" x="64" y="122">stac:centroid</text>
+            <text class="tc-mono is-head" x="170" y="122">majortom:code</text>
+            <text class="tc-mono is-head" x="306" y="122">split:split</text>
+            <text class="tc-mono" x="10" y="142">lima-a</text><text class="tc-mono" x="64" y="142">-77.05, -12.05</text><text class="tc-mono" x="170" y="142">MT10km_0135D_0839L</text><text class="tc-mono" x="306" y="142">train</text>
+            <text class="tc-mono" x="10" y="160">lima-b</text><text class="tc-mono" x="64" y="160">-76.95, -12.05</text><text class="tc-mono" x="170" y="160">MT10km_0135D_0838L</text><text class="tc-mono" x="306" y="160">test</text>
+
+            <text class="tc-title" x="400" y="96">children</text>
+            <rect class="tc-box" x="400" y="106" width="260" height="66"></rect>
+            <text class="tc-mono is-head" x="410" y="122">path</text>
+            <text class="tc-mono is-head" x="500" y="122">rumi:header</text>
+            <text class="tc-mono is-head" x="590" y="122">rumi:mean</text>
+            <text class="tc-mono" x="410" y="142">0/dem.rumi</text><text class="tc-mono is-faint" x="500" y="142">binary</text><text class="tc-mono is-faint" x="590" y="142">double</text>
+            <text class="tc-mono" x="410" y="160">1/dem.rumi</text><text class="tc-mono is-faint" x="500" y="160">binary</text><text class="tc-mono is-faint" x="590" y="160">double</text>
+            <text class="tc-say" x="0" y="204">each sample extension writes columns of the level it binds to</text>
+          </g>
+
+          <g data-k="2">
+            <rect x="0" y="8" width="660" height="38" fill="#f6f6f4"></rect>
+            <text class="tc-mono" x="16" y="32">taco.Collection(..., labels=Labels(...), ml=ML(...), scientific=Scientific(...))</text>
+
+            <text class="tc-title" x="0" y="76">COLLECTION.json</text>
+            <rect class="tc-box" x="0" y="86" width="660" height="96"></rect>
+            <text class="tc-mono is-head" x="14" y="104">from the collection extensions</text>
+            <text class="tc-mono" x="14" y="124">labels:files</text>
+            <text class="tc-mono" x="14" y="142">ml:inputs, ml:targets</text>
+            <text class="tc-mono" x="14" y="160">scientific:doi, scientific:publications</text>
+            <text class="tc-mono is-head" x="350" y="104">added by the writer for the sample extensions</text>
+            <text class="tc-mono" x="350" y="124">split:counts</text>
+            <text class="tc-mono" x="350" y="142">majortom:dist_km, majortom:extra, ...</text>
+            <text class="tc-mono" x="350" y="160">geoenrich:backend</text>
+            <text class="tc-say" x="0" y="212">collection extensions write keys of COLLECTION.json, not columns</text>
+          </g>
+
+          <g data-k="3">
+            <rect class="tc-box" x="0" y="60" width="90" height="40"></rect>
+            <text class="tc-label" x="45" y="84">STAC</text>
+            <text class="tc-mono" x="150" y="70" text-anchor="middle">stac:centroid</text>
+            <path class="tc-arrow" d="M94 80 H204" marker-end="url(#ext-head)"></path>
+            <rect class="tc-box" x="210" y="60" width="100" height="40"></rect>
+            <text class="tc-label" x="260" y="84">MajorTOM</text>
+            <text class="tc-mono" x="370" y="70" text-anchor="middle">majortom:code</text>
+            <path class="tc-arrow" d="M314 80 H424" marker-end="url(#ext-head)"></path>
+            <rect class="tc-box" x="430" y="60" width="100" height="40"></rect>
+            <text class="tc-label" x="480" y="84">GeoEnrich</text>
+            <path class="tc-arrow" d="M534 80 H570" marker-end="url(#ext-head)"></path>
+            <text class="tc-mono" x="578" y="84">geoenrich:*</text>
+            <text class="tc-say" x="0" y="150">each extension runs after the fields it reads exist</text>
+            <text class="tc-note" x="0" y="176">without STAC: ContractError: extensions at 'sample' require missing fields ['stac:centroid']</text>
+          </g>
+        </svg>
+        </div>
+      </figure>
       <table class="spec">
-        <thead><tr><th>extension</th><th>bind as</th><th>scope</th></tr></thead>
-        <tr><td><a href="#stac">STAC</a></td><td><code>stac=STAC</code>, <code>spatial=Spatial</code>, <code>temporal=Temporal</code></td><td>level</td></tr>
-        <tr><td><a href="#majortom">MajorTOM</a></td><td><code>majortom=MajorTOM(...)</code></td><td>level</td></tr>
-        <tr><td><a href="#geoenrich">GeoEnrich</a></td><td><code>geoenrich=GeoEnrich(...)</code></td><td>level</td></tr>
-        <tr><td><a href="#rumi">Rumi</a></td><td><code>rumi=Rumi(...)</code></td><td>level</td></tr>
-        <tr><td><a href="#split">Split</a></td><td><code>split=Split</code></td><td>level</td></tr>
-        <tr><td><a href="#instrument">Instrument</a></td><td><code>instrument=Instrument(...)</code></td><td>collection</td></tr>
-        <tr><td><a href="#labels">Labels</a></td><td><code>labels=Labels(...)</code></td><td>collection</td></tr>
-        <tr><td><a href="#ml">ML</a></td><td><code>ml=ML(...)</code></td><td>collection</td></tr>
-        <tr><td><a href="#scientific">Scientific</a></td><td><code>scientific=Scientific(...)</code></td><td>collection</td></tr>
+        <thead><tr><th>extension</th><th>bind as</th><th>scope</th><th>in STAC</th></tr></thead>
+        <tr><td><a href="#stac">STAC</a></td><td><a href="#stac"><code>stac=STAC</code></a>, <code>spatial=Spatial</code>, <code>temporal=Temporal</code></td><td>level</td><td>based on the <a href="https://github.com/radiantearth/stac-spec/blob/master/item-spec/item-spec.md" rel="noopener noreferrer">Item</a> and <a href="https://github.com/stac-extensions/projection" rel="noopener noreferrer">projection</a> fields</td></tr>
+        <tr><td><a href="#majortom">MajorTOM</a></td><td><a href="#majortom"><code>majortom=MajorTOM(...)</code></a></td><td>level</td><td>no</td></tr>
+        <tr><td><a href="#geoenrich">GeoEnrich</a></td><td><a href="#geoenrich"><code>geoenrich=GeoEnrich(...)</code></a></td><td>level</td><td>no</td></tr>
+        <tr><td><a href="#rumi">Rumi</a></td><td><a href="#rumi"><code>rumi=Rumi(...)</code></a></td><td>level</td><td>no</td></tr>
+        <tr><td><a href="#split">Split</a></td><td><a href="#split"><code>split=Split</code></a></td><td>level</td><td>similar to <a href="https://github.com/stac-extensions/ml-aoi" rel="noopener noreferrer"><code>ml-aoi:split</code></a></td></tr>
+        <tr><td><a href="#instrument">Instrument</a></td><td><a href="#instrument"><code>instrument=Instrument(...)</code></a></td><td>collection</td><td>similar to <a href="https://github.com/radiantearth/stac-spec/blob/master/commons/common-metadata.md" rel="noopener noreferrer"><code>instruments</code> and <code>bands</code></a></td></tr>
+        <tr><td><a href="#labels">Labels</a></td><td><a href="#labels"><code>labels=Labels(...)</code></a></td><td>collection</td><td>similar to <a href="https://github.com/stac-extensions/classification" rel="noopener noreferrer"><code>classification:classes</code></a></td></tr>
+        <tr><td><a href="#ml">ML</a></td><td><a href="#ml"><code>ml=ML(...)</code></a></td><td>collection</td><td>no</td></tr>
+        <tr><td><a href="#scientific">Scientific</a></td><td><a href="#scientific"><code>scientific=Scientific(...)</code></a></td><td>collection</td><td>based on the <a href="https://github.com/stac-extensions/scientific" rel="noopener noreferrer"><code>sci</code> extension</a></td></tr>
       </table>
-      <p>The writer orders extensions by the fields they read. A missing input fails when the contract is built: <code>ContractError: extensions at 'sample' require missing fields ['stac:centroid']</code>. The examples below share this setup and run in order:</p>
+      <p>The examples below share this setup and run in order:</p>
 <pre><code class="language-python">from datetime import datetime, timezone
 
 import taco
@@ -128,6 +198,7 @@ lima.read().select(["id", "stac:centroid", "stac:datetime"]).to_pylist()</code><
  {'id': 'lima-b',
   'stac:centroid': {'lon': -76.94999694824219, 'lat': -12.050000190734863},
   'stac:datetime': datetime.datetime(2024, 1, 2, 0, 0, tzinfo=zoneinfo.ZoneInfo(key='UTC'))}]</code></pre>
+      <p class="stac">Built from the fields of a <a href="https://github.com/radiantearth/stac-spec/blob/master/item-spec/item-spec.md" rel="noopener noreferrer">STAC Item</a>, <code>geometry</code>, <code>bbox</code>, <code>datetime</code>, <code>start_datetime</code> and <code>end_datetime</code>, and from the <a href="https://github.com/stac-extensions/projection" rel="noopener noreferrer">projection extension</a>, <code>proj:code</code>, <code>proj:shape</code> and <code>proj:transform</code>. The centroid is TACO's.</p>
       <p>Fields and rules: <a href="spec/extensions/stac.html">STAC extension</a>.</p>
 
       <h3 id="majortom">MajorTOM</h3>
@@ -140,7 +211,7 @@ lima.read().select(["id", "stac:centroid", "stac:datetime"]).to_pylist()</code><
         <tr><th>sep</th><td>Separator inside a code.</td></tr>
         <tr><th>centroid</th><td>The centroid field to read, such as <code>spatial:centroid</code>.</td></tr>
       </table>
-      <p>The parameters are stored in <code>COLLECTION.json</code>, so an append with a different grid is rejected. Continuing the STAC example:</p>
+      <p>The parameters are stored in <code>COLLECTION.json</code>, so an <a href="api-python.html#folder-zip">append</a> with a different grid is rejected. Continuing the STAC example:</p>
 <pre><code class="language-python">from taco.extensions.sample.majortom import MajorTOM
 
 contract = taco.Contract(
@@ -168,12 +239,12 @@ lima.collection.metadata["majortom"]</code></pre>
 <pre><code class="sig language-python">GeoEnrich(variables=None, *, backend="majortom-index", scale_m=5120, batch_size=250, max_concurrency=8, centroid="stac:centroid", code="majortom:code", index_url=...)</code></pre>
       <p>Values from global layers at each sample's position, one column per variable: <code>elevation</code>, <code>cisi</code>, <code>precipitation</code>, <code>temperature</code>, <code>soil_clay</code>, <code>soil_sand</code>, <code>soil_carbon</code>, <code>soil_bulk_density</code>, <code>soil_ph</code>, <code>gdp</code>, <code>human_modification</code>, <code>population</code>, <code>admin_countries</code>, <code>admin_states</code> and <code>admin_districts</code>. <code>None</code> selects all of them.</p>
       <table class="spec">
-        <tr><th>backend</th><td><code>majortom-index</code> joins the 10 km <code>majortom:code</code> with the Major TOM index, downloaded into the cache. <code>earthengine</code> samples the layers at the centroid and needs <code>taco-eo[geoenrich]</code>.</td></tr>
+        <tr><th>backend</th><td><code>majortom-index</code> joins the 10 km <code>majortom:code</code> with the Major TOM index, downloaded into the <a href='api-python.html#cache'>cache</a>. <code>earthengine</code> samples the layers at the centroid and needs <code>taco-eo[geoenrich]</code>.</td></tr>
         <tr><th>scale_m</th><td>Sampling scale for <code>earthengine</code>, in metres.</td></tr>
         <tr><th>batch_size, max_concurrency</th><td>How many points go in one Earth Engine request, and how many requests run at once.</td></tr>
         <tr><th>centroid, code</th><td>The fields to read.</td></tr>
       </table>
-      <p>The columns exist once the contract is built; the values are filled at <code>run()</code>:</p>
+      <p>The columns exist once the contract is built; the values are filled at <a href="api-python.html#lifecycle"><code>run()</code></a>:</p>
 <pre><code class="language-python">from taco.extensions.sample.geoenrich import GeoEnrich
 
 contract = taco.Contract(
@@ -208,7 +279,7 @@ contract = taco.Contract(
 
       <h3 id="split">Split</h3>
 <pre><code class="sig language-python">Split(*, split: Literal["train", "validation", "test", "excluded"])</code></pre>
-      <p>The partition of each sample, at the <code>sample</code> level only and never null. The writer counts the samples of each partition in <code>split:counts</code>, and <code>partition_by="split:split"</code> writes one ZIP per partition.</p>
+      <p>The partition of each sample, at the <code>sample</code> level only and never null. The writer counts the samples of each partition in <code>split:counts</code>, and <a href="api-python.html#partitions"><code>partition_by="split:split"</code></a> writes one ZIP per partition.</p>
 <pre><code class="language-python">from taco.extensions.sample.split import Split
 
 contract = taco.Contract(structure=["image.tif"], metadata=[taco.Level("sample", split=Split)])
@@ -224,6 +295,7 @@ lima.sql('SELECT id FROM dataset WHERE "split:split" = \'train\'').to_pylist()
 lima.collection.metadata["split"]</code></pre>
 <pre class="output"><code>[{'id': 'lima-a'}]
 {'counts': {'train': 1, 'validation': 0, 'test': 1, 'excluded': 0}}</code></pre>
+      <p class="stac">STAC's <a href="https://github.com/stac-extensions/ml-aoi" rel="noopener noreferrer">ml-aoi extension</a> has a similar field, <code>ml-aoi:split</code>, with <code>train</code>, <code>validate</code> and <code>test</code>. TACO writes <code>validation</code> and adds <code>excluded</code>.</p>
       <p>Fields and rules: <a href="spec/extensions/split.html">Split extension</a>.</p>
 
       <h2 class="part" id="collection">Collection extensions</h2>
@@ -248,12 +320,13 @@ stored["catalogue"]["name"]</code></pre>
 <pre class="output"><code>{'s2.tif': {'instruments': ['MSI_S2A'], 'bands': ['B4', 'B8']}}
 ['B4', 'B8']
 'Awesome Earth Observation Instruments'</code></pre>
+      <p class="stac">STAC's <a href="https://github.com/radiantearth/stac-spec/blob/master/commons/common-metadata.md" rel="noopener noreferrer">common metadata</a> names <code>platform</code>, <code>instruments</code> and <code>constellation</code> per item, and <code>bands</code> with <a href="https://github.com/stac-extensions/eo" rel="noopener noreferrer"><code>eo:center_wavelength</code></a> per asset. TACO records them per file and copies the instrument records from AEOI.</p>
       <p>Fields and rules: <a href="spec/extensions/instrument.html">Instrument extension</a>.</p>
 
       <h3 id="labels">Labels</h3>
 <pre><code class="sig language-python">Labels(*, files=None, columns=None)
 Label(name, description)</code></pre>
-      <p>Names the integer codes of a file, such as a mask, or of a metadata column. Every code needs a <code>Label</code> with a name and a description; names do not repeat within a file or column. A column may hold integers or lists of integers, and <code>taco.validate()</code> reports stored codes without a label.</p>
+      <p>Names the integer codes of a file, such as a mask, or of a metadata column. Every code needs a <code>Label</code> with a name and a description; names do not repeat within a file or column. A column may hold integers or lists of integers, and <a href="api-python.html#validate"><code>taco.validate()</code></a> reports stored codes without a label.</p>
 <pre><code class="language-python">from taco.extensions.collection.labels import Label, Labels
 from pydantic import BaseModel
 
@@ -280,6 +353,7 @@ taco.validate("labels.zip").ok</code></pre>
 <pre class="output"><code>{'scene:category': {'0': {'name': 'rural', 'description': 'Mostly fields'},
                     '1': {'name': 'urban', 'description': 'Mostly buildings'}}}
 True</code></pre>
+      <p class="stac">STAC's <a href="https://github.com/stac-extensions/classification" rel="noopener noreferrer">classification extension</a> is close: <code>classification:classes</code> gives each <code>value</code> a <code>name</code> and an optional <code>description</code>. In TACO the description is required, and a metadata column can be labelled too.</p>
       <p>Fields and rules: <a href="spec/extensions/labels.html">Labels extension</a>.</p>
 
       <h3 id="ml">ML</h3>
@@ -315,6 +389,7 @@ lima.collection.metadata["scientific"]</code></pre>
  'citation': 'Doe, J. (2025). Tiles over Lima (Version 1.0) [Data set]. Zenodo.',
  'publications': [{'citation': 'Doe, J. (2025). Mapping Lima. Example Journal, 12, 345.',
                    'doi': '10.1234/lima.345'}]}</code></pre>
+      <p class="stac">Based on STAC's <a href="https://github.com/stac-extensions/scientific" rel="noopener noreferrer">scientific extension</a>: <code>sci:doi</code>, <code>sci:citation</code> and <code>sci:publications</code>. TACO adds <code>bibtex</code> to a publication.</p>
       <p>Fields and rules: <a href="spec/extensions/scientific.html">Scientific extension</a>.</p>
 
       <h2 class="part" id="custom">Writing an extension</h2>
