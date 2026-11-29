@@ -83,7 +83,7 @@ Pkg.add("Taco")</code></pre>
         <li><code>core/build/libtaco.dylib</code>, <code>libtaco.so</code> or <code>taco.dll</code> of the repository, when Taco.jl is loaded from a clone of it.</li>
         <li>The <code>taco</code> artifact in <code>Artifacts.toml</code>, the release archive of libtaco for the platform, downloaded on first use.</li>
       </ol>
-      <p>The binding requires C API version 3 and refuses any other. <code>read_bytes</code> also checks that the chosen library provides its functions. A library that cannot be loaded throws an <code>ErrorException</code>:</p>
+      <p>This checkout requires C API 4. Its <code>Artifacts.toml</code> still points to the 0.15.1 libraries with C API 3; until matching artifacts are published, build the core and set <code>TACO_LIB</code>. A library that cannot be loaded throws an <code>ErrorException</code>:</p>
 <pre class="output"><code>taco: could not load the TACO core from /nonexistent/libtaco.dylib: could not load library "/nonexistent/libtaco.dylib" ... Build it with `make core` or set TACO_LIB</code></pre>
       <p>If a checkout uses a core with an older C API, build the core with <code>make core</code> and set <code>TACO_LIB</code>, or use a matching Taco.jl release. A newer core needs a newer Taco.jl or a matching <code>TACO_LIB</code>.</p>
       <p>The <a href="api-c.html#bindings">C page</a> lists which C functions each binding calls.</p>

@@ -115,11 +115,14 @@ folder = taco.open_dataset("ds/")
 catalog = taco.open_dataset("ds/.tacocat")     # or "ds/", which finds .tacocat
 ```
 
-Every entry in a list must belong to the same collection; the check compares the
-serialized collections with `extent` and `taco:sources` removed, and the level lists:
+The core opens source lists concurrently (`taco_open_all`) and merges their
+collections (`taco_collection`, `core/src/sources.cpp`). Each source must hold
+the same collection, compared by value without
+`extent`, `taco:sources` and `split:counts`:
 `source does not belong to the same collection: <path>`. A TACOCAT cannot appear in a
 list (`a source list cannot contain TACOCAT datasets`); it is already consolidated.
-Extents are merged with `Extent.union`, which handles the antimeridian.
+Extents are united as `Extent.union` does, across the antimeridian, and the earliest
+start and latest end keep their original text.
 
 Rows gain `source_file`, labelled by base name when those are unique and by full
 source otherwise. The core streams the parts with `UNION ALL BY NAME` and assigns
@@ -130,10 +133,10 @@ A source list does **not** check `id` uniqueness across different compatible sou
 so two partitions may return the same `id` under distinct indices. Repeating a source is
 rejected earlier with `source paths must be unique`, also when it is spelled another
 way: local sources are compared by device and inode after decoding `file://`, remote
-ones as given. A leading `~` is expanded everywhere, `inspect` included. A list may
-mix partitions whose `split:counts` differ; `Dataset.collection` adds them up per key
-and joins the extents, as `consolidate` does. Only
-`consolidate` checks duplicate ids across partitions.
+ones as given. A leading `~` is expanded by `open_dataset`, `inspect` and
+`read_bytes`. `Dataset.sources` returns resolved absolute paths for local sources.
+A list may mix partitions with different `split:counts`. `Dataset.collection`
+sums them per key and joins the extents. Only `consolidate` checks duplicate ids.
 
 ## Two level orders
 

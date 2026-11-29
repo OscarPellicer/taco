@@ -36,7 +36,7 @@ because R and Julia bind it as C.
 
 ## The C API
 
-`core/include/taco/taco.h`, C API version **3**. The Python binding declares the same
+`core/include/taco/taco.h`, C API version **4**. The Python binding declares the same
 cdef in `reader/native.py` and refuses a library reporting another version.
 
 ```c
@@ -49,7 +49,12 @@ void         taco_shutdown(void);            // release this thread's transport
 void         taco_set_progress(taco_progress_fn cb, void* user);
 
 taco_status  taco_open(const char* source, const char* cache_dir, taco_dataset** out);
+// count sources in parallel; checks empty and repeated sources (TACO_ERR_ARGUMENT)
+taco_status  taco_open_all(const char* const* sources, size_t count, const char* cache_dir,
+                           taco_dataset** out);
 void         taco_close(taco_dataset* dataset);
+// COLLECTION.json of a source list: extents united, split:counts summed (SPEC 7.5)
+taco_status  taco_collection(const taco_dataset* const* datasets, size_t count, char** out_json);
 const char*  taco_dataset_source(const taco_dataset*);
 const char*  taco_dataset_container(const taco_dataset*);    // "zip" | "folder" | "tacocat"
 const char*  taco_dataset_collection(const taco_dataset*);   // COLLECTION.json text

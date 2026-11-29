@@ -6,6 +6,21 @@ JavaScript reader are documented here. The format follows
 
 ## Unreleased
 
+### Added
+
+- C API 4 adds `taco_open_all`, `taco_collection` and `TACO_ERR_ARGUMENT`.
+  Python, R and Julia now use the core to open source lists and merge collections.
+
+### Changed
+
+- Source lists open up to 16 partitions concurrently.
+- Remote ZIP opens request the size and index prefix concurrently, then fetch
+  the hash window with the metadata. Small `COLLECTION.json` files can be read
+  without a size request.
+- R and Julia now return resolved absolute paths for local sources, like Python.
+  All three use the core's errors for empty, missing and repeated sources;
+  Python raises `ValueError` and Julia raises `ArgumentError` for invalid arguments.
+
 ## 0.15.1 - 2026-11-28
 
 ### Added
@@ -80,19 +95,14 @@ JavaScript reader are documented here. The format follows
   NaN or Infinity and reject `COLLECTION.json` nested beyond 256 levels.
 - R and Julia use UTC for DuckDB queries and disable extension installation.
   R can load an ICU extension already installed by DuckDB.
-- JavaScript `read` and `readLevel` use the same filter rules, with one exception
-  for 64-bit integers. The package requires hyparquet 1.30 or newer.
 - The spec now requires `internal:offset` and `internal:size` at every ZIP and
   TACOCAT child level, matching the writer's existing output.
 - Remote ZIP cache checks use the CoZIP integrity hash, with one small request
   per open.
-- Open remote datasets retain a snapshot of cached metadata until the process
-  exits, even if the cache entry is rebuilt or evicted.
 - Source-list level relations number `internal:current_id` and
   `internal:parent_id` across sources, as TACOCAT does.
 - Readers percent-encode paths appended to HTTP URLs in metadata requests and
   file locations.
-
 - Variable sequence bounds are decimal integers without a sign, spaces or leading
   zeros, at most 2^53 - 1, in the writer and every reader. The prefix is checked
   through the names it produces, so `img.*[1,3].tif` is valid.
@@ -114,8 +124,11 @@ JavaScript reader are documented here. The format follows
 - `export` ignores NULL, negative and out-of-range `taco:sample_index` values, and
   accepts HUGEINT and DECIMAL indices.
 - Metadata row groups hold `row_group_size` rows instead of one batch each.
-- JavaScript drops a stored `taco:sample_index` and rejects the collections the
-  Python reader rejects.
+- JavaScript `read` and `readLevel` use the same filter rules, with one exception
+  for 64-bit integers; the reader drops a stored `taco:sample_index` and rejects
+  the collections the Python reader rejects. The package requires hyparquet 1.30
+  or newer.
+
 ### Fixed
 
 - A dataset path holding `[`, `]`, `?` or `*` no longer reads the Parquet files
@@ -133,31 +146,26 @@ JavaScript reader are documented here. The format follows
   takes the levels from `COLLECTION.json` instead of reading them back from the
   Parquet filenames.
 - `validate` opens every partition of a TACOCAT, validates it like a ZIP and
-  checks the catalog rows, collection metadata and summaries against it. A
-  missing partition is an error, no longer a warning.
-- `validate` checks the offsets and sizes in the CoZIP index, the local headers
-  against the central directory, the general purpose flags and the end of the
-  archive.
+  checks the catalog rows, collection metadata and summaries against it; a
+  missing partition is an error, no longer a warning. It also checks the CoZIP
+  index offsets and sizes, the local headers against the central directory, the
+  general purpose flags, the end of the archive, `extent`, child row order,
+  `files` restrictions and MajorTOM codes, and reports up to 10 schema violations
+  per extension. Missing internal columns, null relative paths and
+  untransformable CRSs are reported instead of crashing.
 - `consolidate` rejects archives outside `output` rather than writing `../`
   source paths.
 - The next FOLDER append recovers after a writer is killed or loses power. It
   rolls back an unfinished metadata switch or completes a committed one.
-- `validate` detects missing or incorrect `extent` values. It reports missing
-  internal columns, null relative paths, and untransformable CRSs without crashing.
 - `Extent.union` no longer shifts coordinates. Like the ZIP writer, it breaks
   ties in favor of an interval that does not cross the antimeridian.
 - R and Julia `sql()` results no longer depend on the host time zone, and R can
   use an installed ICU.
-- JavaScript requests now reject on failure without crashing Node; failed level
-  loads can be retried.
-- JavaScript filters handle nulls, Dates, arrays, and column names with dots.
-  Row ranges select stored rows before filtering.
-- JavaScript encodes FOLDER and TACOCAT level URLs and reads levels that contain
-  only folders.
 - A remote ZIP republished at the same URL and size no longer uses stale cached
   offsets.
-- Open remote datasets keep working across cache rebuilds and evictions;
-  `native_sql` remains valid until the process exits.
+- Open remote datasets keep a snapshot of their cached metadata until the process
+  exits, so they and their `native_sql` keep working across cache rebuilds and
+  evictions.
 - Parent joins in a source list no longer mix rows from different sources.
 - Remote FOLDER and TACOCAT names with spaces, `#` or `%` open, and GDAL opens
   their locations.
@@ -187,13 +195,14 @@ JavaScript reader are documented here. The format follows
 - The Pydantic path of `taco.Level` and a contract built from a mapping apply
   the same type, name and extension checks as the other paths, and malformed
   input raises TACO errors instead of raw Python exceptions.
-- `validate` checks child row order, `files` restrictions and MajorTOM codes, and
-  reports up to 10 schema violations per extension instead of one.
-- JavaScript orders long rows by sample and structure, lets `readLevel` filter a
-  stored column whose name has a dot, and the playground shows no location for
-  folder rows.
 - `consolidate` matches partition columns by name, so a partition that stores
   its columns in another order no longer swaps or rejects their values.
+- JavaScript requests reject on failure without crashing Node, and failed level
+  loads can be retried. Filters handle nulls, Dates, arrays and column names with
+  dots, and row ranges select stored rows before filtering. Level URLs of FOLDER
+  and TACOCAT are encoded, levels holding only folders are read, long rows are
+  ordered by sample and structure, and the playground shows no location for
+  folder rows.
 - JavaScript asset reads detect archive size or ETag changes, keep cached bytes
   private, bound oversized HTTP responses, and handle chunked or encoded full
   responses without losing range-read concurrency.

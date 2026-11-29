@@ -71,13 +71,13 @@ first   = Taco.read_bytes(samples[1, "target.tif::location"])
 The Julia reader disables DuckDB extension installation and uses UTC for
 timestamps. It can load ICU when ICU is already installed under `~/.duckdb`.
 Timestamps come back as `Dates.DateTime`, which holds milliseconds; `epoch_us(column)`
-in `Taco.sql` returns the stored microseconds. R and Julia expand `~`, refuse a source
-spelled two ways (R through `normalizePath`, which misses hard links; Julia by device
-and inode) and add up `split:counts` across a source list, like Python.
+in `Taco.sql` returns the stored microseconds. The core expands `~`, detects repeated
+local sources by device and inode, and sums `split:counts` across source lists for
+Python, R and Julia.
 
 `julia/src/reader/` mirrors the Python reader module for module: `native`, `source`,
 `engine`, `collection`, `dataset`, `query`, `api`. Keep them aligned when the reader
-surface changes.
+surface changes. Shared reader behavior belongs in the core.
 
 Artifacts are why releasing takes two tags; see compatibility.md.
 

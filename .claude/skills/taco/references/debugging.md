@@ -46,7 +46,7 @@ Python looks at `$TACO_LIB` first, then `taco/_lib/libtaco.dylib` (macOS),
 which builds and copies the library there. A wheel already bundles it.
 
 ```
-ContainerError: the TACO core at <path> has C API 2, expected 3
+ContainerError: the TACO core at <path> has C API 3, expected 4
 ```
 
 A stale `TACO_LIB` or a leftover `_lib/` from another version. Rebuild, or unset

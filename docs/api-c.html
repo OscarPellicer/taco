@@ -66,11 +66,11 @@
       <h1>C</h1>
       <ul class="facts">
         <li>Header <a href="https://github.com/asterisk-labs/taco/blob/main/core/include/taco/taco.h"><code>core/include/taco/taco.h</code></a>, C11</li>
-        <li>C API 3, library 0.15.1</li>
+        <li>C API 4 in this development checkout</li>
         <li>C++23, on Karu 0.2.3, libcurl and OpenSSL</li>
       </ul>
       <p class="lede">libtaco is the reader core used by Python, R and Julia. It opens ZIP, FOLDER and TACOCAT datasets, checks their contracts, and generates DuckDB SQL. It does not run queries or write datasets.</p>
-      <p>DuckDB reads the metadata Parquet files and builds file locations from their rows. libtaco does not link DuckDB or a Parquet library. Beyond the CoZIP index and metadata, it reads only byte ranges requested through <code>taco_profile</code>, <code>taco_fetch</code> or <code>taco_read_bytes</code>. The JavaScript reader uses a separate implementation. The C header declares 22 functions, grouped below by purpose.</p>
+      <p>DuckDB reads the metadata Parquet files and builds file locations from their rows. libtaco does not link DuckDB or a Parquet library. Beyond the CoZIP index and metadata, it reads only byte ranges requested through <code>taco_profile</code>, <code>taco_fetch</code> or <code>taco_read_bytes</code>. The JavaScript reader uses a separate implementation. The C header declares 24 functions, grouped below by purpose.</p>
 
       <h2 class="part" id="start">A complete program</h2>
       <p>The program opens the single-partition ZIP of Major TOM Core-DEM, asks libtaco for the wide view, runs a query over it with DuckDB's C API, and copies the file of the highest sample with <code>taco_fetch</code>.</p>
@@ -191,7 +191,7 @@ DUCKDB=$(brew --prefix duckdb)
 cc -std=c11 -Wall -Wextra highest.c -I$TACO/core/include -I$DUCKDB/include \
    -L$TACO/core/build -ltaco -L$DUCKDB/lib -lduckdb -Wl,-rpath,$TACO/core/build -o highest
 TACO_CACHE_DIR=cache ./highest</code></pre>
-<pre class="output"><code>libtaco 0.15.1, C API 3
+<pre class="output"><code>libtaco 0.15.1, C API 4
 downloading core-dem_MT3000km_0001D_0003L.zip metadata: 2697870 bytes
 container zip, levels sample children, structure dem.rumi
 taco_sql: 1869 bytes of SQL
@@ -227,23 +227,23 @@ ctest --test-dir core/build --output-on-failure</code></pre>
 
       <h2 class="part" id="version">Versions</h2>
       <table class="spec"><thead><tr><th>Name</th><th>Returns</th></tr></thead><tbody>
-        <tr><td><code>TACO_API_VERSION</code></td><td>The C API version of the header, <code>3</code>. Removing <code>taco_dataset_derived</code> raised it from 2 to 3. CMake reads it from the header and stops the configure when it is missing.</td></tr>
+        <tr><td><code>TACO_API_VERSION</code></td><td>The C API version of the header, <code>4</code>. This revision adds <code>taco_open_all</code>, <code>taco_collection</code> and <code>TACO_ERR_ARGUMENT</code>. CMake reads the version from the header.</td></tr>
         <tr><td><code>int taco_api_version(void)</code></td><td>The C API version the library was built with. Compare it with <code>TACO_API_VERSION</code> after loading the library, as the program above does.</td></tr>
         <tr><td><code>const char *taco_version_string(void)</code></td><td>The library version from <code>core/CMakeLists.txt</code>, such as <code>"0.15.1"</code>. Static storage.</td></tr>
       </tbody></table>
-      <p>Release archives up to 0.14.2 carry C API 2, which still had <code>taco_dataset_derived</code>. From 0.15.0 they carry C API 3. Check the API number, not the version string. Each binding's check is listed under <a href="#bindings">Bindings</a>.</p>
+      <p>Release archives up to 0.14.2 carry C API 2. Releases 0.15.0 and 0.15.1 carry C API 3; this checkout uses C API 4. Check the API number when loading a library. Each binding's check is listed under <a href="#bindings">Bindings</a>.</p>
 
       <h2 class="part" id="conventions">Conventions</h2>
       <ul class="list">
         <li>Every string passed in or returned is NUL-terminated UTF-8. Paths are UTF-8 on every platform, Windows included. A relative local path resolves against the working directory.</li>
         <li>The caller owns every string, array and struct it passes, and they only need to live for the call. libtaco copies what it keeps.</li>
-        <li><code>taco_open</code>, <code>taco_sql</code>, <code>taco_profile</code> and <code>taco_read_bytes</code> set their out-parameter to <code>NULL</code> before anything else, so it is <code>NULL</code> after a failure.</li>
+        <li><code>taco_open</code>, <code>taco_open_all</code>, <code>taco_collection</code>, <code>taco_sql</code>, <code>taco_profile</code> and <code>taco_read_bytes</code> set their out-parameters to <code>NULL</code> before anything else, so they are <code>NULL</code> after a failure.</li>
         <li>A getter given a <code>NULL</code> handle returns <code>NULL</code> or 0. An index past the count returns <code>NULL</code> for a pointer or 0 for a size.</li>
       </ul>
       <table class="spec"><thead><tr><th>Returned</th><th>Owned by</th><th>Valid until</th><th>Release with</th></tr></thead><tbody>
-        <tr><td><code>taco_dataset *</code> from <code>taco_open</code></td><td>the caller</td><td><code>taco_close</code></td><td><code>taco_close</code>, which ignores <code>NULL</code></td></tr>
+        <tr><td><code>taco_dataset *</code> from <code>taco_open</code>, and each one from <code>taco_open_all</code></td><td>the caller</td><td><code>taco_close</code></td><td><code>taco_close</code>, which ignores <code>NULL</code></td></tr>
         <tr><td><code>const char *</code> from a <code>taco_dataset_*</code> getter</td><td>the handle</td><td><code>taco_close</code></td><td>nothing</td></tr>
-        <tr><td><code>char *</code> through a <code>char **</code>, from <code>taco_sql</code> and <code>taco_profile</code></td><td>the caller</td><td><code>taco_free</code></td><td><code>taco_free</code>, which ignores <code>NULL</code></td></tr>
+        <tr><td><code>char *</code> through a <code>char **</code>, from <code>taco_collection</code>, <code>taco_sql</code> and <code>taco_profile</code></td><td>the caller</td><td><code>taco_free</code></td><td><code>taco_free</code>, which ignores <code>NULL</code></td></tr>
         <tr><td><code>taco_bytes *</code> from <code>taco_read_bytes</code></td><td>the caller</td><td><code>taco_bytes_free</code></td><td><code>taco_bytes_free</code>, which ignores <code>NULL</code></td></tr>
         <tr><td><code>const uint8_t *</code> from <code>taco_bytes_data</code></td><td>the result</td><td><code>taco_bytes_free</code></td><td>nothing</td></tr>
         <tr><td><code>taco_version_string</code>, <code>taco_dataset_container</code></td><td>the library</td><td>always</td><td>nothing</td></tr>
@@ -251,12 +251,13 @@ ctest --test-dir core/build --output-on-failure</code></pre>
       </tbody></table>
 
       <h2 class="part" id="errors">Errors</h2>
-      <p>The calls that can fail return a <code>taco_status</code>: <code>taco_open</code>, <code>taco_sql</code>, <code>taco_profile</code>, <code>taco_fetch</code> and <code>taco_read_bytes</code>. No C++ exception leaves the library; each call turns it into a status and a message. <code>taco_last_error()</code> returns the message of the latest failed call on the calling thread. A successful call does not clear it, so read it only after a status other than <code>TACO_OK</code>.</p>
+      <p>The calls that can fail return a <code>taco_status</code>: <code>taco_open</code>, <code>taco_open_all</code>, <code>taco_collection</code>, <code>taco_sql</code>, <code>taco_profile</code>, <code>taco_fetch</code> and <code>taco_read_bytes</code>. No C++ exception leaves the library; each call turns it into a status and a message. <code>taco_last_error()</code> returns the message of the latest failed call on the calling thread. A successful call does not clear it, so read it only after a status other than <code>TACO_OK</code>.</p>
       <table class="spec"><thead><tr><th>Status</th><th>Value</th><th>Returned for</th></tr></thead><tbody>
         <tr><td><code>TACO_OK</code></td><td>0</td><td>Success.</td></tr>
         <tr><td><code>TACO_ERR_INVALID</code></td><td>1</td><td>A <code>NULL</code> argument, a bad read option, a source that is not a valid TACO dataset (another cozip profile, a broken index, an invalid <code>COLLECTION.json</code>, a <code>taco:version</code> other than 3.0.0), a URI Karu does not accept, a <code>TACO_CACHE_SIZE</code> that is not a number of bytes, or a fetch offset past the end of the object.</td></tr>
         <tr><td><code>TACO_ERR_IO</code></td><td>2</td><td>A transport failure, such as a network, TLS, authentication or server error. A missing local file. A failed write to the cache, the temporary directory or a fetch target.</td></tr>
         <tr><td><code>TACO_ERR_NOT_FOUND</code></td><td>3</td><td>A remote object that does not exist.</td></tr>
+        <tr><td><code>TACO_ERR_ARGUMENT</code></td><td>4</td><td>An argument the caller got wrong rather than a bad dataset: an empty source or location, an empty source list, or two sources that name the same dataset. The bindings raise their argument error for it, such as <code>ValueError</code> in Python and <code>ArgumentError</code> in Julia.</td></tr>
         <tr><td><code>TACO_ERR_INTERNAL</code></td><td>99</td><td>Out of memory, or any other unexpected exception.</td></tr>
       </tbody></table>
       <p>Messages printed by a small program run with the test fixtures of <code>core/tests/data</code> linked as <code>data/</code>, plus one request to the Source Cooperative bucket:</p>
@@ -273,8 +274,10 @@ ctest --test-dir core/build --output-on-failure</code></pre>
 
       <h2 class="part" id="open">Opening a dataset</h2>
       <table class="spec"><thead><tr><th>Function</th><th>Behavior</th></tr></thead><tbody>
-        <tr><td><code>taco_open</code><br><code>(source, cache_dir, &amp;out)</code></td><td>Opens a dataset, copies its metadata to local files when it is remote or inside a local ZIP, checks <code>COLLECTION.json</code>, and returns a handle in <code>*out</code>. <code>source</code> is a local path or a URI Karu reads (<a href="api.html#sources">Sources and cache</a>). <code>cache_dir</code> is where remote metadata goes; <code>NULL</code> selects <code>TACO_CACHE_DIR</code>, then <code>$XDG_CACHE_HOME/taco</code>, then <code>~/.cache/taco</code>, or <code>%LOCALAPPDATA%\taco\cache</code> on Windows, and <code>.taco-cache</code> in the working directory when none is set. Every binding passes <code>NULL</code>.</td></tr>
+        <tr><td><code>taco_open</code><br><code>(source, cache_dir, &amp;out)</code></td><td>Opens a dataset, copies its metadata to local files when it is remote or inside a local ZIP, checks <code>COLLECTION.json</code>, and returns a handle in <code>*out</code>. <code>source</code> is a local path or a URI Karu reads (<a href="api.html#sources">Sources and cache</a>). A URI is opened as written; a local path gets a leading <code>~</code> expanded, is made absolute and has its links resolved, which <code>taco_dataset_source</code> then returns. <code>cache_dir</code> is where remote metadata goes; <code>NULL</code> selects <code>TACO_CACHE_DIR</code>, then <code>$XDG_CACHE_HOME/taco</code>, then <code>~/.cache/taco</code>, or <code>%LOCALAPPDATA%\taco\cache</code> on Windows, and <code>.taco-cache</code> in the working directory when none is set. Every binding passes <code>NULL</code>.</td></tr>
+        <tr><td><code>taco_open_all</code><br><code>(sources, count, cache_dir, out)</code></td><td>Opens <code>count</code> sources concurrently into <code>out</code>. Sources must be non-empty and distinct; aliases such as hard links and <code>file://</code> paths count as the same local source. On failure every slot is <code>NULL</code>. If opening a source fails, the error names the first failure in input order.</td></tr>
         <tr><td><code>taco_close</code><br><code>(dataset)</code></td><td>Frees the handle and its strings. It deletes no metadata copy.</td></tr>
+        <tr><td><code>taco_collection</code><br><code>(datasets, count, &amp;out)</code></td><td>The <code>COLLECTION.json</code> of datasets read as one, as <a href="spec/index.html#75-tacocat">spec 7.5</a> combines partitions: that of the first, with the union of their extents and the sum of their <code>split:counts</code>, its other members as written. The others must hold the same collection otherwise, compared by value, and none may be a TACOCAT. For one dataset it is that dataset's text. Free it with <code>taco_free</code>.</td></tr>
         <tr><td><code>taco_dataset_source</code></td><td>The source as opened. A local directory loses its trailing <code>/</code>, a local TACOCAT directory becomes the path of its <code>.tacocat</code> folder, and a remote directory loses its trailing <code>/</code> and query.</td></tr>
         <tr><td><code>taco_dataset_container</code></td><td><code>"zip"</code>, <code>"folder"</code> or <code>"tacocat"</code>.</td></tr>
         <tr><td><code>taco_dataset_collection</code></td><td>The text of <code>COLLECTION.json</code>, byte for byte. libtaco parses it for the contract but hands it back unparsed; the bindings decode it with their own JSON reader.</td></tr>
@@ -372,7 +375,7 @@ SELECT * FROM (
         <li><code>taco.export</code> in Python copies payloads with it.</li>
       </ul>
       <table class="spec"><thead><tr><th>Function</th><th>Behavior</th></tr></thead><tbody>
-        <tr><td><code>taco_read_bytes</code><br><code>(locations, count, &amp;out)</code></td><td>Reads each file in full and stores the results in <code>*out</code>, in input order. <code>locations</code> may be <code>NULL</code> when <code>count</code> is 0.</td></tr>
+        <tr><td><code>taco_read_bytes</code><br><code>(locations, count, &amp;out)</code></td><td>Reads each file in full and stores the results in <code>*out</code>, in input order. A leading <code>~</code> in a path is the home directory, and an empty location fails with <code>TACO_ERR_ARGUMENT</code>. <code>locations</code> may be <code>NULL</code> when <code>count</code> is 0.</td></tr>
         <tr><td><code>taco_bytes_data</code><br><code>(bytes, index)</code></td><td>The bytes of one file, or <code>NULL</code> for an index past the count.</td></tr>
         <tr><td><code>taco_bytes_size</code><br><code>(bytes, index)</code></td><td>Its size in bytes, or 0 for an index past the count.</td></tr>
         <tr><td><code>taco_bytes_free</code><br><code>(bytes)</code></td><td>Frees the result and every file in it.</td></tr>
@@ -398,15 +401,16 @@ void taco_set_progress(taco_progress_fn callback, void *user);</code></pre>
         <li>Each thread keeps its own Karu client and its connections, reused while the Karu settings read from the environment stay the same. <code>taco_shutdown</code> frees the calling thread's client; other threads free theirs when they exit.</li>
         <li>The progress callback, the table of extracted local ZIPs and the table of cache snapshots are shared by the process and guarded by locks. A fork takes the two table locks first and gives the child fresh ones, and the child gets a fresh progress lock unless the forking thread is reporting progress.</li>
         <li>A handle does not change after <code>taco_open</code> returns: the getters and <code>taco_sql</code> only read it. The header makes no promise about using one handle from several threads. Python uses one handle from several threads, with one DuckDB connection per thread.</li>
-        <li>Opening a remote FOLDER or TACOCAT, from the network or from the cache, starts short-lived threads that read up to eight object sizes at once.</li>
+        <li>Opening a remote FOLDER or TACOCAT, from the network or from the cache, starts short-lived threads that read up to eight object sizes at once. Opening a remote ZIP asks for its size on one while the calling thread reads the index.</li>
+        <li><code>taco_open_all</code> opens up to 16 sources at once on short-lived threads that share the calling thread's Karu client. Their progress is summed and reported on the calling thread only, as <code>downloading metadata of &lt;n&gt; sources</code>, with a total of 0 until every source is open.</li>
         <li>The cache is shared between processes through the file system. An entry is assembled in a staging directory and renamed into place, so no reader sees half an entry. When several processes build the same entry at once, the first rename wins and the others use that entry, unless <code>TACO_CACHE_REFRESH</code> asks each for a rebuild. Each process reads its own snapshot of an entry, so a process that rebuilds or evicts the entry never changes what another one reads.</li>
       </ul>
 
       <h2 class="part" id="bindings">Bindings</h2>
       <table class="spec"><thead><tr><th>Binding</th><th>Finds the library</th><th>Version check</th><th>Calls</th></tr></thead><tbody>
-        <tr><td>Python</td><td><code>TACO_LIB</code>, else <code>taco/_lib/libtaco.dylib</code>, <code>libtaco.so</code> or <code>taco.dll</code> inside the package, loaded with cffi</td><td>Raises <code>ContainerError: the TACO core at &lt;path&gt; has C API &lt;n&gt;, expected 3</code></td><td>Every function but <code>taco_version_string</code> and <code>taco_shutdown</code></td></tr>
-        <tr><td>R</td><td>Compiles its own copy of <code>core/</code> and Karu into the package, against libcurl 7.83 or newer and OpenSSL 3 found with <code>pkg-config</code>. <code>make sync-r-core</code> refreshes the copy.</td><td>Stops at load with <code>libtaco has C API &lt;n&gt;, this package needs 3</code></td><td>Opening, the getters, <code>taco_sql</code>, <code>taco_profile</code>, <code>taco_read_bytes</code>, progress, and <code>taco_shutdown</code> when the package unloads</td></tr>
-        <tr><td>Julia</td><td><code>TACO_LIB</code>, else <code>core/build/</code> in a checkout, else the release archive named in <code>Artifacts.toml</code></td><td>Throws <code>taco: TACO core at &lt;path&gt; has C API &lt;n&gt;; Taco.jl requires 3</code></td><td>Opening, the collection, levels and structure, <code>taco_sql</code>, <code>taco_profile</code>, <code>taco_read_bytes</code>, progress</td></tr>
+        <tr><td>Python</td><td><code>TACO_LIB</code>, else <code>taco/_lib/libtaco.dylib</code>, <code>libtaco.so</code> or <code>taco.dll</code> inside the package, loaded with cffi</td><td>Raises <code>ContainerError: the TACO core at &lt;path&gt; has C API &lt;n&gt;, expected 4</code></td><td>Every function but <code>taco_version_string</code> and <code>taco_shutdown</code></td></tr>
+        <tr><td>R</td><td>Compiles its own copy of <code>core/</code> and Karu into the package, against libcurl 7.83 or newer and OpenSSL 3 found with <code>pkg-config</code>. <code>make sync-r-core</code> refreshes the copy.</td><td>Stops at load with <code>libtaco has C API &lt;n&gt;, this package needs 4</code></td><td>Opening, the getters, <code>taco_sql</code>, <code>taco_profile</code>, <code>taco_read_bytes</code>, progress, and <code>taco_shutdown</code> when the package unloads</td></tr>
+        <tr><td>Julia</td><td><code>TACO_LIB</code>, else <code>core/build/</code> in a checkout, else the release archive named in <code>Artifacts.toml</code></td><td>Throws <code>taco: TACO core at &lt;path&gt; has C API &lt;n&gt;; Taco.jl requires 4</code></td><td>Opening, the collection, levels and structure, <code>taco_sql</code>, <code>taco_profile</code>, <code>taco_read_bytes</code>, progress</td></tr>
       </tbody></table>
       <p>All three pass <code>NULL</code> as <code>cache_dir</code> and release every returned string with <code>taco_free</code>. Python declares the functions again in a cffi <code>cdef</code> in <code>python/taco/reader/native.py</code>, and Julia mirrors <code>taco_read_options</code> as a struct in <code>julia/src/reader/native.jl</code>. Only the API number checks those copies against the header, so a change to a signature or struct means raising <code>TACO_API_VERSION</code> and changing both.</p>
 
