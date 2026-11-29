@@ -33,7 +33,7 @@ describe("read a TACO dataset", {
   it("reads an open dataset", {
     dataset <- taco::open_dataset(taco_fixture())
     expect_s3_class(dataset, "taco_dataset")
-    expect_identical(dataset$sources, normalizePath(taco_fixture()))
+    expect_identical(dataset$sources, normalizePath(taco_fixture(), winslash = "/"))
     expect_identical(dataset$collection$id, "taco-fixture")
     expect_identical(dataset$contract$structure, c("image.bin", "mask.bin"))
     expect_identical(dataset$contract$levels, c("sample", "children"))
@@ -116,7 +116,7 @@ describe("read a TACO dataset", {
     on.exit(Sys.setenv(HOME = old), add = TRUE)
 
     expect_identical(nrow(taco::read("~/taco.zip")), 3L)
-    expect_identical(taco::open_dataset("~/taco.zip")$sources, normalizePath(file.path(home, "taco.zip")))
+    expect_identical(taco::open_dataset("~/taco.zip")$sources, normalizePath(file.path(home, "taco.zip"), winslash = "/"))
     expect_identical(taco::inspect("~/taco.zip", "levels"), c("sample", "children"))
   })
 

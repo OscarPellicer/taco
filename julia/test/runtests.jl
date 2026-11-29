@@ -26,7 +26,7 @@ const NESTED_FIXTURE = joinpath(@__DIR__, "data", "taco_nested.zip")
 
         dataset = Taco.open_dataset(FIXTURE)
         @test dataset isa Taco.Dataset
-        @test dataset.sources == [FIXTURE]
+        @test normpath.(dataset.sources) == [normpath(FIXTURE)]
         @test dataset.collection["id"] == "taco-fixture"
         @test dataset.contract.structure == ["image.bin", "mask.bin"]
         @test dataset.contract.levels == ["sample", "children"]
