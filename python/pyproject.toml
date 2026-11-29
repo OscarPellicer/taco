@@ -83,6 +83,7 @@ include = ["taco/**", "tests/**", "examples/**", "hatch_build.py", "LICENSE", "R
 [tool.hatch.build.targets.sdist.force-include]
 "../core/tests/data/taco_flat.zip" = "tests/data/taco_flat.zip"
 "../core/CMakeLists.txt" = "native/core/CMakeLists.txt"
+"../core/taco.map" = "native/core/taco.map"
 "../core/include" = "native/core/include"
 "../core/src" = "native/core/src"
 "../extern/karu/CMakeLists.txt" = "native/extern/karu/CMakeLists.txt"

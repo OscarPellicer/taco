@@ -1,0 +1,6 @@
+{
+    global:
+        taco_*;
+    local:
+        *;
+};

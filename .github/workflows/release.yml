@@ -199,6 +199,10 @@ jobs:
             echo "libtaco still depends on a build-environment crypto or curl library"
             exit 1
           fi
+          if nm -D --defined-only core/install/lib/libtaco.so | awk '{print $3}' | grep -Ev '^taco_'; then
+            echo "libtaco exports a private dependency symbol"
+            exit 1
+          fi
 
       - if: runner.os == 'macOS'
         name: Verify and sign macOS library
@@ -210,6 +214,10 @@ jobs:
           fi
           otool -l core/install/lib/libtaco.dylib | grep -A4 LC_BUILD_VERSION
           otool -l core/install/lib/libtaco.dylib | grep -A4 LC_BUILD_VERSION | grep -q 'minos 11.0'
+          if nm -gU core/install/lib/libtaco.dylib | awk '{print $3}' | grep -Ev '^_taco_'; then
+            echo "libtaco exports a private dependency symbol"
+            exit 1
+          fi
           codesign --force --sign - core/install/lib/libtaco.dylib
 
       - if: runner.os == 'Windows'

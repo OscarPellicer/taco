@@ -6,6 +6,12 @@ JavaScript reader are documented here. The format follows
 
 ## Unreleased
 
+### Changed
+
+- libtaco exports only the `taco_*` C API on Linux and macOS. The statically
+  linked Karu, curl, OpenSSL and zlib no longer leak symbols that could bind to
+  a host's own copies.
+
 ## 0.16.0 - 2026-11-29
 
 ### Added

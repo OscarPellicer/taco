@@ -78,6 +78,17 @@ endif()
 
 add_library(taco SHARED $<TARGET_OBJECTS:taco_objects>)
 target_link_libraries(taco PRIVATE karu::internal)
+# Karu, curl, OpenSSL and zlib are linked statically. Export only the C API, so
+# a host that loads its own copies never binds to ours.
+if(APPLE)
+    target_link_options(taco PRIVATE "LINKER:-exported_symbol,_taco_*")
+elseif(UNIX)
+    target_link_options(taco PRIVATE
+        "LINKER:--exclude-libs,ALL"
+        "LINKER:--version-script,${CMAKE_CURRENT_SOURCE_DIR}/taco.map")
+    set_property(TARGET taco APPEND PROPERTY
+        LINK_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/taco.map")
+endif()
 target_include_directories(taco PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 
 include(GNUInstallDirs)
