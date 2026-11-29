@@ -432,7 +432,8 @@ Dataset open_zip(const std::string& source, const std::string& cache_root) {
             return extracted_dataset(source, *found);
     }
 
-    const CozipIndex index = read_cozip_index(source);
+    // Fetch the hash window with the metadata.
+    const CozipIndex index = read_cozip_index_unverified(source);
     if (index.profile != cozip_profile_taco)
         fail("taco needs a TACO-profile archive (profile=2). Got profile=" + profile_name(index.profile) +
              " in: " + source);
@@ -456,14 +457,19 @@ Dataset open_zip(const std::string& source, const std::string& cache_root) {
     }
     if (parquet.empty())
         fail("no METADATA Parquet files found: " + source);
-    // Openers that missed the cache together use the entry the first one stored.
+    // Recheck the hash before using a cache entry another opener just stored.
     if (remote) {
         if (const auto stamp = cache->find(names, remote_zip_key(index.integrity)); stamp && stamp->container == "zip") {
-            if (const auto snapshot = cache->snapshot(names))
+            if (const auto snapshot = cache->snapshot(names)) {
+                verify_cozip_index(index, read_ranges({index.suffix(source)}).front(), source);
                 return cached_dataset(source, Container::zip, location_base(source), *snapshot);
+            }
         }
     }
-    const auto contents = download(ranges, metadata_phase(source));
+    ranges.push_back(index.suffix(source));
+    auto contents = download(ranges, metadata_phase(source));
+    verify_cozip_index(index, contents.back(), source);
+    contents.pop_back();
     match_files(declared_levels(read_contract(contents[0], source), source), parquet, source);
     if (!remote) {
         const fs::path directory = local->create_entry();

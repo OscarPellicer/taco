@@ -1341,6 +1341,13 @@ void test_fetch() {
     CHECK(sizes[1] == read_file(data("taco_folder/COLLECTION.json")).size());
     CHECK(taco::object_sizes({}).empty());
 
+    const std::string empty = target("empty.bin");
+    std::ofstream(empty).close();
+    CHECK(taco::read_prefix(empty, 1024).empty());
+    CHECK(taco::read_object(empty, 1024, "file").empty());
+    CHECK_THROWS(taco::read_cozip_index(empty), "too small");
+    CHECK_THROWS(taco::download({taco::Range{empty, 0, 1}}, ""), "could not read");
+
     // A range, a whole object and a tail, into directories that do not exist yet.
     taco::fetch_files({taco::Fetch{archive, collection->offset, collection->size, target("a/COLLECTION.json")},
                        taco::Fetch{data("taco_folder/COLLECTION.json"), 0, 0, target("b/c/whole.json")},

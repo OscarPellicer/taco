@@ -4,6 +4,8 @@
 // the same calls.
 
 #include <cstdint>
+#include <future>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -20,13 +22,20 @@ std::string canonical_uri(const std::string& uri);
 
 std::uint64_t object_size(const std::string& uri);
 
+// Asks for a size on another thread, through this thread's connections.
+std::future<std::uint64_t> object_size_async(const std::string& uri);
+
 // Gets several sizes concurrently, preserving input order.
 std::vector<std::uint64_t> object_sizes(const std::vector<std::string>& uris);
 
 // Reads every range in one karu batch, in request order.
 std::vector<std::string> read_ranges(const std::vector<Range>& ranges);
 
-// A whole object, refusing anything larger than limit bytes.
+// The first length bytes of an object, or all of it when it is shorter.
+std::string read_prefix(const std::string& uri, std::uint64_t length);
+
+// A whole object, refusing anything larger than limit bytes. Most objects need
+// one request, without asking their size first.
 std::string read_object(const std::string& uri, std::uint64_t limit, const std::string& what);
 
 // Read ranges in bounded batches. An empty phase suppresses progress.
@@ -51,6 +60,11 @@ constexpr std::uint64_t fetch_chunk_bytes = 8ULL * 1024 * 1024;
 // read at most chunk_bytes at a time, so memory stays bounded whatever their
 // size.
 void fetch_files(const std::vector<Fetch>& fetches, std::uint64_t chunk_bytes = fetch_chunk_bytes);
+
+// This thread's connections, to share with worker threads through
+// use_transport, so they do not open their own.
+std::shared_ptr<void> current_transport();
+void use_transport(const std::shared_ptr<void>& transport);
 
 // Stops the transport client cached by this thread.
 void shutdown_transport() noexcept;

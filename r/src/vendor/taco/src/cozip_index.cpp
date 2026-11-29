@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <cstring>
+#include <future>
 #include <set>
 
 namespace taco {
@@ -17,8 +18,7 @@ constexpr std::uint64_t integrity_offset = 43;
 constexpr std::uint64_t index_header_size = 11;
 // name length (2) + offset (8) + size (8) + at least one name byte
 constexpr std::uint64_t entry_min_size = 19;
-constexpr std::uint64_t hash_window_size = 32768;
-constexpr std::uint64_t minimum_size = lfh_size + hash_window_size;
+constexpr std::uint64_t minimum_size = lfh_size + cozip_hash_window;
 constexpr std::uint64_t bootstrap_size = 65536;
 constexpr std::uint64_t fnv_offset_basis = 0xCBF29CE484222325ULL;
 constexpr std::uint32_t lfh_signature = 0x04034B50U;
@@ -133,23 +133,13 @@ std::uint64_t read_cozip_integrity(const std::string& uri) {
     return read_u64(read_ranges({Range{uri, integrity_offset, 8}}).front(), 0);
 }
 
-CozipIndex read_cozip_index(const std::string& uri) {
-    return read_cozip_index(uri, object_size(uri));
-}
+namespace {
 
-CozipIndex read_cozip_index(const std::string& uri, std::uint64_t file_size) {
+// Parse the index prefix; verify its hash separately.
+CozipIndex parse_index(std::string head, std::uint64_t file_size, const std::string& uri) {
     CozipIndex index;
     index.file_size = file_size;
     check_minimum_size(index.file_size, uri);
-
-    // The prefix and the trailing window covered by the integrity hash arrive
-    // in one batch.
-    const auto bootstrap = std::min(bootstrap_size, index.file_size);
-    const auto suffix_start = index.file_size - hash_window_size;
-    auto parts = read_ranges({Range{uri, 0, bootstrap}, Range{uri, suffix_start, hash_window_size}});
-    std::string head = std::move(parts[0]);
-    const std::string suffix = std::move(parts[1]);
-
     index.profile = parse_profile_prefix(head, uri);
     const std::uint64_t payload_size = read_u32(head, 18);
     if (payload_size < index_header_size)
@@ -159,17 +149,7 @@ CozipIndex read_cozip_index(const std::string& uri, std::uint64_t file_size) {
         fail("cozip index payload is truncated: " + uri);
     if (payload_end > head.size())
         head += read_ranges({Range{uri, head.size(), payload_end - head.size()}}).front();
-
-    // Hash the index payload and trailing 32 KiB, counting their overlap once.
-    const std::string_view payload = std::string_view(head).substr(lfh_size, payload_size);
-    std::uint64_t hash = fnv1a(payload, fnv_offset_basis);
-    if (payload_end <= suffix_start)
-        hash = fnv1a(suffix, hash);
-    else
-        hash = fnv1a(std::string_view(suffix).substr(payload_end - suffix_start), hash);
     index.integrity = read_u64(head, integrity_offset);
-    if (hash != index.integrity)
-        fail("cozip integrity hash mismatch: " + uri);
 
     const std::uint64_t count = read_u32(head, lfh_size + 7);
     if (count > payload_size / entry_min_size)
@@ -217,6 +197,61 @@ CozipIndex read_cozip_index(const std::string& uri, std::uint64_t file_size) {
             entry.size > index.file_size - entry.offset)
             fail("cozip index entry '" + entry.name + "' has a range outside the archive: " + uri);
     }
+    index.payload = head.substr(lfh_size, payload_size);
+    return index;
+}
+
+} // namespace
+
+Range CozipIndex::suffix(const std::string& uri) const {
+    return Range{uri, file_size - cozip_hash_window, cozip_hash_window};
+}
+
+void verify_cozip_index(const CozipIndex& index, std::string_view suffix, const std::string& uri) {
+    // Hash the index payload and trailing 32 KiB, counting their overlap once.
+    const std::uint64_t payload_end = lfh_size + index.payload.size();
+    const std::uint64_t suffix_start = index.file_size - cozip_hash_window;
+    std::uint64_t hash = fnv1a(index.payload, fnv_offset_basis);
+    if (payload_end <= suffix_start)
+        hash = fnv1a(suffix, hash);
+    else
+        hash = fnv1a(suffix.substr(payload_end - suffix_start), hash);
+    if (hash != index.integrity)
+        fail("cozip integrity hash mismatch: " + uri);
+}
+
+CozipIndex read_cozip_index_unverified(const std::string& uri) {
+    // Fetch size and prefix concurrently.
+    auto size = object_size_async(uri);
+    std::string head;
+    try {
+        head = read_prefix(uri, bootstrap_size);
+    } catch (...) {
+        // Preserve the read error after joining the size request.
+        const auto read_error = std::current_exception();
+        (void)size.get();
+        std::rethrow_exception(read_error);
+    }
+    const std::uint64_t file_size = size.get();
+    check_minimum_size(file_size, uri);
+    if (head.size() > file_size)
+        head.resize(file_size);
+    return parse_index(std::move(head), file_size, uri);
+}
+
+CozipIndex read_cozip_index(const std::string& uri) {
+    CozipIndex index = read_cozip_index_unverified(uri);
+    verify_cozip_index(index, read_ranges({index.suffix(uri)}).front(), uri);
+    return index;
+}
+
+CozipIndex read_cozip_index(const std::string& uri, std::uint64_t file_size) {
+    check_minimum_size(file_size, uri);
+    // Fetch the prefix and hash window together.
+    const auto bootstrap = std::min(bootstrap_size, file_size);
+    auto parts = read_ranges({Range{uri, 0, bootstrap}, Range{uri, file_size - cozip_hash_window, cozip_hash_window}});
+    CozipIndex index = parse_index(std::move(parts[0]), file_size, uri);
+    verify_cozip_index(index, parts[1], uri);
     return index;
 }
 
