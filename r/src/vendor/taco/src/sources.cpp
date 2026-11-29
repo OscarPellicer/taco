@@ -92,10 +92,10 @@ std::vector<Dataset> open_in_parallel(const std::vector<std::string>& sources, c
     bool moved = false;
     std::map<std::pair<std::size_t, std::string>, std::uint64_t> progress;
 
-    // Share the caller's transport with remote workers.
-    std::shared_ptr<void> transport;
-    if (std::any_of(sources.begin(), sources.end(), [](const auto& source) { return has_uri_scheme(source); }))
-        transport = current_transport();
+    // Workers share the caller's transport and release it before they exit.
+    // Windows runs thread_local destructors under the loader lock, where
+    // destroying a Karu client and joining its threads deadlocks.
+    const std::shared_ptr<void> transport = current_transport();
     std::atomic<std::size_t> next{0};
     const auto open_one = [&](std::size_t index) {
         try {
@@ -105,8 +105,10 @@ std::vector<Dataset> open_in_parallel(const std::vector<std::string>& sources, c
         }
     };
     const auto work = [&] {
-        if (transport)
-            use_transport(transport);
+        struct Release {
+            ~Release() { shutdown_transport(); }
+        } release;
+        use_transport(transport);
         for (std::size_t index; (index = next.fetch_add(1)) < count;) {
             {
                 const ProgressRedirect redirect([&, index](const std::string& phase, std::uint64_t done, std::uint64_t) {
