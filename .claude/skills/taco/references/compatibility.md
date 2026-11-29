@@ -40,6 +40,9 @@ python/pyproject.toml        r/DESCRIPTION            r/configure.ac
 julia/Project.toml           javascript/package.json  javascript/package-lock.json
 ```
 
+`tools/check_dependencies.py` fails CI and the release unless `extern/karu` is the
+latest Karu release on GitHub, so bump the submodule when Karu releases.
+
 Move the pending `CHANGELOG.md` entries under the version being released **before**
 either tag.
 
