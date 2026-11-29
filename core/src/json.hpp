@@ -44,4 +44,11 @@ Value parse(std::string_view text);
 // text as a JSON string literal.
 std::string quote(std::string_view text);
 
+// The value of a number, read without the locale.
+double number(const Value& value);
+
+// Whether two values hold the same data: object members in any order, numbers
+// by value.
+bool equal(const Value& left, const Value& right);
+
 } // namespace taco::json

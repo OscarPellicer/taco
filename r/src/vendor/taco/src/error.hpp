@@ -25,4 +25,8 @@ class Error : public std::runtime_error {
     throw Error(TACO_ERR_INVALID, message);
 }
 
+[[noreturn]] inline void fail_argument(const std::string& message) {
+    throw Error(TACO_ERR_ARGUMENT, message);
+}
+
 } // namespace taco

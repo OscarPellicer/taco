@@ -19,10 +19,9 @@
 #' @return A `taco_dataset` with its resolved sources, collection and contract.
 #' @export
 open_dataset <- function(source) {
-  sources <- .normalize_sources(source)
-  native <- lapply(sources, function(path) .Call(taco_r_open, path))
-  collections <- lapply(.collection_documents(native), .parse_collection)
-  collection <- .merge_collections(collections, sources)
+  native <- .Call(taco_r_open_all, source)
+  sources <- vapply(native, function(dataset) .Call(taco_r_dataset, dataset)[["source"]], character(1))
+  collection <- .parse_collection(.Call(taco_r_collection, native))
   base::structure(
     list(
       sources = sources,

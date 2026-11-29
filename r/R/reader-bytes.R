@@ -8,11 +8,9 @@
 #'   vectors in input order.
 #' @export
 read_bytes <- function(location) {
-  if (!is.character(location) || anyNA(location) || any(!nzchar(location))) {
-    .taco_stop("`location` must contain non-empty strings")
+  if (!is.character(location) || anyNA(location)) {
+    .taco_stop("`location` must be a character vector without NA")
   }
-  local <- !grepl("://", location, fixed = TRUE) & startsWith(location, "~")
-  location[local] <- path.expand(location[local])
   files <- .Call(taco_r_read_bytes, location)
   if (length(location) == 1L) files[[1L]] else files
 }

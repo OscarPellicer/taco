@@ -11,7 +11,7 @@ from ..errors import ContainerError
 from . import engine, native
 from .collection import merge_collections
 from .query import normalize_files
-from .source import Source, normalize_sources
+from .source import Source, location, source_list
 
 
 def _identifier(value: str) -> str:
@@ -39,9 +39,9 @@ def _wide_columns(contract: Contract, leaf: Leaf) -> list[tuple[str, str]]:
 
 class Dataset:
     def __init__(self, source: Source) -> None:
-        self.sources = normalize_sources(source)
-        self._opened = tuple(native.NativeDataset(source) for source in self.sources)
-        self.collection = merge_collections(self.sources, self._opened)
+        self._opened = tuple(native.open_all(source_list(source)))
+        self.sources = tuple(location(dataset.source) for dataset in self._opened)
+        self.collection = merge_collections(self._opened)
 
     @property
     def contract(self) -> Contract:

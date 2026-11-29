@@ -5,7 +5,7 @@ from collections.abc import Iterable, Sequence
 from typing import SupportsIndex, cast
 
 from . import native
-from .source import Source, normalize_sources
+from .source import Source, source_list
 
 __all__ = ["Files", "Index"]
 
@@ -63,7 +63,7 @@ def build_native_sql(
         raise TypeError("location must be a boolean")
     index = normalize_index(idx)
     selected_files = normalize_files(files)
-    datasets = [native.NativeDataset(source) for source in normalize_sources(path)]
+    datasets = native.open_all(source_list(path))
     return native.sql(
         datasets,
         idx=index,

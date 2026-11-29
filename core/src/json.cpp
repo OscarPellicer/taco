@@ -11,10 +11,8 @@ namespace {
 
 constexpr int max_depth = 256;
 
-// Whether a number that matches the JSON grammar is within the range of a
-// double. strtod takes the radix point from the locale, so it reads the
-// digits as an integer with an exponent.
-bool fits_double(std::string_view number) {
+// strtod uses the locale's radix point; pass an integer mantissa and exponent.
+std::string scientific(std::string_view number) {
     const auto mark = number.find_first_of("eE");
     std::int64_t exponent = 0;
     if (mark != std::string_view::npos) {
@@ -33,7 +31,85 @@ bool fits_double(std::string_view number) {
         exponent -= static_cast<std::int64_t>(mantissa.size() - point - 1);
         mantissa.erase(point, 1);
     }
-    return std::isfinite(std::strtod((mantissa + "e" + std::to_string(exponent)).c_str(), nullptr));
+    return mantissa + "e" + std::to_string(exponent);
+}
+
+bool fits_double(std::string_view number) {
+    return std::isfinite(std::strtod(scientific(number).c_str(), nullptr));
+}
+
+std::string add_exponent(std::string_view text, std::int64_t offset) {
+    bool negative = text.starts_with('-');
+    if (text.starts_with('-') || text.starts_with('+'))
+        text.remove_prefix(1);
+    text.remove_prefix(std::min(text.find_first_not_of('0'), text.size()));
+    std::string left = text.empty() ? "0" : std::string(text);
+    const bool offset_negative = offset < 0;
+    std::string right = std::to_string(offset_negative ? -offset : offset);
+    if (left == "0")
+        negative = false;
+    if (right == "0")
+        return (negative ? "-" : "") + left;
+
+    std::string result;
+    if (negative == offset_negative) {
+        int carry = 0;
+        while (!left.empty() || !right.empty() || carry) {
+            const int a = left.empty() ? 0 : left.back() - '0';
+            const int b = right.empty() ? 0 : right.back() - '0';
+            if (!left.empty())
+                left.pop_back();
+            if (!right.empty())
+                right.pop_back();
+            const int sum = a + b + carry;
+            result.push_back(static_cast<char>('0' + sum % 10));
+            carry = sum / 10;
+        }
+    } else {
+        if (left.size() < right.size() || (left.size() == right.size() && left < right)) {
+            std::swap(left, right);
+            negative = offset_negative;
+        }
+        int borrow = 0;
+        while (!left.empty()) {
+            int digit = left.back() - '0' - borrow;
+            left.pop_back();
+            if (!right.empty()) {
+                digit -= right.back() - '0';
+                right.pop_back();
+            }
+            borrow = digit < 0;
+            result.push_back(static_cast<char>('0' + digit + (borrow ? 10 : 0)));
+        }
+        while (result.size() > 1 && result.back() == '0')
+            result.pop_back();
+    }
+    std::reverse(result.begin(), result.end());
+    return (result == "0" || !negative ? "" : "-") + result;
+}
+
+std::string canonical_number(std::string_view raw) {
+    const bool negative = raw.starts_with('-');
+    if (negative)
+        raw.remove_prefix(1);
+    const auto mark = raw.find_first_of("eE");
+    const std::string_view mantissa = raw.substr(0, mark);
+    const std::string_view exponent = mark == std::string_view::npos ? "0" : raw.substr(mark + 1);
+    const auto point = mantissa.find('.');
+    const std::size_t fraction = point == std::string_view::npos ? 0 : mantissa.size() - point - 1;
+    std::string digits(mantissa);
+    if (point != std::string_view::npos)
+        digits.erase(point, 1);
+    digits.erase(0, digits.find_first_not_of('0'));
+    if (digits.empty())
+        return "0";
+    std::size_t trailing = 0;
+    while (digits.back() == '0') {
+        digits.pop_back();
+        ++trailing;
+    }
+    return (negative ? "-" : "") + digits + "e" +
+           add_exponent(exponent, static_cast<std::int64_t>(trailing) - static_cast<std::int64_t>(fraction));
 }
 
 class Parser {
@@ -371,6 +447,38 @@ std::string quote(std::string_view text) {
         }
     }
     return out + "\"";
+}
+
+double number(const Value& value) {
+    return std::strtod(scientific(value.raw).c_str(), nullptr);
+}
+
+bool equal(const Value& left, const Value& right) {
+    if (left.kind != right.kind)
+        return false;
+    switch (left.kind) {
+    case Kind::null:
+        return true;
+    case Kind::boolean:
+        return left.boolean == right.boolean;
+    case Kind::number:
+        return canonical_number(left.raw) == canonical_number(right.raw);
+    case Kind::string:
+        return left.string == right.string;
+    case Kind::array:
+        return std::equal(left.items.begin(), left.items.end(), right.items.begin(), right.items.end(),
+                          [](const Value& a, const Value& b) { return equal(a, b); });
+    case Kind::object:
+        if (left.members.size() != right.members.size())
+            return false;
+        for (const auto& [key, item] : left.members) {
+            const Value* other = right.find(key);
+            if (!other || !equal(item, *other))
+                return false;
+        }
+        return true;
+    }
+    return false;
 }
 
 } // namespace taco::json

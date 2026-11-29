@@ -16,11 +16,8 @@ read <- function(source, files = NULL) {
 #' @rdname read
 #' @export
 read.character <- function(source, files = NULL) {
-  sources <- .normalize_sources(source)
-  if (length(sources) > 1L) {
-    return(read(open_dataset(sources), files = files))
-  }
-  .read_table(sources, files)
+  .check_names(files, "files")
+  read(open_dataset(source), files = files)
 }
 
 

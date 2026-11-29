@@ -79,14 +79,64 @@ static taco_dataset* dataset_address(SEXP pointer) {
     return R_ExternalPtrAddr(pointer);
 }
 
-SEXP taco_r_open(SEXP source) {
-    taco_dataset* dataset = NULL;
-    if (taco_open(scalar_string(source, "source"), NULL, &dataset) != TACO_OK)
-        core_error();
+static SEXP dataset_pointer(taco_dataset* dataset) {
     SEXP pointer = PROTECT(R_MakeExternalPtr(dataset, R_NilValue, R_NilValue));
     R_RegisterCFinalizerEx(pointer, close_dataset, TRUE);
     UNPROTECT(1);
     return pointer;
+}
+
+SEXP taco_r_open(SEXP source) {
+    taco_dataset* dataset = NULL;
+    if (taco_open(scalar_string(source, "source"), NULL, &dataset) != TACO_OK)
+        core_error();
+    return dataset_pointer(dataset);
+}
+
+SEXP taco_r_open_all(SEXP sources) {
+    if (!Rf_isString(sources))
+        Rf_error("taco: `source` must be a character vector");
+    R_xlen_t count = XLENGTH(sources);
+    const char** paths = (const char**)R_alloc((size_t)(count ? count : 1), sizeof(char*));
+    for (R_xlen_t i = 0; i < count; ++i) {
+        if (STRING_ELT(sources, i) == NA_STRING)
+            Rf_error("taco: `source` must not contain NA");
+        paths[i] = Rf_translateCharUTF8(STRING_ELT(sources, i));
+    }
+    // Install finalizers before receiving core handles.
+    SEXP result = PROTECT(Rf_allocVector(VECSXP, count));
+    for (R_xlen_t i = 0; i < count; ++i) {
+        SEXP pointer = R_MakeExternalPtr(NULL, R_NilValue, R_NilValue);
+        SET_VECTOR_ELT(result, i, pointer);
+        R_RegisterCFinalizerEx(pointer, close_dataset, TRUE);
+    }
+    taco_dataset** opened = (taco_dataset**)R_alloc((size_t)(count ? count : 1), sizeof(taco_dataset*));
+    if (taco_open_all(paths, (size_t)count, NULL, opened) != TACO_OK) {
+        UNPROTECT(1);
+        core_error();
+    }
+    for (R_xlen_t i = 0; i < count; ++i)
+        R_SetExternalPtrAddr(VECTOR_ELT(result, i), opened[i]);
+    UNPROTECT(1);
+    return result;
+}
+
+static const taco_dataset** dataset_handles(SEXP datasets) {
+    if (TYPEOF(datasets) != VECSXP || XLENGTH(datasets) == 0)
+        Rf_error("datasets must be a non-empty list");
+    R_xlen_t count = XLENGTH(datasets);
+    const taco_dataset** handles = (const taco_dataset**)R_alloc((size_t)count, sizeof(taco_dataset*));
+    for (R_xlen_t i = 0; i < count; ++i)
+        handles[i] = dataset_address(VECTOR_ELT(datasets, i));
+    return handles;
+}
+
+SEXP taco_r_collection(SEXP datasets) {
+    const taco_dataset** handles = dataset_handles(datasets);
+    char* json = NULL;
+    if (taco_collection(handles, (size_t)XLENGTH(datasets), &json) != TACO_OK)
+        core_error();
+    return take_string(json);
 }
 
 static SEXP string_vector(const taco_dataset* dataset, size_t count,
@@ -112,12 +162,8 @@ SEXP taco_r_dataset(SEXP pointer) {
 }
 
 SEXP taco_r_sql(SEXP datasets, SEXP idx, SEXP level, SEXP pivoted, SEXP files, SEXP location) {
-    if (TYPEOF(datasets) != VECSXP || XLENGTH(datasets) == 0)
-        Rf_error("datasets must be a non-empty list");
+    const taco_dataset** handles = dataset_handles(datasets);
     R_xlen_t count = XLENGTH(datasets);
-    const taco_dataset** handles = (const taco_dataset**)R_alloc((size_t)count, sizeof(taco_dataset*));
-    for (R_xlen_t i = 0; i < count; ++i)
-        handles[i] = dataset_address(VECTOR_ELT(datasets, i));
 
     taco_read_options options = {0};
     options.idx = Rf_isNull(idx) ? NULL : scalar_string(idx, "idx");
@@ -210,6 +256,16 @@ SEXP taco_r_dataset(SEXP pointer) {
     return wasm_unavailable();
 }
 
+SEXP taco_r_open_all(SEXP sources) {
+    (void)sources;
+    return wasm_unavailable();
+}
+
+SEXP taco_r_collection(SEXP datasets) {
+    (void)datasets;
+    return wasm_unavailable();
+}
+
 SEXP taco_r_sql(SEXP datasets, SEXP idx, SEXP level, SEXP pivoted, SEXP files, SEXP location) {
     (void)datasets;
     (void)idx;
@@ -236,6 +292,8 @@ static const R_CallMethodDef methods[] = {
     {"taco_r_shutdown", (DL_FUNC)&taco_r_shutdown, 0},
     {"taco_r_set_progress", (DL_FUNC)&taco_r_set_progress, 1},
     {"taco_r_open", (DL_FUNC)&taco_r_open, 1},
+    {"taco_r_open_all", (DL_FUNC)&taco_r_open_all, 1},
+    {"taco_r_collection", (DL_FUNC)&taco_r_collection, 1},
     {"taco_r_dataset", (DL_FUNC)&taco_r_dataset, 1},
     {"taco_r_sql", (DL_FUNC)&taco_r_sql, 6},
     {"taco_r_profile", (DL_FUNC)&taco_r_profile, 1},

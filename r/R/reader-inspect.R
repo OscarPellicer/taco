@@ -8,8 +8,7 @@
 #' @return The requested dataset information.
 #' @export
 inspect <- function(source, query) {
-  source <- .normalize_sources(source)
-  if (length(source) != 1L) {
+  if (!is.character(source) || length(source) != 1L || is.na(source)) {
     .taco_stop("`inspect()` requires one source")
   }
   choices <- c("collection", "contract", "levels", "native_sql", "profile", "structure")
@@ -17,7 +16,8 @@ inspect <- function(source, query) {
     .taco_stop("`query` must be one of: %s", paste(choices, collapse = ", "))
   }
 
-  native <- .Call(taco_r_dataset, .Call(taco_r_open, source))
+  dataset <- .Call(taco_r_open, source)
+  native <- .Call(taco_r_dataset, dataset)
   if (query == "collection") {
     return(.parse_collection(native[["collection"]]))
   }
@@ -31,7 +31,6 @@ inspect <- function(source, query) {
     return(.Call(taco_r_profile, source))
   }
   if (query == "native_sql") {
-    dataset <- .Call(taco_r_open, source)
     return(.Call(taco_r_sql, list(dataset), NULL, NULL, TRUE, NULL, TRUE))
   }
   tibble::tibble(

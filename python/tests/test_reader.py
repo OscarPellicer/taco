@@ -12,7 +12,6 @@ import duckdb
 import pytest
 
 import taco
-import taco.reader.collection as collection_module
 import taco.reader.dataset as dataset_module
 import taco.reader.engine as engine
 import taco.reader.inspect as inspect_module
@@ -109,19 +108,42 @@ def test_dataset_api(archive: Path) -> None:
 
 
 def test_dataset_reuses_native_handle(archive: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    original = native.NativeDataset
-    opened: list[Path] = []
+    original = native.open_all
+    opened: list[list[Path]] = []
 
-    def tracked(source: Path) -> native.NativeDataset:
-        opened.append(source)
-        return original(source)
+    def tracked(sources: list[Path]) -> list[native.NativeDataset]:
+        opened.append(list(sources))
+        return original(sources)
 
-    monkeypatch.setattr(native, "NativeDataset", tracked)
+    monkeypatch.setattr(native, "open_all", tracked)
     dataset = taco.open_dataset(archive)
     dataset.sql("SELECT * FROM sample")
     dataset.sql("SELECT * FROM sample")
 
-    assert opened == [archive.resolve()]
+    assert opened == [[archive]]
+    assert dataset.sources == (archive.resolve(),)
+
+
+def test_open_all_closes_handles_if_adoption_fails(archive: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    library = native._load()
+    closed = []
+
+    class TrackedLibrary:
+        def taco_open_all(self, *args: object) -> int:
+            return library.taco_open_all(*args)
+
+        def taco_close(self, handle: object) -> None:
+            closed.append(handle)
+            library.taco_close(handle)
+
+    def fail_adoption(cls: type[native.NativeDataset], handle: object) -> native.NativeDataset:
+        raise MemoryError("adoption failed")
+
+    monkeypatch.setattr(native, "_load", lambda: TrackedLibrary())
+    monkeypatch.setattr(native.NativeDataset, "_adopt", classmethod(fail_adoption))
+    with pytest.raises(MemoryError, match="adoption failed"):
+        native.open_all([archive])
+    assert len(closed) == 1
 
 
 def test_high_level_read_signatures() -> None:
@@ -224,9 +246,9 @@ def test_source_list_rejects_split_counts_it_cannot_add(tmp_path: Path) -> None:
 
 
 def test_source_lists_know_every_builtin_summary() -> None:
-    # The reader names the summaries itself, as it cannot import the extensions.
+    # Keep this list in sync with core/src/sources.cpp.
     fields = {summary.field for summaries in namespace_summaries().values() for summary in summaries}
-    assert fields == {"extent", *collection_module._SUMMARIES}
+    assert fields == {"extent", "split:counts"}
 
 
 def test_reader_keeps_the_location_of_single_file_samples(tmp_path: Path) -> None:
@@ -253,9 +275,21 @@ def test_reader_reports_core_errors(archive: Path, tmp_path: Path) -> None:
         dataset.sql("  ; ")
 
 
+class _Opened:
+    def __init__(self, source: str) -> None:
+        self.source = source
+
+
 def test_dataset_rejects_invalid_sources(monkeypatch: pytest.MonkeyPatch, collection: taco.Collection) -> None:
-    monkeypatch.setattr(dataset_module.native, "NativeDataset", lambda source: object())
-    monkeypatch.setattr(dataset_module, "merge_collections", lambda paths, opened: collection)
+    monkeypatch.setattr(dataset_module, "merge_collections", lambda opened: collection)
+    original = dataset_module.native.open_all
+    monkeypatch.setattr(
+        dataset_module.native,
+        "open_all",
+        lambda sources: (
+            [_Opened(str(sources[0]))] if sources == ["https://example.com/data.zip"] else original(sources)
+        ),
+    )
     dataset = taco.open_dataset("https://example.com/data.zip")
 
     assert dataset.sources == ("https://example.com/data.zip",)
@@ -269,8 +303,8 @@ def test_dataset_rejects_invalid_sources(monkeypatch: pytest.MonkeyPatch, collec
 
 def test_dataset_html_escapes_collection_text(monkeypatch: pytest.MonkeyPatch, collection: taco.Collection) -> None:
     dangerous = collection.replace(title="<dataset>", description="<script>alert(1)</script>")
-    monkeypatch.setattr(dataset_module.native, "NativeDataset", lambda source: object())
-    monkeypatch.setattr(dataset_module, "merge_collections", lambda paths, opened: dangerous)
+    monkeypatch.setattr(dataset_module.native, "open_all", lambda sources: [_Opened("dataset.zip")])
+    monkeypatch.setattr(dataset_module, "merge_collections", lambda opened: dangerous)
 
     html = taco.open_dataset("dataset.zip")._repr_html_()
 

@@ -14,7 +14,7 @@ from cffi import FFI
 
 from ..errors import ContainerError
 
-API_VERSION = 3
+API_VERSION = 4
 LIBRARY_ENV = "TACO_LIB"
 
 _ffi = FFI()
@@ -25,6 +25,7 @@ _ffi.cdef(
         TACO_ERR_INVALID = 1,
         TACO_ERR_IO = 2,
         TACO_ERR_NOT_FOUND = 3,
+        TACO_ERR_ARGUMENT = 4,
         TACO_ERR_INTERNAL = 99
     } taco_status;
 
@@ -38,7 +39,10 @@ _ffi.cdef(
 
     typedef struct taco_dataset taco_dataset;
     taco_status taco_open(const char* source, const char* cache_dir, taco_dataset** out);
+    taco_status taco_open_all(const char* const* sources, size_t count, const char* cache_dir,
+                              taco_dataset** out);
     void taco_close(taco_dataset* dataset);
+    taco_status taco_collection(const taco_dataset* const* datasets, size_t count, char** out_json);
     const char* taco_dataset_source(const taco_dataset* dataset);
     const char* taco_dataset_container(const taco_dataset* dataset);
     const char* taco_dataset_collection(const taco_dataset* dataset);
@@ -143,13 +147,22 @@ def _load() -> Any:
     return _library
 
 
+_ARGUMENT = 4
+
+
 def _encode(value: str | PathLike[str]) -> bytes:
-    return fspath(value).encode("utf-8")
+    text = fspath(value)
+    if not isinstance(text, str):
+        raise TypeError("path must be a string or path-like object")
+    if "\0" in text:
+        raise ValueError(f"paths must not contain a NUL byte: {text!r}")
+    return text.encode("utf-8")
 
 
 def _check(status: int) -> None:
     if status != 0:
-        raise ContainerError(_ffi.string(_load().taco_last_error()).decode("utf-8", errors="replace"))
+        message = _ffi.string(_load().taco_last_error()).decode("utf-8", errors="replace")
+        raise ValueError(message) if status == _ARGUMENT else ContainerError(message)
 
 
 def _text(pointer: Any) -> str | None:
@@ -180,6 +193,12 @@ class NativeDataset:
         out = _ffi.new("taco_dataset **")
         _check(library.taco_open(_encode(source), _ffi.NULL, out))
         self._handle = _ffi.gc(out[0], library.taco_close)
+
+    @classmethod
+    def _adopt(cls, handle: Any) -> NativeDataset:
+        dataset = cls.__new__(cls)
+        dataset._handle = _ffi.gc(handle, _load().taco_close)
+        return dataset
 
     @property
     def source(self) -> str:
@@ -243,6 +262,32 @@ def sql(
     return str(_call("taco_sql", handles, len(datasets), options))
 
 
+def open_all(sources: Sequence[str | PathLike[str]]) -> list[NativeDataset]:
+    """Open a source list through the core."""
+    library = _load()
+    keep = [_ffi.new("char[]", _encode(source)) for source in sources]
+    out = _ffi.new("taco_dataset *[]", max(len(keep), 1))
+    _check(library.taco_open_all(_ffi.new("char *[]", keep), len(keep), _ffi.NULL, out))
+    datasets = []
+    try:
+        for index in range(len(keep)):
+            dataset = NativeDataset._adopt(out[index])
+            out[index] = _ffi.NULL
+            datasets.append(dataset)
+    except BaseException:
+        for handle in out:
+            if handle != _ffi.NULL:
+                library.taco_close(handle)
+        raise
+    return datasets
+
+
+def collection(datasets: Sequence[NativeDataset]) -> str:
+    """Return the merged COLLECTION.json."""
+    handles = _ffi.new("taco_dataset *[]", [dataset._handle for dataset in datasets])
+    return str(_call("taco_collection", handles, len(datasets)))
+
+
 def profile(source: str | PathLike[str]) -> str:
     return str(_call("taco_profile", _encode(source)))
 
@@ -269,28 +314,24 @@ def fetch(items: Sequence[tuple[str, int, int, str | PathLike[str]]]) -> None:
 def read_bytes(locations: Sequence[str | PathLike[str]]) -> list[bytes]:
     """Read whole files into memory in input order."""
     library = _load()
-    try:
-        read = library.taco_read_bytes
-        data = library.taco_bytes_data
-        size = library.taco_bytes_size
-        free = library.taco_bytes_free
-    except AttributeError as exc:
-        raise ContainerError(
-            "the TACO core does not support read_bytes; build it with `make core` or set TACO_LIB to a newer libtaco"
-        ) from exc
     keep = [_ffi.new("char[]", _encode(location)) for location in locations]
     out = _ffi.new("taco_bytes **")
-    _check(read(_ffi.new("char *[]", keep), len(keep), out))
+    _check(library.taco_read_bytes(_ffi.new("char *[]", keep), len(keep), out))
     try:
-        return [_ffi.buffer(data(out[0], index), size(out[0], index))[:] for index in range(len(keep))]
+        return [
+            _ffi.buffer(library.taco_bytes_data(out[0], index), library.taco_bytes_size(out[0], index))[:]
+            for index in range(len(keep))
+        ]
     finally:
-        free(out[0])
+        library.taco_bytes_free(out[0])
 
 
 __all__ = [
     "LIBRARY_ENV",
     "NativeDataset",
+    "collection",
     "fetch",
+    "open_all",
     "profile",
     "read_bytes",
     "sql",

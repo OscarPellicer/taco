@@ -12,13 +12,8 @@
 }
 
 
-.read_table <- function(source, files, datasets = NULL) {
-  .normalize_sources(source)
+.read_table <- function(source, files, datasets) {
   .check_names(files, "files")
-
-  if (is.null(datasets)) {
-    datasets <- lapply(source, function(path) .Call(taco_r_open, path))
-  }
   sql <- .Call(taco_r_sql, datasets, NULL, NULL, TRUE, files, TRUE)
   # The core orders only a source list; one source comes back in scan order.
   sql <- sprintf('SELECT * FROM (\n%s\n) AS taco_read ORDER BY "taco:sample_index"', sql)

@@ -22,13 +22,15 @@
 extern "C" {
 #endif
 
-#define TACO_API_VERSION 3
+#define TACO_API_VERSION 4
 
 typedef enum {
     TACO_OK = 0,
     TACO_ERR_INVALID = 1,
     TACO_ERR_IO = 2,
     TACO_ERR_NOT_FOUND = 3,
+    // Empty or repeated source, or empty location.
+    TACO_ERR_ARGUMENT = 4,
     TACO_ERR_INTERNAL = 99
 } taco_status;
 
@@ -54,10 +56,19 @@ TACO_API void taco_set_progress(taco_progress_fn callback, void* user);
 
 typedef struct taco_dataset taco_dataset;
 
-// Opens a dataset. Remote metadata, and the metadata inside any ZIP, is
-// copied into cache_dir, or into the default cache when it is NULL.
+// Opens a dataset. Remote and ZIP metadata is copied to cache_dir, or to the
+// default cache when NULL. URIs are preserved; local paths are expanded and resolved.
 TACO_API taco_status taco_open(const char* source, const char* cache_dir, taco_dataset** out);
+
+// Opens distinct sources concurrently. On failure all out slots are NULL;
+// otherwise close each returned handle with taco_close.
+TACO_API taco_status taco_open_all(const char* const* sources, size_t count, const char* cache_dir,
+                                   taco_dataset** out);
 TACO_API void taco_close(taco_dataset* dataset);
+
+// Merge compatible collections, including extents and split:counts (SPEC 7.5).
+// The caller frees out_json with taco_free.
+TACO_API taco_status taco_collection(const taco_dataset* const* datasets, size_t count, char** out_json);
 
 // Views owned by the dataset. They stay valid until taco_close.
 TACO_API const char* taco_dataset_source(const taco_dataset* dataset);
@@ -105,7 +116,7 @@ TACO_API taco_status taco_fetch(const taco_fetch_item* items, size_t count);
 typedef struct taco_bytes taco_bytes;
 
 // Reads complete files in input order. Locations may be paths, URIs or
-// ::location values. The caller frees *out with taco_bytes_free.
+// ::location values; ~ expands to the home directory. Free *out with taco_bytes_free.
 TACO_API taco_status taco_read_bytes(const char* const* locations, size_t count, taco_bytes** out);
 
 // Data pointers belong to the result and stay valid until taco_bytes_free.

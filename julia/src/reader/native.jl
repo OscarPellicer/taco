@@ -5,7 +5,7 @@ using ProgressMeter: Progress, ProgressUnknown, update!, finish!
 
 
 const _LIBRARY_ENV = "TACO_LIB"
-const _API_VERSION = 3
+const _API_VERSION = 4
 const _HANDLE = Ref{Ptr{Cvoid}}(C_NULL)
 const _SYMBOLS = Dict{Symbol,Ptr{Cvoid}}()
 const _LIBRARY_LOCK = ReentrantLock()
@@ -15,7 +15,10 @@ const _CORE_FUNCTIONS = (
     :taco_free,
     :taco_set_progress,
     :taco_open,
+    :taco_open_all,
     :taco_close,
+    :taco_collection,
+    :taco_dataset_source,
     :taco_dataset_collection,
     :taco_dataset_level_count,
     :taco_dataset_level,
@@ -23,6 +26,10 @@ const _CORE_FUNCTIONS = (
     :taco_dataset_structure,
     :taco_sql,
     :taco_profile,
+    :taco_read_bytes,
+    :taco_bytes_data,
+    :taco_bytes_size,
+    :taco_bytes_free,
 )
 
 
@@ -114,11 +121,18 @@ function _load_core()
                 "Build it with `make core` or set $_LIBRARY_ENV",
             )
         end
-        for name in _CORE_FUNCTIONS
-            _SYMBOLS[name] = Libdl.dlsym(handle, name)
+        symbols = Dict{Symbol,Ptr{Cvoid}}()
+        try
+            version = ccall(Libdl.dlsym(handle, :taco_api_version), Cint, ())
+            version == _API_VERSION || error(_version_message(path, version))
+            for name in _CORE_FUNCTIONS
+                symbols[name] = Libdl.dlsym(handle, name)
+            end
+        catch
+            Libdl.dlclose(handle)
+            rethrow()
         end
-        version = ccall(_SYMBOLS[:taco_api_version], Cint, ())
-        version == _API_VERSION || error(_version_message(path, version))
+        merge!(_SYMBOLS, symbols)
         fill!(resize!(_BARS, Threads.maxthreadid()), nothing)
         _PROGRESS_OUTPUT[] = IOContext(
             Base.Filesystem.File(Base.RawFD(2)),
@@ -150,19 +164,14 @@ function _symbol(name::Symbol)
 end
 
 
-function _bytes_symbol(name::Symbol)
-    _HANDLE[] == C_NULL && _load_core()
-    symbol = Libdl.dlsym_e(_HANDLE[], name)
-    symbol == C_NULL && error(
-        "taco: the native core does not support read_bytes; build it with `make core` or set TACO_LIB to a newer libtaco",
-    )
-    return symbol
-end
+const _ARGUMENT = Cint(4)
 
 
 function _check_core(status::Cint)
     status == 0 && return nothing
-    error(unsafe_string(ccall(_symbol(:taco_last_error), Cstring, ())))
+    message = unsafe_string(ccall(_symbol(:taco_last_error), Cstring, ()))
+    status == _ARGUMENT && throw(ArgumentError(message))
+    error(message)
 end
 
 
@@ -188,15 +197,74 @@ mutable struct NativeDataset
 end
 
 
+function _adopt(handle::Ptr{Cvoid})
+    close = _symbol(:taco_close)
+    return finalizer(value -> ccall(close, Cvoid, (Ptr{Cvoid},), value.handle), NativeDataset(handle))
+end
+
+
 function _open_native(source)
     path = _c_text(source, "source")
     out = Ref{Ptr{Cvoid}}(C_NULL)
     open = _symbol(:taco_open)
     status = @_gc_safe_ccall $open(path::Cstring, C_NULL::Ptr{UInt8}, out::Ref{Ptr{Cvoid}})::Cint
     _check_core(status)
-    dataset = NativeDataset(out[])
-    close = _symbol(:taco_close)
-    return finalizer(value -> ccall(close, Cvoid, (Ptr{Cvoid},), value.handle), dataset)
+    return _adopt(out[])
+end
+
+
+function _open_all(sources::Vector{String})
+    paths = [_c_text(source, "source") for source in sources]
+    pointers = [pointer(path) for path in paths]
+    out = fill(Ptr{Cvoid}(C_NULL), max(length(paths), 1))
+    open_all = _symbol(:taco_open_all)
+    count = Csize_t(length(paths))
+    status = GC.@preserve paths pointers out begin
+        array = pointer(pointers)
+        handles = pointer(out)
+        @_gc_safe_ccall $open_all(
+            array::Ptr{Ptr{UInt8}}, count::Csize_t, C_NULL::Ptr{UInt8}, handles::Ptr{Ptr{Cvoid}}
+        )::Cint
+    end
+    _check_core(status)
+    datasets = NativeDataset[]
+    try
+        for index in 1:length(paths)
+            dataset = _adopt(out[index])
+            out[index] = Ptr{Cvoid}(C_NULL)
+            push!(datasets, dataset)
+        end
+    catch
+        close = _symbol(:taco_close)
+        for handle in out
+            handle == C_NULL || ccall(close, Cvoid, (Ptr{Cvoid},), handle)
+        end
+        rethrow()
+    end
+    return datasets
+end
+
+
+function _native_source(dataset::NativeDataset)
+    return GC.@preserve dataset unsafe_string(
+        ccall(_symbol(:taco_dataset_source), Ptr{UInt8}, (Ptr{Cvoid},), dataset.handle),
+    )
+end
+
+
+function _merged_collection(datasets::Vector{NativeDataset})
+    handles = [dataset.handle for dataset in datasets]
+    out = Ref{Ptr{UInt8}}(C_NULL)
+    status = GC.@preserve datasets handles ccall(
+        _symbol(:taco_collection),
+        Cint,
+        (Ptr{Ptr{Cvoid}}, Csize_t, Ref{Ptr{UInt8}}),
+        handles,
+        length(handles),
+        out,
+    )
+    _check_core(status)
+    return _take_string(out[])
 end
 
 
@@ -282,10 +350,10 @@ function _native_read_bytes(locations::Vector{String})
     pointers = [pointer(location) for location in locations]
     count = Csize_t(length(locations))
     out = Ref{Ptr{Cvoid}}(C_NULL)
-    native = _bytes_symbol(:taco_read_bytes)
-    data_symbol = _bytes_symbol(:taco_bytes_data)
-    size_symbol = _bytes_symbol(:taco_bytes_size)
-    free_symbol = _bytes_symbol(:taco_bytes_free)
+    native = _symbol(:taco_read_bytes)
+    data_symbol = _symbol(:taco_bytes_data)
+    size_symbol = _symbol(:taco_bytes_size)
+    free_symbol = _symbol(:taco_bytes_free)
     status = GC.@preserve locations pointers begin
         array = pointer(pointers)
         @_gc_safe_ccall $native(array::Ptr{Ptr{UInt8}}, count::Csize_t, out::Ref{Ptr{Cvoid}})::Cint

@@ -22,12 +22,9 @@ end
 
 
 function _open_dataset(source)
-    sources = _normalize_sources(source)
-    native = _open_native.(sources)
-    parsed = _parse_collection.(_collection_documents(native))
-    collection = _merge_collections(first.(parsed), last.(parsed), sources)
-    levels = last(first(parsed))
-    return Dataset(sources, collection, _build_contract(collection, levels), native)
+    native = _open_all(_source_list(source))
+    collection, levels = _parse_collection(_merged_collection(native))
+    return Dataset(_native_source.(native), collection, _build_contract(collection, levels), native)
 end
 
 

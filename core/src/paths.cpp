@@ -246,6 +246,26 @@ std::string hex64(std::uint64_t value) {
     return out;
 }
 
+std::string expand_home(std::string_view path) {
+    const bool home = path == "~" || path.starts_with("~/")
+#ifdef _WIN32
+                      || path.starts_with("~\\")
+#endif
+        ;
+    if (!home)
+        return std::string(path);
+#ifdef _WIN32
+    std::string directory = environment("USERPROFILE");
+    if (directory.empty())
+        directory = environment("HOME");
+#else
+    std::string directory = environment("HOME");
+#endif
+    if (directory.empty())
+        return std::string(path);
+    return directory + std::string(path.substr(1));
+}
+
 std::string default_cache_dir() {
     if (auto configured = environment("TACO_CACHE_DIR"); !configured.empty())
         return configured;

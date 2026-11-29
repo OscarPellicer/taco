@@ -3,7 +3,9 @@
 #include "cozip_index.hpp"
 #include "dataset.hpp"
 #include "error.hpp"
+#include "paths.hpp"
 #include "progress.hpp"
+#include "sources.hpp"
 #include "sql.hpp"
 #include "transport.hpp"
 
@@ -93,8 +95,47 @@ taco_status taco_open(const char* source, const char* cache_dir, taco_dataset** 
     return guard([&] {
         require(source && out, "taco_open: source and out must not be NULL");
         auto dataset = std::make_unique<taco_dataset>();
-        dataset->value = taco::open_dataset(source, cache_dir ? cache_dir : "");
+        dataset->value = taco::open_dataset(taco::normalize_source(source), cache_dir ? cache_dir : "");
         *out = dataset.release();
+    });
+}
+
+taco_status taco_open_all(const char* const* sources, size_t count, const char* cache_dir, taco_dataset** out) {
+    if (out) {
+        for (size_t i = 0; i < count; ++i)
+            out[i] = nullptr;
+    }
+    return guard([&] {
+        require((sources || count == 0) && out, "taco_open_all: sources and out must not be NULL");
+        std::vector<std::string> paths;
+        for (size_t i = 0; i < count; ++i) {
+            require(sources[i] != nullptr, "taco_open_all: sources must not contain NULL");
+            paths.emplace_back(sources[i]);
+        }
+        auto opened = taco::open_datasets(paths, cache_dir ? cache_dir : "");
+        std::vector<std::unique_ptr<taco_dataset>> handles;
+        handles.reserve(count);
+        for (auto& value : opened) {
+            handles.push_back(std::make_unique<taco_dataset>());
+            handles.back()->value = std::move(value);
+        }
+        for (size_t i = 0; i < count; ++i)
+            out[i] = handles[i].release();
+    });
+}
+
+taco_status taco_collection(const taco_dataset* const* datasets, size_t count, char** out_json) {
+    if (out_json)
+        *out_json = nullptr;
+    return guard([&] {
+        require(datasets && out_json, "taco_collection: datasets and out_json must not be NULL");
+        require(count > 0, "taco_collection: count must be at least one");
+        std::vector<const taco::Dataset*> selected;
+        for (size_t i = 0; i < count; ++i) {
+            require(datasets[i] != nullptr, "taco_collection: datasets must not contain NULL");
+            selected.push_back(&datasets[i]->value);
+        }
+        *out_json = copy_string(taco::merge_collections(selected));
     });
 }
 
@@ -165,7 +206,7 @@ taco_status taco_profile(const char* source, char** out_name) {
         *out_name = nullptr;
     return guard([&] {
         require(source && out_name, "taco_profile: source and out_name must not be NULL");
-        *out_name = copy_string(taco::profile_name(taco::read_cozip_profile(source)));
+        *out_name = copy_string(taco::profile_name(taco::read_cozip_profile(taco::normalize_source(source))));
     });
 }
 
@@ -189,7 +230,9 @@ taco_status taco_read_bytes(const char* const* locations, size_t count, taco_byt
         std::vector<std::string> uris;
         for (size_t i = 0; i < count; ++i) {
             require(locations[i] != nullptr, "taco_read_bytes: locations must not contain NULL");
-            uris.emplace_back(locations[i]);
+            if (!*locations[i])
+                taco::fail_argument("taco_read_bytes: locations must be non-empty");
+            uris.push_back(taco::expand_home(locations[i]));
         }
         auto bytes = std::make_unique<taco_bytes>();
         bytes->values = taco::read_objects(uris);

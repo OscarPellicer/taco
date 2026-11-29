@@ -1,7 +1,7 @@
 describe("read input validation", {
   it("requires one or more paths", {
-    expect_error(taco::read(character()), "one or more")
-    expect_error(taco::read(""), "one or more")
+    expect_error(taco::read(character()), "at least one")
+    expect_error(taco::read(""), "must not be empty")
     expect_error(taco::read(c("a.zip", "a.zip")), "unique")
   })
 
@@ -33,7 +33,7 @@ describe("read a TACO dataset", {
   it("reads an open dataset", {
     dataset <- taco::open_dataset(taco_fixture())
     expect_s3_class(dataset, "taco_dataset")
-    expect_identical(dataset$sources, taco_fixture())
+    expect_identical(dataset$sources, normalizePath(taco_fixture()))
     expect_identical(dataset$collection$id, "taco-fixture")
     expect_identical(dataset$contract$structure, c("image.bin", "mask.bin"))
     expect_identical(dataset$contract$levels, c("sample", "children"))
@@ -116,7 +116,7 @@ describe("read a TACO dataset", {
     on.exit(Sys.setenv(HOME = old), add = TRUE)
 
     expect_identical(nrow(taco::read("~/taco.zip")), 3L)
-    expect_identical(taco::open_dataset("~/taco.zip")$sources, file.path(home, "taco.zip"))
+    expect_identical(taco::open_dataset("~/taco.zip")$sources, normalizePath(file.path(home, "taco.zip")))
     expect_identical(taco::inspect("~/taco.zip", "levels"), c("sample", "children"))
   })
 
@@ -271,8 +271,9 @@ describe("read_bytes", {
       on.exit(Sys.setenv(HOME = old_home), add = TRUE)
       expect_identical(taco::read_bytes("~/payload.bin"), charToRaw("payload"))
     }
-    expect_error(taco::read_bytes(NA_character_), "non-empty")
-    expect_error(taco::read_bytes(1), "non-empty")
+    expect_error(taco::read_bytes(NA_character_), "character vector without NA")
+    expect_error(taco::read_bytes(1), "character vector without NA")
+    expect_error(taco::read_bytes(""), "non-empty")
     expect_error(taco::read_bytes("/vsisubfile/x_4,a.zip"), "could not resolve")
     expect_error(taco::read_bytes(file.path(home, "missing.bin")), "could not")
   })

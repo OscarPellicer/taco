@@ -55,6 +55,9 @@ std::string last_segment(std::string_view level);
 std::uint64_t fnv1a64(std::string_view data, std::uint64_t hash = 0xCBF29CE484222325ULL) noexcept;
 std::string hex64(std::uint64_t value);
 
+// Expand ~ from HOME or USERPROFILE.
+std::string expand_home(std::string_view path);
+
 // TACO_CACHE_DIR, then the platform cache directory.
 std::string default_cache_dir();
 

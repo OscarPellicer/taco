@@ -27,7 +27,7 @@ from ..contract.sample import _PreparedAsset, _PreparedNode, _PreparedSample
 from ..errors import ContainerError
 from ..reader import engine, native
 from ..reader.dataset import Dataset
-from ..reader.source import Location, Source, normalize_sources
+from ..reader.source import Location, Source, source_list
 from .api import open_writer
 from .base import BuildResult
 from .progress import Progress
@@ -50,13 +50,14 @@ def export(
     The query may use any dataset relation and must retain
     ``taco:sample_index``. Other keyword arguments replace collection fields.
     """
-    sources = source.sources if isinstance(source, Dataset) else normalize_sources(source)
-    if len(sources) != 1:
-        raise ValueError("export reads one dataset")
     if "contract" in fields or "sources" in fields:
         raise ValueError("export keeps the contract and drops taco:sources")
-    opened = source._opened[0] if isinstance(source, Dataset) else None
-    dataset = _Source(sources[0], opened)
+    if not isinstance(source, Dataset) and len(source_list(source)) != 1:
+        raise ValueError("export reads one dataset")
+    opened = source if isinstance(source, Dataset) else Dataset(source)
+    if len(opened.sources) != 1:
+        raise ValueError("export reads one dataset")
+    dataset = _Source(opened.sources[0], opened._opened[0])
     selected = dataset.select(sql)
     sample_rows = dataset.level(SAMPLE_LEVEL, selected)
     collection = dataset.collection.replace(sources=None, **fields)
@@ -82,7 +83,9 @@ class _Source:
 
     @property
     def name(self) -> str:
-        return self.location.name if isinstance(self.location, Path) else self.location.rstrip("/").rsplit("/", 1)[-1]
+        parts = self.location.parts if isinstance(self.location, Path) else self.location.rstrip("/").split("/")
+        # A TACOCAT is named after the directory that holds .tacocat.
+        return parts[-2] if parts[-1] == ".tacocat" and len(parts) > 1 else parts[-1]
 
     @property
     def contract(self) -> Contract:

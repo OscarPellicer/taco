@@ -11,8 +11,8 @@ const NESTED_FIXTURE = joinpath(@__DIR__, "data", "taco_nested.zip")
 
 @testset "taco" begin
     @testset "input validation" begin
-        @test_throws "one or more paths" Taco.read(String[])
-        @test_throws "non-empty" Taco.read("")
+        @test_throws "at least one path" Taco.read(String[])
+        @test_throws "must not be empty" Taco.read("")
         @test_throws "unique" Taco.read(["a.zip", "a.zip"])
         @test_throws "NUL byte" Taco.read("bad\0.zip")
         @test_throws "entries must be non-empty" Taco.read(FIXTURE; files=[""])
@@ -113,7 +113,7 @@ const NESTED_FIXTURE = joinpath(@__DIR__, "data", "taco_nested.zip")
             if !Sys.iswindows()
                 withenv("HOME" => dir) do
                     @test size(Taco.read("~/part-1.zip"), 1) == 3
-                    @test Taco.open_dataset("~/part-1.zip").sources == [part_path]
+                    @test Taco.open_dataset("~/part-1.zip").sources == [realpath(part_path)]
                     @test Taco.inspect("~/part-1.zip", "levels") == ["sample", "children"]
                 end
             end
@@ -222,56 +222,5 @@ const NESTED_FIXTURE = joinpath(@__DIR__, "data", "taco_nested.zip")
             timedwait(() -> process_exited(child), 120.0) == :ok || kill(child, Base.SIGKILL)
             @test success(child)
         end
-    end
-
-    @testset "extent union" begin
-        first = Dict(
-            "spatial" => Any[-76.0, -12.0, -75.0, -11.0],
-            "temporal" => Any["2024-01-01T00:00:00Z", "2024-01-02T00:00:00Z"],
-        )
-        second = Dict(
-            "spatial" => Any[-74.0, -10.0, -73.0, -9.0],
-            "temporal" => Any["2024-01-03T00:00:00Z", "2024-01-04T00:00:00Z"],
-        )
-        extent = Taco._extent_union([first, second])
-        @test extent["spatial"] == Any[-76.0, -12.0, -73.0, -9.0]
-        @test extent["temporal"] == Any[
-            "2024-01-01T00:00:00Z",
-            "2024-01-04T00:00:00Z",
-        ]
-
-        # Times compare as instants, not as text.
-        place = Any[1.0, 1.0, 2.0, 2.0]
-        half = Dict("spatial" => place, "temporal" => Any["2024-05-01T00:00:00.500000Z", "2024-05-01T12:00:00.500000Z"])
-        whole = Dict("spatial" => place, "temporal" => Any["2024-05-01T00:00:00Z", "2024-05-01T12:00:00Z"])
-        @test Taco._extent_union([half, whole])["temporal"] ==
-              Any["2024-05-01T00:00:00Z", "2024-05-01T12:00:00.500000Z"]
-        shifted = Dict("spatial" => place, "temporal" => Any["2024-05-01T01:00:00+02:00", "2024-05-01T11:00:00-02:00"])
-        @test Taco._extent_union([whole, shifted])["temporal"] ==
-              Any["2024-05-01T01:00:00+02:00", "2024-05-01T11:00:00-02:00"]
-        @test Taco._iso_micros("1969-12-31T23:59:59.999500Z") == -500
-        @test Taco._iso_micros("2024-02-29T00:00:00") == 1709164800000000
-        wrong = Dict("spatial" => place, "temporal" => Any["yesterday", "today"])
-        @test_throws "ISO 8601" Taco._extent_union([whole, wrong])
-
-        collection = Dict("id" => "same")
-        @test_throws "same collection" Taco._merge_collections(
-            [collection, copy(collection)],
-            [["sample", "children"], ["children", "sample"]],
-            ["first.zip", "second.zip"],
-        )
-
-        # Partitions of one build differ in their split counts, which add up.
-        counts(train, test) = Dict{String,Any}(
-            "id" => "same",
-            "split:counts" => Dict{String,Any}("train" => train, "validation" => 0, "test" => test, "excluded" => 0),
-        )
-        levels = [["sample"], ["sample"]]
-        merged = Taco._merge_collections([counts(2, 0), counts(0, 1)], levels, ["train.zip", "test.zip"])
-        @test merged["split:counts"] == Dict("train" => 2, "validation" => 0, "test" => 1, "excluded" => 0)
-        other = merge(counts(0, 1), Dict{String,Any}("id" => "other"))
-        @test_throws "same collection" Taco._merge_collections([counts(2, 0), other], levels, ["a.zip", "b.zip"])
-        broken = merge(counts(0, 1), Dict{String,Any}("split:counts" => "many"))
-        @test_throws "split:counts" Taco._merge_collections([counts(2, 0), broken], levels, ["a.zip", "b.zip"])
     end
 end

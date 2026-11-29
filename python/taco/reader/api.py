@@ -1,8 +1,7 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
-from os import PathLike, fspath
-from pathlib import Path
+from os import PathLike
 from typing import overload
 
 import pyarrow as pa
@@ -42,19 +41,10 @@ def read_bytes(location: str | PathLike[str] | Sequence[str | PathLike[str]]) ->
     opens. Sequence results keep their input order.
     """
     if isinstance(location, (str, PathLike)):
-        return native.read_bytes([_expand(location)])[0]
+        return native.read_bytes([location])[0]
     if not location:
         return []
-    return native.read_bytes([_expand(value) for value in location])
-
-
-def _expand(location: str | PathLike[str]) -> str:
-    value = fspath(location)
-    if not value:
-        raise ValueError("locations must be non-empty")
-    if "\0" in value:
-        raise ValueError("locations must not contain a NUL byte")
-    return str(Path(value).expanduser()) if value.startswith("~") else value
+    return native.read_bytes(location)
 
 
 __all__ = ["Dataset", "open_dataset", "read", "read_bytes"]

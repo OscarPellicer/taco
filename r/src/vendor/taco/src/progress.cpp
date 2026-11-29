@@ -20,6 +20,7 @@ std::mutex progress_mutex;
 // Whether this thread holds progress_mutex to report.
 thread_local bool reporting = false;
 taco_progress_fn progress_callback = nullptr;
+thread_local ProgressSink* redirected = nullptr;
 void* progress_user = nullptr;
 
 // progress_mutex, held by this thread for the rest of the scope.
@@ -81,11 +82,23 @@ void set_progress(taco_progress_fn callback, void* user) {
 }
 
 void report_progress(const std::string& phase, std::uint64_t done, std::uint64_t total) {
+    if (redirected) {
+        (*redirected)(phase, done, total);
+        return;
+    }
     const ReportLock lock;
     if (progress_callback)
         progress_callback(phase.c_str(), done, total, progress_user);
     else
         draw(phase, done, total);
+}
+
+ProgressRedirect::ProgressRedirect(ProgressSink sink) : sink_(std::move(sink)), previous_(redirected) {
+    redirected = &sink_;
+}
+
+ProgressRedirect::~ProgressRedirect() {
+    redirected = previous_;
 }
 
 } // namespace taco

@@ -50,6 +50,7 @@ set(TACO_SOURCES
     src/json.cpp
     src/paths.cpp
     src/progress.cpp
+    src/sources.cpp
     src/sql.cpp
     src/transport.cpp
 )

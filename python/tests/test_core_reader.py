@@ -734,7 +734,20 @@ def test_remote_open_sizes_each_object_once(data: Path, tmp_path: Path, monkeypa
 
         requests.clear()
         taco.open_dataset(f"{base}/nested/")
-        assert size_probes(requests, "/nested/COLLECTION.json") == 1
+        # COLLECTION.json fits the first read, which needs no size.
+        assert size_probes(requests, "/nested/COLLECTION.json") == 0
+
+
+def test_remote_source_list(data: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    shutil.copyfile(data / "nested.zip", tmp_path / "a.zip")
+    shutil.copyfile(data / "nested.zip", tmp_path / "b.zip")
+    monkeypatch.setenv("TACO_CACHE_DIR", str(tmp_path / "cache"))
+    with ranged_origin(tmp_path) as (base, requests):
+        dataset = taco.open_dataset([f"{base}/a.zip", f"{base}/b.zip"])
+        assert dataset.read().num_rows == 6
+        assert dataset.sources == (f"{base}/a.zip", f"{base}/b.zip")
+        assert any(path == "/a.zip" for path, _ in requests)
+        assert any(path == "/b.zip" for path, _ in requests)
 
 
 def test_http_paths_are_percent_encoded(tmp_path: Path) -> None:

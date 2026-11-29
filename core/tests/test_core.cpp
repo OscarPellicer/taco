@@ -5,6 +5,7 @@
 #include "json.hpp"
 #include "paths.hpp"
 #include "rumi.hpp"
+#include "sources.hpp"
 #include "sql.hpp"
 #include "transport.hpp"
 
@@ -149,6 +150,12 @@ void test_json() {
     for (const auto& number : {std::string("1.7976931348623157e308"), std::string("-1.7976931348623157E+308"), largest,
                                std::string("1e-400"), std::string("0e99999999999999999999"), std::string("123.456e-7")})
         CHECK(taco::json::parse(number).kind == Kind::number);
+
+    CHECK(taco::json::equal(taco::json::parse("1.0e+2"), taco::json::parse("100")));
+    CHECK(taco::json::equal(taco::json::parse("-10e-1001"), taco::json::parse("-1e-1000")));
+    CHECK(taco::json::equal(taco::json::parse("0e99999999999999999999"), taco::json::parse("-0.0")));
+    CHECK(!taco::json::equal(taco::json::parse("1e-99999999999999999999"),
+                             taco::json::parse("1e-99999999999999999998")));
 
     CHECK(taco::json::quote("a\"b\\\n\xc3\xa9") == "\"a\\\"b\\\\\\u000a\xc3\xa9\"");
 }
@@ -1327,6 +1334,227 @@ void test_progress() {
     taco_set_progress(nullptr, nullptr);
 }
 
+taco::Dataset with_collection(const std::string& source, const std::string& collection) {
+    taco::Dataset dataset;
+    dataset.source = source;
+    dataset.collection = collection;
+    return dataset;
+}
+
+std::string part(const std::string& extent, const std::string& counts = "", const std::string& id = "lima") {
+    std::string out = R"({"taco:version": "3.0.0", "id": ")" + id + R"(", "taco:metadata": {"sample": {}})";
+    if (!extent.empty())
+        out += R"(, "extent": )" + extent;
+    if (!counts.empty())
+        out += R"(, "split:counts": )" + counts;
+    return out + "}";
+}
+
+std::string merged(const std::vector<std::string>& collections) {
+    std::vector<taco::Dataset> datasets;
+    for (std::size_t i = 0; i < collections.size(); ++i)
+        datasets.push_back(with_collection("part" + std::to_string(i) + ".zip", collections[i]));
+    std::vector<const taco::Dataset*> pointers;
+    for (const auto& dataset : datasets)
+        pointers.push_back(&dataset);
+    return taco::merge_collections(pointers);
+}
+
+const taco::json::Value* member(const taco::json::Value& value, std::string_view key) {
+    return value.find(key);
+}
+
+void test_collection_merge() {
+    const std::string one = part(R"({"spatial": [1, 2, 3, 4], "temporal": null})", R"({"train": 1})");
+    CHECK(merged({one}) == one);
+
+    const std::string text = merged({
+        part(R"({"spatial": [170, -10, 175, 5], "temporal": ["2024-01-02T00:00:00Z", "2024-01-03T00:00:00Z"]})",
+             R"({"train": 2, "test": 0})"),
+        part(R"({"spatial": [-175, -20, -170, 0], "temporal": ["2024-01-01T23:59:59.5-01:00", "2024-01-02T01:00:00Z"]})",
+             R"({"train": 1, "test": 3, "excluded": 1})"),
+    });
+    const auto value = taco::json::parse(text);
+    CHECK(member(value, "id")->string == "lima");
+    const auto* spatial = member(*member(value, "extent"), "spatial");
+    // The pair crosses the antimeridian, so the narrower cover is east to west.
+    CHECK(spatial->items[0].raw == "170.0");
+    CHECK(spatial->items[1].raw == "-20.0");
+    CHECK(spatial->items[2].raw == "-170.0");
+    CHECK(spatial->items[3].raw == "5.0");
+    const auto* temporal = member(*member(value, "extent"), "temporal");
+    CHECK(temporal->items[0].string == "2024-01-02T00:00:00Z");
+    CHECK(temporal->items[1].string == "2024-01-03T00:00:00Z");
+    const auto* counts = member(value, "split:counts");
+    CHECK(counts->members.size() == 3);
+    CHECK(member(*counts, "train")->raw == "3");
+    CHECK(member(*counts, "test")->raw == "3");
+    CHECK(member(*counts, "excluded")->raw == "1");
+
+    // Instants, not text: 00:00:00.5Z is later than 00:00:00Z.
+    const auto times = taco::json::parse(merged({
+        part(R"({"spatial": [0, 0, 1, 1], "temporal": ["2024-01-01T00:00:00.5Z", "2024-01-01T00:00:00.75Z"]})"),
+        part(R"({"spatial": [0, 0, 1, 1], "temporal": ["2024-01-01T00:00:00Z", "2024-01-01T00:00:00.5Z"]})"),
+    }));
+    const auto* range = member(*member(times, "extent"), "temporal");
+    CHECK(range->items[0].string == "2024-01-01T00:00:00Z");
+    CHECK(range->items[1].string == "2024-01-01T00:00:00.75Z");
+
+    // Offsets count, and a time without one is UTC.
+    const std::string offsets = merged({
+        part(R"({"spatial": [0, 0, 1, 1], "temporal": ["2024-05-01T00:00:00Z", "2024-05-01T12:00:00Z"]})"),
+        part(R"({"spatial": [0, 0, 1, 1], "temporal": ["2024-05-01T01:00:00+02:00", "2024-05-01T11:00:00-02:00"]})"),
+        part(R"({"spatial": [0, 0, 1, 1], "temporal": ["1969-12-31T23:59:59.999500Z", "2024-02-29T00:00:00"]})"),
+    });
+    const auto shifted = taco::json::parse(offsets);
+    const auto* bounds = member(*member(shifted, "extent"), "temporal");
+    CHECK(bounds->items[0].string == "1969-12-31T23:59:59.999500Z");
+    CHECK(bounds->items[1].string == "2024-05-01T11:00:00-02:00");
+
+    const std::string spread_text = merged({
+        part(R"({"spatial": [-180, -1, 0, 1], "temporal": null})"),
+        part(R"({"spatial": [0, -1, 180, 1], "temporal": null})"),
+    });
+    const auto spread = taco::json::parse(spread_text);
+    const auto* cover = member(*member(spread, "extent"), "spatial");
+    CHECK(cover->items[0].raw == "-180.0" && cover->items[2].raw == "180.0");
+    CHECK(member(*member(spread, "extent"), "temporal")->is_null());
+
+    const std::string bare = merged({part(""), part("")});
+    CHECK(bare == part(""));
+    const std::string counted = merged({part("", R"({"train": 1})"), part("")});
+    CHECK(taco::json::parse(counted).find("split:counts")->raw == R"({"train": 1})");
+
+    CHECK_THROWS(merged({part(""), part("", "", "other")}), "source does not belong to the same collection: part1.zip");
+    CHECK_THROWS(merged({part(""), R"({"id": "lima", "taco:sources": {}})"}), "cannot contain TACOCAT");
+    CHECK_THROWS(merged({part("", R"({"train": 1.5})"), part("")}), "split:counts must be an object of sample counts");
+    CHECK_THROWS(merged({part("", R"({"train": true})"), part("")}), "split:counts must be an object of sample counts");
+    CHECK_THROWS(merged({part(R"({"spatial": [0, 0, 1], "temporal": null})"), part("")}), "extent.spatial");
+    CHECK_THROWS(merged({part(R"({"spatial": [0, 0, 1, 1], "temporal": ["yesterday", "today"]})"), part("")}),
+                 "ISO 8601");
+    CHECK_THROWS(merged({part(R"({"spatial": [0, 5, 1, 1], "temporal": null})"), part("")}), "EPSG:4326 bounds");
+    CHECK_THROWS(merged({part(R"({"spatial": [0, 0, 190, 1], "temporal": null})"), part("")}), "EPSG:4326 bounds");
+    CHECK_THROWS(merged({part(R"({"spatial": [0, 0, 1, 1], "temporal": ["2024-01-02", "2024-01-01"]})"), part("")}),
+                 "start must not exceed end");
+    // fromisoformat forms: a date alone, an hour alone, an offset without minutes, spaces around.
+    const std::string forms = merged({
+        part(R"({"spatial": [0, 0, 1, 1], "temporal": [" 2024-01-01 ", "2024-01-01T12+05"]})"),
+        part(R"({"spatial": [0, 0, 1, 1], "temporal": ["2024-01-01T00:30Z", "2024-01-01T08"]})"),
+    });
+    const auto forms_value = taco::json::parse(forms);
+    const auto* forms_range = member(*member(forms_value, "extent"), "temporal");
+    CHECK(forms_range->items[0].string == " 2024-01-01 ");
+    CHECK(forms_range->items[1].string == "2024-01-01T08");
+    for (const char* wrong : {"2024-02-30", "2023-02-29", "2024-01-01T24:00", "2024-01-01T00:00:60",
+                              "2024-01-01T00:00+24:00", "20240101T000000Z"}) {
+        CHECK_THROWS(merged({part(R"({"spatial": [0, 0, 1, 1], "temporal": [")" + std::string(wrong) + R"(", "2024-03-01"]})"),
+                             part("")}),
+                     "ISO 8601");
+    }
+    CHECK_THROWS(merged({part("", R"({"train": 9223372036854775807})"), part("", R"({"train": 1})")}),
+                 "beyond 2^63");
+    CHECK_THROWS(merged({part("", R"({"train": -1})"), part("")}), "split:counts must be an object");
+    // A null member is a missing one, and a null taco:sources is no catalog.
+    CHECK(taco::json::parse(merged({R"({"id": "a", "title": null})", R"({"id": "a"})"})).find("id")->string == "a");
+    CHECK(taco::json::parse(merged({R"({"id": "a", "taco:sources": null})", R"({"id": "a"})"})).find("id")->string ==
+          "a");
+    const std::string kept = merged({R"({"id": "a", "extent": null})", R"({"id": "a"})"});
+    CHECK(taco::json::parse(kept).find("extent")->is_null());
+
+    // Members compare by value, in any order.
+    CHECK(taco::json::parse(merged({R"({"id": "a", "n": 1.0, "o": {"x": 1, "y": 2}})",
+                                    R"({"o": {"y": 2, "x": 1}, "n": 1, "id": "a"})"}))
+              .find("id")
+              ->string == "a");
+    CHECK_THROWS(merged({R"({"id": "a", "n": 9007199254740992})",
+                         R"({"id": "a", "n": 9007199254740993})"}),
+                 "same collection");
+}
+
+thread_local bool calling_thread = false;
+
+void record_thread(const char*, uint64_t, uint64_t, void* user) {
+    if (!calling_thread)
+        *static_cast<bool*>(user) = true;
+}
+
+void test_source_lists() {
+    const std::string cache = scratch("source-lists-cache").generic_string();
+    const fs::path root = scratch("source-lists");
+    const fs::path a = root / "a.zip";
+    const fs::path b = root / "b.zip";
+    fs::copy_file(data("taco_flat.zip"), a);
+    fs::copy_file(data("taco_flat.zip"), b);
+
+    CHECK(taco::normalize_source("https://example.com/x.zip") == "https://example.com/x.zip");
+    CHECK(taco::normalize_source((root / "." / "a.zip").string()) == taco::utf8_path(fs::canonical(a)));
+    CHECK_THROWS(taco::normalize_source(""), "must not be empty");
+
+    // Progress callbacks stay on the calling thread.
+    calling_thread = true;
+    bool elsewhere = false;
+    taco_set_progress(record_thread, &elsewhere);
+    const auto opened = taco::open_datasets({a.string(), b.string()}, cache);
+    taco_set_progress(nullptr, nullptr);
+    CHECK(!elsewhere);
+    CHECK(opened.size() == 2);
+    CHECK(opened[0].source == taco::utf8_path(fs::canonical(a)));
+    CHECK(opened[1].source == taco::utf8_path(fs::canonical(b)));
+    CHECK(opened[0].level_names == opened[1].level_names);
+
+    CHECK_THROWS(taco::open_datasets({a.string(), a.string()}, cache), "source paths must be unique");
+    CHECK_THROWS(taco::open_datasets({a.string(), "file://" + taco::utf8_path(fs::canonical(a))}, cache),
+                 "source paths must be unique");
+    CHECK_THROWS(taco::open_datasets({}, cache), "at least one path");
+    // The first failure in source order is reported.
+    CHECK_THROWS(taco::open_datasets({a.string(), (root / "missing1.zip").string(), (root / "missing2.zip").string()},
+                                     cache),
+                 "missing1.zip");
+    const fs::path c = root / "c.zip";
+    fs::copy_file(data("taco_flat.zip"), c);
+    std::vector<Event> events;
+    taco_set_progress(record_progress, &events);
+    CHECK_THROWS(taco::open_datasets({c.string(), (root / "missing.zip").string()}, cache), "missing.zip");
+    taco_set_progress(nullptr, nullptr);
+    CHECK(events.empty() || (events.back().total > 0 && events.back().done == events.back().total));
+
+#ifndef _WIN32
+    const char* home = std::getenv("HOME");
+    const std::string saved = home ? home : "";
+    setenv("HOME", root.c_str(), 1);
+    CHECK(taco::normalize_source("~/a.zip") == taco::utf8_path(fs::canonical(a)));
+    CHECK(taco::expand_home("~") == root.string());
+    CHECK(taco::expand_home("~user/a.zip") == "~user/a.zip");
+    if (home)
+        setenv("HOME", saved.c_str(), 1);
+    else
+        unsetenv("HOME");
+#endif
+
+    const std::string a_text = a.string();
+    const std::string b_text = b.string();
+    const char* sources[] = {a_text.c_str(), b_text.c_str()};
+    taco_dataset* handles[2] = {};
+    CHECK(taco_open_all(sources, 2, cache.c_str(), handles) == TACO_OK);
+    CHECK(handles[0] && handles[1]);
+    char* collection = nullptr;
+    CHECK(taco_collection(handles, 2, &collection) == TACO_OK);
+    CHECK(collection && contains(collection, "\"taco:version\""));
+    taco_free(collection);
+    taco_close(handles[0]);
+    taco_close(handles[1]);
+    const char* twice[] = {a_text.c_str(), a_text.c_str()};
+    CHECK(taco_open_all(twice, 2, cache.c_str(), handles) == TACO_ERR_ARGUMENT);
+    CHECK(handles[0] == nullptr && handles[1] == nullptr);
+    CHECK(contains(taco_last_error(), "unique"));
+    CHECK(taco_open_all(nullptr, 1, nullptr, handles) == TACO_ERR_INVALID);
+    CHECK(taco_open_all(nullptr, 0, nullptr, handles) == TACO_ERR_ARGUMENT);
+    CHECK(contains(taco_last_error(), "at least one path"));
+    CHECK(taco_collection(nullptr, 0, &collection) == TACO_ERR_INVALID);
+    CHECK(taco_collection(handles, 0, &collection) == TACO_ERR_INVALID);
+    CHECK(contains(taco_last_error(), "count must be at least one"));
+}
+
 void test_fetch() {
     const fs::path out = scratch("fetch");
     const std::string archive = data("taco_flat.zip");
@@ -1529,6 +1757,8 @@ int main() {
     test_progress();
     test_fork_while_opening();
     test_fetch();
+    test_collection_merge();
+    test_source_lists();
     test_c_api();
     if (remote_tests())
         test_remote();
