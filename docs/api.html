@@ -68,7 +68,7 @@
 
       <h2 class="part" id="how">How it works</h2>
       <p>A TACO dataset contains samples. Each sample holds one training or evaluation example: related files, such as two images and a change mask, plus their metadata. Before writing, the producer declares a contract for the files and metadata fields. The writer rejects samples that do not fit it.</p>
-      <p>The figures below use a dataset of two samples written with the Python writer. The TACOCAT figure and the timings use <a href="https://source.coop/major-tom/core-dem" rel="noopener noreferrer">Major TOM Core-DEM</a>, a public dataset of 1,735,044 samples on Source Cooperative, read with the Python reader on a laptop. Step through each figure with the names under it or the arrow keys.</p>
+      <p>Most figures use a two-sample dataset from the Python writer. The TACOCAT figure uses <a href="https://source.coop/major-tom/core-dem" rel="noopener noreferrer">Major TOM Core-DEM</a>, a public dataset of 1,735,044 samples. Step through the figures with the names below them or the arrow keys.</p>
       <figure class="steps" data-step="1">
         <div class="steps-say">
           <p data-k="1" data-name="samples"><b>Samples.</b> Each sample is a folder of files and a row of metadata. These two have <mark class="steps-mark">the same three files</mark>: an image before, an image after and a change mask. Each has a split, a date and a position.</p>
@@ -174,7 +174,7 @@
         </div>
       </figure>
       <p>A reader uses <code>COLLECTION.json</code> and Parquet metadata to locate files. It filters rows with SQL and returns file locations without listing <code>DATA/</code> or extracting payloads.</p>
-      <p>On Major TOM Core-DEM, the first open fetched 70.3 MB of metadata for 1,735,044 samples in 55–101 s across three laptop runs; cached opens took about 2 s. A query for Peruvian samples above 4,500 m returned 492 rows in 14 ms. Their files total 492 byte ranges, or 16.5 MB of 23.6 GB of DEM data.</p>
+      <p>On Major TOM Core-DEM, the metadata of 1,735,044 samples is 70.3 MB. A query for Peruvian samples above 4,500 m returns 492 rows, whose files are 492 byte ranges: 16.5 MB of 23.6 GB of DEM data.</p>
 
       <h2 class="part" id="languages">Languages</h2>
       <table class="spec">
@@ -360,7 +360,7 @@ ORDER BY "geoenrich:elevation" DESC</code></pre>
         <li>Add <code>ORDER BY</code> when order matters. Only <code>read</code> promises an order.</li>
         <li>An error in the query is a DuckDB error, such as a parser or catalog error, not a TACO error.</li>
       </ul>
-      <p>The query above, run on Major TOM Core-DEM with Python on a laptop, takes 14 ms and returns 492 rows. The highest is <code>MT10km_0137D_0827L</code>, at 5,635 m.</p>
+      <p>On Major TOM Core-DEM, the query returns 492 rows. The highest is <code>MT10km_0137D_0827L</code>, at 5,635 m.</p>
 
       <h2 class="part" id="sources">Sources and cache</h2>
       <p>Python, R, Julia and C read through <a href="https://asterisk.coop/karu/" rel="noopener noreferrer">Karu</a>, so a source is a local path or one of these URLs. A location keeps the form of its source:</p>
@@ -430,7 +430,7 @@ dem.shape, dem.min(), dem.max()</code></pre>
         <tr><td>Report the object's size.</td><td>The reader uses it for range requests. A ZIP cache entry is checked against its CoZIP integrity hash.</td></tr>
         <tr><td>For browsers, allow <code>Range</code> across origins and expose <code>Content-Range</code>.</td><td>The JavaScript reader and the <a href="playground/index.html">playground</a> need both.</td></tr>
       </table>
-      <p>A TACO ZIP is a cozip, so <a href="https://asterisk.coop/cozip/api.html#verify" rel="noopener noreferrer"><code>cozip.verify</code></a> checks its index and hash from the URL. It took 1.6 s for a 1.23 GB partition of Major TOM Core-DEM. Then paste the URL into the <a href="playground/index.html">playground</a> to browse it.</p>
+      <p>A TACO ZIP is a cozip, so <a href="https://asterisk.coop/cozip/api.html#verify" rel="noopener noreferrer"><code>cozip.verify</code></a> checks its index and hash from the URL. Then paste the URL into the <a href="playground/index.html">playground</a> to browse it.</p>
 
       <nav class="pager" aria-label="Pages">
         <a class="next" href="api-extensions.html"><span>Next</span>Extensions</a>

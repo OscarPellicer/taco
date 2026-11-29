@@ -102,7 +102,7 @@ url = "https://data.source.coop/major-tom/core-dem/core-dem_MT3000km_0001D_0003L
 dataset = Taco.open_dataset(url)
 dataset</code></pre>
 <pre class="output"><code>Taco.Dataset("major-tom-core-dem", sources=1)</code></pre>
-      <p>This partition of Major TOM Core-DEM holds 50,178 samples. Its first open fetched the metadata in 8.2 s here, and a second open read it from the <a href="#cache">cache</a> in 0.89 s.</p>
+      <p>This partition of Major TOM Core-DEM holds 50,178 samples. Later opens can reuse its <a href="#cache">cached metadata</a>.</p>
 
       <h3 id="dataset">Dataset</h3>
 <pre><code class="sig language-julia">struct Dataset
@@ -153,7 +153,7 @@ Taco.read(dataset::Taco.Dataset; files = nothing) -&gt; DataFrame</code></pre>
 <pre><code class="language-julia">samples = Taco.read(dataset)
 size(samples)</code></pre>
 <pre class="output"><code>(50178, 33)</code></pre>
-      <p>The first read took 1.3 s here, most of it compiling, and later reads of the same dataset 0.09 s.</p>
+      <p>The first read in a session also compiles the reader, so it is slower than the reads after it.</p>
       <p><code>Taco.read</code> returns rows in <code>taco:sample_index</code> order, for one source or a list. Releases up to 0.14.2 ordered only a source list. A query has no implicit order, so ask for it in SQL:</p>
 <pre><code class="language-julia">samples = Taco.sql(dataset, "SELECT * FROM dataset ORDER BY \"taco:sample_index\"")
 samples[1, "taco:sample_index"]
@@ -269,7 +269,7 @@ Taco.sql(catalog, raw"""
      │ String                             String              Float32
 ─────┼────────────────────────────────────────────────────────────────────────────
    1 │ core-dem_MT3000km_0001D_0003L.zip  MT10km_0137D_0827L              5634.96</code></pre>
-      <p>From the cache this TACOCAT opened in 3.4 s here, and <code>Taco.read(catalog)</code> returned all 1,735,044 rows in 7.5 s.</p>
+      <p><code>Taco.read(catalog)</code> returns all 1,735,044 rows.</p>
 
       <h3 id="cache">Cache</h3>
       <p>The core reads <code>TACO_CACHE_DIR</code>, <code>TACO_CACHE_SIZE</code> and <code>TACO_CACHE_REFRESH</code> from the environment at each open, under the rules of <a href="api.html#sources">Sources and cache</a>, so setting <code>ENV</code> before <code>open_dataset</code> is enough:</p>

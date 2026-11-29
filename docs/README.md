@@ -45,12 +45,12 @@ the system font, so they look like the reader's own emoji.
 
 ## Numbers
 
-The API pages use measurements from
+The API pages use examples from
 [Major TOM Core-DEM](https://source.coop/major-tom/core-dem), a public TACOCAT with
-1,735,044 samples, read on a laptop with Python. The landing figure draws 40 licensed
+1,735,044 samples. The landing figure draws 40 licensed
 datasets in a new order on each load. Dataset facts come from the
 [TorchGeo docs](https://docs.torchgeo.org/en/stable/api/datasets.html) and, for
 CloudSEN12, its Hugging Face card. The figure's TACO side (Rumi rasters,
 Parquet tables and JSON documents) is illustrative and has not been published.
-The smaller examples create their own datasets and run locally. Remeasure site
-figures when the reader changes.
+The smaller examples create their own datasets and run locally. Recheck dataset
+figures when their sources change.

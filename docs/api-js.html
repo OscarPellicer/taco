@@ -164,9 +164,9 @@ for (const file of files) console.log(file["taco:sample_index"], file.path, file
 1 dem.rumi /vsisubfile/29087_30332,/vsicurl/https://data.source.coop/major-tom/core-dem/core-dem_MT3000km_0001D_0003L.zip</code></pre>
 
       <h3 id="read-cost">Cost</h3>
-      <p>For ZIP and FOLDER datasets, <code>idx</code> becomes a Parquet row range. TACOCAT applies it only after reading the full sample level. On Core-DEM, <code>read({ idx: 0, location: false })</code> made 67 requests, transferred 37,619,353 bytes, took 52 s and peaked at 2.97 GB of memory.</p>
+      <p>For ZIP and FOLDER datasets, <code>idx</code> becomes a Parquet row range. TACOCAT applies it after reading the full sample level.</p>
       <p>For a few samples in a large TACOCAT, use <a href="#readlevel"><code>readLevel</code></a> to select rows, then open the adjacent partition ZIP named by <code>internal:source_file</code>.</p>
-      <p><code>read</code> matches each file level to its samples with an <code>$in</code> filter on <code>internal:parent_id</code>, which slows down as the number of samples grows. With both levels of the partition already in memory, <code>read({ idx: [0, 1000] })</code> took 120 ms here and <code>read()</code> of all 50,178 samples took 12.3 s, while <code>readLevel</code> returned the whole <code>sample</code> level in 187 ms and the whole <code>children</code> level in 56 ms.</p>
+      <p><code>read</code> matches file levels to samples with an <code>$in</code> filter on <code>internal:parent_id</code>.</p>
 
       <h3 id="read-function">read</h3>
 <pre><code class="sig language-js">read(source, { container, fetch, requestInit, layout, idx, files, location, filter, level } = {}) -&gt; Promise&lt;object[]&gt;</code></pre>

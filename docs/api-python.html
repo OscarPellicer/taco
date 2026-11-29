@@ -104,7 +104,7 @@ url = "https://data.source.coop/major-tom/core-dem/core-dem_MT3000km_0001D_0003L
 dataset = taco.open_dataset(url)
 dataset</code></pre>
 <pre class="output"><code>Dataset('major-tom-core-dem', source='https://data.source.coop/major-tom/core-dem/core-dem_MT3000km_0001D_0003L.zip')</code></pre>
-      <p>This partition of Major TOM Core-DEM holds 50,178 samples in 1,231,271,133 bytes. The open fetched 2,697,870 bytes of metadata, in 7 to 10 s over four runs here, and a later open read them from the <a href="#cache">cache</a> in about 1 s. The <code>Dataset</code> keeps one native handle per source and reuses it for every later query. It is a snapshot of the metadata it loaded, except a local FOLDER or TACOCAT, which is read in place (<a href="api.html#sources">Sources and cache</a>).</p>
+      <p>This partition of Major TOM Core-DEM holds 50,178 samples in 1,231,271,133 bytes. The open fetched 2,697,870 bytes of metadata, and a later open reads them from the <a href="#cache">cache</a>. The <code>Dataset</code> keeps one native handle per source and reuses it for every later query. It is a snapshot of the metadata it loaded, except a local FOLDER or TACOCAT, which is read in place (<a href="api.html#sources">Sources and cache</a>).</p>
 
       <h3 id="dataset">Dataset</h3>
       <table class="spec">
@@ -138,7 +138,7 @@ table.column_names[-8:]</code></pre>
 ['taco:sample_index', 'id', 'spatial:geometry', 'spatial:bbox']
 ['dem.rumi::location', 'dem.rumi::header', 'dem.rumi::minimum', 'dem.rumi::maximum',
  'dem.rumi::mean', 'dem.rumi::stddev', 'dem.rumi::p2', 'dem.rumi::p98']</code></pre>
-      <p>That read took 0.08 to 0.14 s here. The columns keep their Arrow types: <code>taco:sample_index</code> is <code>uint64</code>, <code>id</code> and each <code>::location</code> are <code>string</code>, the location of a variable sequence is a <code>list&lt;string&gt;</code>, <code>spatial:centroid</code> is <code>struct&lt;lon: float, lat: float&gt;</code> and <code>dem.rumi::header</code> is <code>binary</code>. <code>table.to_pandas()</code> converts the table and needs pandas. A location opens as <a href="api.html#files">Open a file</a> describes.</p>
+      <p>The columns keep their Arrow types: <code>taco:sample_index</code> is <code>uint64</code>, <code>id</code> and each <code>::location</code> are <code>string</code>, the location of a variable sequence is a <code>list&lt;string&gt;</code>, <code>spatial:centroid</code> is <code>struct&lt;lon: float, lat: float&gt;</code> and <code>dem.rumi::header</code> is <code>binary</code>. <code>table.to_pandas()</code> converts the table and needs pandas. A location opens as <a href="api.html#files">Open a file</a> describes.</p>
 
       <h3 id="sql">sql</h3>
 <pre><code class="sig language-python">Dataset.sql(query) -&gt; pyarrow.Table</code></pre>
@@ -158,7 +158,7 @@ peaks.slice(0, 1).to_pylist()</code></pre>
 [{'id': 'MT10km_0137D_0827L',
   'geoenrich:elevation': 5634.9560546875,
   'dem.rumi::location': '/vsisubfile/764362320_42283,/vsicurl/https://data.source.coop/major-tom/core-dem/core-dem_MT3000km_0001D_0003L.zip'}]</code></pre>
-      <p>The query took 5 to 9 ms. A level relation keeps the internal columns and has no locations:</p>
+      <p>A level relation keeps the internal columns and has no locations:</p>
 <pre><code class="language-python">dataset.sql("SELECT * FROM children LIMIT 1").column_names</code></pre>
 <pre class="output"><code>['internal:current_id', 'internal:parent_id', 'internal:relative_path', 'internal:offset',
  'internal:size', 'rumi:header', 'rumi:minimum', 'rumi:maximum', 'rumi:mean', 'rumi:stddev',
@@ -200,7 +200,7 @@ taco.inspect(url, "contract").to_pylist()</code></pre>
 [{'kind': 'structure', 'value': 'dem.rumi'},
  {'kind': 'level', 'value': 'sample'},
  {'kind': 'level', 'value': 'children'}]</code></pre>
-      <p>The five calls took 4.3 to 5.5 s together, because each one opened the cached dataset again. For repeated questions, open a <code>Dataset</code> once.</p>
+      <p>Each call opens the dataset again, from the cache. For repeated questions, open a <code>Dataset</code> once.</p>
 
       <h3 id="sources">Source lists and TACOCAT</h3>
       <p>A list of ZIP partitions of one collection opens as one dataset, with a <code>source_file</code> column and <code>taco:sample_index</code> numbered across the list in list order. A TACOCAT opens from its <code>.tacocat</code> directory or the directory that holds it, and cannot be part of a list. <a href="api.html#containers">Containers</a> gives the rules.</p>
@@ -209,7 +209,7 @@ catalog.collection.sources["samples"], len(catalog.collection.sources["partition
 catalog.read().column_names[:3]</code></pre>
 <pre class="output"><code>(1735044, 63)
 ['source_file', 'taco:sample_index', 'id']</code></pre>
-      <p><code>Collection.sources</code> is the <code>taco:sources</code> object of a TACOCAT and <code>None</code> otherwise. The first open of this TACOCAT is timed under <a href="api.html#how">How it works</a>. Once its metadata was cached, <code>read()</code> of all 1,735,044 rows took 3.07 s here.</p>
+      <p><code>Collection.sources</code> is the <code>taco:sources</code> object of a TACOCAT and <code>None</code> otherwise.</p>
 
       <h3 id="cache">Cache</h3>
       <p>Remote metadata is cached by the core, under the rules and variables of <a href="api.html#sources">Sources and cache</a>. Python passes no cache directory of its own, so the core reads <code>TACO_CACHE_DIR</code>, <code>TACO_CACHE_SIZE</code> and <code>TACO_CACHE_REFRESH</code> from the process environment at each open, and setting <code>os.environ</code> before an open is enough:</p>
@@ -647,7 +647,7 @@ subset.samples, subset.data_files
 taco.read("tiny-train.zip").select(["taco:sample_index", "id"]).to_pylist()</code></pre>
 <pre class="output"><code>(2, 4)
 [{'taco:sample_index': 0, 'id': 's0'}, {'taco:sample_index': 1, 'id': 's1'}]</code></pre>
-      <p>From a remote source only the selected payloads are downloaded, in batches of up to 256 files or 256 MiB. These two samples of the Core-DEM partition took 2.3 to 3.1 s here, with the metadata already cached:</p>
+      <p>From a remote source only the selected payloads are downloaded, in batches of up to 256 files or 256 MiB. Exporting two samples of the Core-DEM partition:</p>
 <pre><code class="language-python">peaks = taco.export(
     "https://data.source.coop/major-tom/core-dem/core-dem_MT3000km_0001D_0003L.zip",
     "peru-peaks.zip",
