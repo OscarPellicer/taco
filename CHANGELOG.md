@@ -6,6 +6,8 @@ JavaScript reader are documented here. The format follows
 
 ## Unreleased
 
+## 0.16.1 - 2026-11-29
+
 ### Changed
 
 - The core builds with Karu 0.5.1 instead of 0.2.3. Transfers use 4 I/O
