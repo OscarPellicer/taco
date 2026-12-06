@@ -809,7 +809,7 @@ def test_remote_datasets() -> None:
     folder = taco.read(f"{base}/folder")
     assert folder.num_rows == 6
     assert (
-        folder.column("change.rumi")[0]
+        folder.column("change.rumi::location")[0]
         .as_py()
         .startswith("/vsihf/datasets/asterisk-labs/taco-api-fixtures/v4/data/04-change-detection/folder/DATA/")
     )
