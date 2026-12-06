@@ -946,7 +946,7 @@ def _check_tacocat(dataset: DatasetView, collector: _Collector, *, check_data: b
                 actual = Counter(sample_table.column(SOURCE_FILE).to_pylist())
                 expected = {item["file"]: item["samples"] for item in partitions if "file" in item}
                 if actual != expected:
-                    collector.error("sources", "partition sample counts do not match sample.parquet")
+                    collector.error("sources", "partition sample counts do not match samples.parquet")
     for level, table in dataset.tables.items():
         if SOURCE_FILE not in table.column_names:
             collector.error("source_file", f"{level}: TACOCAT tables need internal:source_file")

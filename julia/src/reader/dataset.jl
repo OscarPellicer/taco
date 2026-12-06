@@ -25,7 +25,7 @@ end
 function _warn_legacy(collection, source)
     if get(collection, "taco:version", nothing) == "3.0.0"
         @warn "$source is a TACO 3.0.0 dataset, which taco reads only until version 1.0.0. " *
-              "Convert it to TACO 4.0.0 with taco.export('$source', output, sql='SELECT * FROM samples')."
+              "Convert it to TACO 4.0.0 in Python with taco.export('$source', output, sql='SELECT * FROM samples')."
     end
     return nothing
 end

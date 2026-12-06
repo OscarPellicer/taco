@@ -887,7 +887,7 @@ test("a sample without a file of an optional sequence has an empty list", async 
 /** The warning of every reader, which names the call that converts the dataset. */
 const legacyWarning = (/** @type {string} */ source) =>
   `${source} is a TACO 3.0.0 dataset, which taco reads only until version 1.0.0. ` +
-  `Convert it to TACO 4.0.0 with taco.export('${source}', output, sql='SELECT * FROM samples').`;
+  `Convert it to TACO 4.0.0 in Python with taco.export('${source}', output, sql='SELECT * FROM samples').`;
 
 test("opens a 3.0.0 ZIP with the 4.0.0 level names and warns once", async (t) => {
   const warn = t.mock.method(console, "warn", () => {});

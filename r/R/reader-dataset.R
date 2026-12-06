@@ -20,7 +20,7 @@
       sprintf(
         paste0(
           "%s is a TACO 3.0.0 dataset, which taco reads only until version 1.0.0. ",
-          "Convert it to TACO 4.0.0 with taco.export('%s', output, sql='SELECT * FROM samples')."
+          "Convert it to TACO 4.0.0 in Python with taco.export('%s', output, sql='SELECT * FROM samples')."
         ),
         source, source
       ),

@@ -32,7 +32,7 @@ export async function openDataset(source, options = {}) {
   if (resolved.parsed.legacy) {
     console.warn(
       `${source} is a TACO ${LEGACY_TACO_VERSION} dataset, which taco reads only until version 1.0.0. ` +
-        `Convert it to TACO ${SUPPORTED_TACO_VERSION} with ` +
+        `Convert it to TACO ${SUPPORTED_TACO_VERSION} in Python with ` +
         `taco.export('${source}', output, sql='SELECT * FROM samples').`,
     );
   }

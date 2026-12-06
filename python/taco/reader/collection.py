@@ -45,7 +45,7 @@ def warn_legacy(source: str) -> None:
         level, frame = level + 1, frame.f_back
     warnings.warn(
         f"{source} is a TACO {LEGACY_TACO_VERSION} dataset, which taco reads only until version 1.0.0. "
-        f"Convert it to TACO {TACO_VERSION} with "
+        f"Convert it to TACO {TACO_VERSION} in Python with "
         f"taco.export({source!r}, output, sql='SELECT * FROM samples').",
         FutureWarning,
         stacklevel=level,
