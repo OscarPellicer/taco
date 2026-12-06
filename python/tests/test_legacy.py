@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import ast
 import json
+import os
 import re
 import shutil
 import warnings
@@ -70,13 +71,58 @@ def test_a_3_0_0_dataset_opens_with_the_4_0_0_levels(name: str, levels: tuple[st
     assert dataset.sql("SELECT count(*) AS n FROM sample").column("n").to_pylist()[0] > 0
 
 
-def test_the_warning_quotes_the_source_as_a_python_string() -> None:
-    source = "C:\\data\\it's.zip"
+def export_call(message: str) -> str:
+    """Return the taco.export(...) call a 3.0.0 warning suggests."""
+    return message.split(" in Python with ", 1)[1].removesuffix(".")
+
+
+def exported_source(message: str) -> str:
+    """Parse the suggested call as Python and return the source it exports."""
+    call = ast.parse(export_call(message), mode="eval").body
+    assert isinstance(call, ast.Call)
+    assert ast.unparse(call.func) == "taco.export"
+    assert [ast.unparse(argument) for argument in call.args[1:]] == ["output"]
+    assert [(keyword.arg, ast.literal_eval(keyword.value)) for keyword in call.keywords] == [
+        ("sql", "SELECT * FROM samples")
+    ]
+    source = ast.literal_eval(call.args[0])
+    assert isinstance(source, str)
+    return source
+
+
+# The R, Julia and JavaScript readers test the same sources and literals.
+@pytest.mark.parametrize(
+    ("source", "literal"),
+    [
+        ("C:\\data\\it's.zip", r"'C:\\data\\it\'s.zip'"),
+        ("/data/a\nb.zip", r"'/data/a\nb.zip'"),
+        ("/data/a\rb.zip", r"'/data/a\rb.zip'"),
+        ("/data/a\tb.zip", r"'/data/a\tb.zip'"),
+        ("/data/a\x00\x01\x1fb.zip", r"'/data/a\x00\x01\x1fb.zip'"),
+        ("/data/a\x7f\x85\x9fb.zip", r"'/data/a\x7f\x85\x9fb.zip'"),
+        ("/data/a\udcffb.zip", r"'/data/a\udcffb.zip'"),
+        ("/data/a\udce6\udc9db.zip", r"'/data/a\udce6\udc9db.zip'"),
+        ("/data/a\udced\udca0\udc80b.zip", r"'/data/a\udced\udca0\udc80b.zip'"),
+        ("/data/my data/lima é 東京.zip", "'/data/my data/lima é 東京.zip'"),
+        ('/data/"quoted".zip', "'/data/\"quoted\".zip'"),
+    ],
+)
+def test_the_warning_quotes_the_source_as_a_python_string(source: str, literal: str) -> None:
     with pytest.warns(FutureWarning) as caught:
         warn_legacy(source)
-    call = str(caught[0].message).split("taco.export(", 1)[1].split(", output", 1)[0]
-    assert call == "'C:\\\\data\\\\it\\'s.zip'"
-    assert ast.literal_eval(call) == source
+    message = str(caught[0].message)
+    assert export_call(message) == f"taco.export({literal}, output, sql='SELECT * FROM samples')"
+    assert exported_source(message) == source
+
+
+@pytest.mark.skipif(os.name == "nt", reason="Windows file names cannot hold a line break")
+def test_the_warning_names_a_source_with_a_line_break(tmp_path: Path) -> None:
+    folder = tmp_path / "lima\nnorth\rsouth"
+    folder.mkdir()
+    shutil.copy(V3 / "taco_flat.zip", folder / "taco_flat.zip")
+    _, caught = opened(folder / "taco_flat.zip")
+    assert [type(item.message) for item in caught] == [FutureWarning]
+    assert exported_source(str(caught[0].message)) == str(folder / "taco_flat.zip")
 
 
 @pytest.mark.parametrize("name", ["taco_flat.zip", "taco_nested.zip", "taco_variable.zip"])
@@ -210,6 +256,8 @@ def test_split_1_0_0_belongs_to_3_0_0() -> None:
     assert set(legacy.to_dict()["taco:metadata"]) == {"samples", "sample"}
     with pytest.raises(CollectionError, match=r"TACO 3\.0\.0 datasets can be read until taco 1\.0\.0"):
         taco.Collection.from_dict(legacy.to_dict())
+    with pytest.raises(CollectionError, match=r"TACO 3\.0\.0 datasets can be read until taco 1\.0\.0"):
+        taco.Collection.from_json(legacy.to_json())
     current = legacy.replace()
     assert taco.Collection.from_dict(current.to_dict()) == current
     assert current.version == "4.0.0"

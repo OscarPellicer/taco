@@ -32,13 +32,46 @@ const NESTED_FIXTURE = joinpath(@__DIR__, "data", "taco_nested.zip")
         logs, old = Test.collect_test_logs(() -> Taco.read(v3); min_level=Base.CoreLogging.Warn)
         ours = filter(log -> log._module == Taco, logs)
         @test length(ours) == 1 && occursin("taco.export('$v3', output", ours[1].message)
-        # The source is a Python string, even with backslashes and quotes.
-        quoted = Regex("taco\\.export\\(\\Q'C:\\\\data\\\\it\\'s.zip'\\E, output")
-        @test_logs (:warn, quoted) Taco._warn_legacy(Dict("taco:version" => "3.0.0"), "C:\\data\\it's.zip")
         logs, new = Test.collect_test_logs(() -> Taco.read(FIXTURE); min_level=Base.CoreLogging.Warn)
         @test !any(log -> log._module == Taco, logs)
         @test names(old) == names(new)
         @test old.id == new.id
+    end
+
+    @testset "the 3.0.0 warning quotes the source as a Python string" begin
+        warning(source) = only(
+            filter(log -> log._module == Taco, first(Test.collect_test_logs(
+                () -> Taco._warn_legacy(Dict("taco:version" => "3.0.0"), source)
+            )))
+        ).message
+        suffix(literal) = " in Python with taco.export($literal, output, sql='SELECT * FROM samples')."
+        # The Python, R and JavaScript readers test the same sources and literals.
+        for (source, literal) in [
+            ("C:\\data\\it's.zip", "'C:\\\\data\\\\it\\'s.zip'"),
+            ("/data/a\nb.zip", "'/data/a\\nb.zip'"),
+            ("/data/a\rb.zip", "'/data/a\\rb.zip'"),
+            ("/data/a\tb.zip", "'/data/a\\tb.zip'"),
+            ("/data/a\x00\x01\x1fb.zip", "'/data/a\\x00\\x01\\x1fb.zip'"),
+            ("/data/a\x7f\u0085\u009fb.zip", "'/data/a\\x7f\\x85\\x9fb.zip'"),
+            ("/data/a\xffb.zip", "'/data/a\\udcffb.zip'"),
+            ("/data/a\xe6\x9db.zip", "'/data/a\\udce6\\udc9db.zip'"),
+            ("/data/a\xed\xa0\x80b.zip", "'/data/a\\udced\\udca0\\udc80b.zip'"),
+            ("/data/my data/lima é 東京.zip", "'/data/my data/lima é 東京.zip'"),
+            ("/data/\"quoted\".zip", "'/data/\"quoted\".zip'"),
+        ]
+            @test Taco._python_string(source) == literal
+            @test endswith(warning(source), suffix(literal))
+        end
+        if !Sys.iswindows()
+            folder = joinpath(mktempdir(), "lima\nnorth\rsouth")
+            mkdir(folder)
+            source = joinpath(folder, "taco_v3.zip")
+            cp(joinpath(@__DIR__, "data", "taco_v3.zip"), source)
+            logs, _ = Test.collect_test_logs(() -> Taco.open_dataset(source); min_level=Base.CoreLogging.Warn)
+            message = only(filter(log -> log._module == Taco, logs)).message
+            @test endswith(message, suffix(Taco._python_string(source)))
+            @test occursin("lima\\nnorth\\rsouth", Taco._python_string(source))
+        end
     end
 
     @testset "read a TACO dataset" begin

@@ -13,9 +13,54 @@
 }
 
 
-# Quote text as a Python string, as the Python, Julia and JavaScript readers do too.
+# Quote text as a Python string literal that evaluates back to it, as the Python,
+# Julia and JavaScript readers do too: backslash, quote and control characters are
+# escaped, and a byte that is not UTF-8 becomes the lone surrogate os.fsdecode gives.
 .python_string <- function(text) {
-  paste0("'", gsub("'", "\\'", gsub("\\", "\\\\", text, fixed = TRUE), fixed = TRUE), "'")
+  if (identical(Encoding(text), "latin1")) {
+    text <- enc2utf8(text)
+  }
+  bytes <- as.integer(charToRaw(text))
+  quoted <- character(0)
+  i <- 1L
+  while (i <= length(bytes)) {
+    width <- .utf8_width(bytes, i)
+    if (width == 0L) {
+      quoted <- c(quoted, sprintf("\\udc%02x", bytes[[i]]))
+      i <- i + 1L
+      next
+    }
+    char <- rawToChar(as.raw(bytes[i:(i + width - 1L)]))
+    Encoding(char) <- "UTF-8"
+    quoted <- c(quoted, .python_escape(utf8ToInt(char), char))
+    i <- i + width
+  }
+  paste0("'", paste(quoted, collapse = ""), "'")
+}
+
+
+# The length of the UTF-8 character that starts at byte i, or 0 when it is not valid UTF-8.
+.utf8_width <- function(bytes, i) {
+  lead <- bytes[[i]]
+  width <- if (lead < 0x80) 1L else if (lead >= 0xC2 && lead <= 0xDF) 2L else
+    if (lead >= 0xE0 && lead <= 0xEF) 3L else if (lead >= 0xF0 && lead <= 0xF4) 4L else 0L
+  last <- i + width - 1L
+  if (width == 0L || last > length(bytes) || !validUTF8(rawToChar(as.raw(bytes[i:last])))) {
+    return(0L)
+  }
+  width
+}
+
+
+.python_escape <- function(code, char) {
+  short <- c(`92` = "\\\\", `39` = "\\'", `10` = "\\n", `13` = "\\r", `9` = "\\t")
+  if (as.character(code) %in% names(short)) {
+    return(short[[as.character(code)]])
+  }
+  if (code < 0x20 || (code >= 0x7F && code <= 0x9F)) {
+    return(sprintf("\\x%02x", code))
+  }
+  char
 }
 
 

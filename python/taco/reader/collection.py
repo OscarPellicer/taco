@@ -36,9 +36,28 @@ def merge_collections(opened: Sequence[native.NativeDataset], shown: str | None 
     return collection
 
 
+_SHORT_ESCAPES = {"\\": "\\\\", "'": "\\'", "\n": "\\n", "\r": "\\r", "\t": "\\t"}
+
+
+def _escaped(char: str) -> str:
+    code = ord(char)
+    if char in _SHORT_ESCAPES:
+        return _SHORT_ESCAPES[char]
+    if code < 0x20 or 0x7F <= code <= 0x9F:
+        return f"\\x{code:02x}"
+    # A lone surrogate, as os.fsdecode gives for a byte that is not UTF-8.
+    if 0xD800 <= code <= 0xDFFF:
+        return f"\\u{code:04x}"
+    return char
+
+
 def python_string(text: str) -> str:
-    """Quote text as a Python string, as the R, Julia and JavaScript readers do too."""
-    return "'" + text.replace("\\", "\\\\").replace("'", "\\'") + "'"
+    """Quote text as a Python string literal that evaluates back to it.
+
+    The R, Julia and JavaScript readers quote the same way: backslash, quote,
+    control characters and lone surrogates are escaped, everything else is kept.
+    """
+    return "'" + "".join(_escaped(char) for char in text) + "'"
 
 
 def warn_legacy(source: str) -> None:

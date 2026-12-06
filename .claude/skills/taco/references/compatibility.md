@@ -30,8 +30,10 @@ Julia and `console.warn` in JavaScript:
 <source> is a TACO 3.0.0 dataset, which taco reads only until version 1.0.0. Convert it to TACO 4.0.0 in Python with taco.export('<source>', output, sql='SELECT * FROM samples').
 ```
 
-Every reader quotes the source as a Python string, escaping backslashes and
-single quotes, so the call runs as printed.
+Every reader quotes the source as a Python string that evaluates back to it,
+so the call runs as printed. Backslashes, single quotes and control characters
+such as line breaks are escaped; a byte that is not UTF-8 becomes the lone
+surrogate `os.fsdecode` gives, such as `\udcff`.
 
 `dataset.collection.version` stays `"3.0.0"`. Everything that writes or checks a
 dataset needs 4.0.0:

@@ -33,18 +33,39 @@ export async function openDataset(source, options = {}) {
   return new Dataset(resolved, client);
 }
 
+/** @type {Record<string, string>} */
+const SHORT_ESCAPES = { "\\": "\\\\", "'": "\\'", "\n": "\\n", "\r": "\\r", "\t": "\\t" };
+
+/**
+ * Quote text as a Python string literal that evaluates back to it. The Python,
+ * R and Julia readers quote the same way: backslash, quote, control characters
+ * and lone surrogates are escaped, everything else is kept.
+ *
+ * @param {string} text
+ */
+export function pythonString(text) {
+  let quoted = "'";
+  // for...of walks code points and yields a lone surrogate on its own.
+  for (const char of text) {
+    const code = /** @type {number} */ (char.codePointAt(0));
+    if (char in SHORT_ESCAPES) quoted += SHORT_ESCAPES[char];
+    else if (code < 0x20 || (code >= 0x7f && code <= 0x9f)) quoted += `\\x${code.toString(16).padStart(2, "0")}`;
+    else if (code >= 0xd800 && code <= 0xdfff) quoted += `\\u${code.toString(16)}`;
+    else quoted += char;
+  }
+  return `${quoted}'`;
+}
+
 /**
  * The warning for a TACO 3.0.0 source, with the Python call that converts it.
- * The source is quoted as a Python string, as every reader does.
  *
  * @param {string} source
  */
 export function legacyWarning(source) {
-  const quoted = `'${source.replaceAll("\\", "\\\\").replaceAll("'", "\\'")}'`;
   return (
     `${source} is a TACO ${LEGACY_TACO_VERSION} dataset, which taco reads only until version 1.0.0. ` +
     `Convert it to TACO ${SUPPORTED_TACO_VERSION} in Python with ` +
-    `taco.export(${quoted}, output, sql='SELECT * FROM samples').`
+    `taco.export(${pythonString(source)}, output, sql='SELECT * FROM samples').`
   );
 }
 

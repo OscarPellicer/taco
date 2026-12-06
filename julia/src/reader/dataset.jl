@@ -21,8 +21,30 @@ function _build_contract(collection, levels)
 end
 
 
-# Quote text as a Python string, as the Python, R and JavaScript readers do too.
-_python_string(text) = "'" * replace(string(text), "\\" => "\\\\", "'" => "\\'") * "'"
+const _SHORT_ESCAPES = Dict('\\' => "\\\\", '\'' => "\\'", '\n' => "\\n", '\r' => "\\r", '\t' => "\\t")
+
+# Quote text as a Python string literal that evaluates back to it, as the Python,
+# R and JavaScript readers do too: backslash, quote and control characters are
+# escaped, and a byte that is not UTF-8 becomes the lone surrogate os.fsdecode gives.
+function _python_string(text)
+    io = IOBuffer()
+    print(io, '\'')
+    for char in string(text)
+        if !isvalid(char)
+            for byte in codeunits(string(char))
+                print(io, "\\udc", string(byte; base=16, pad=2))
+            end
+        elseif haskey(_SHORT_ESCAPES, char)
+            print(io, _SHORT_ESCAPES[char])
+        elseif char < ' ' || '\x7f' <= char <= '\u9f'
+            print(io, "\\x", string(UInt32(char); base=16, pad=2))
+        else
+            print(io, char)
+        end
+    end
+    print(io, '\'')
+    return String(take!(io))
+end
 
 
 # Taco.jl reads TACO 3.0.0 datasets, whose levels the core renames, until taco 1.0.0.

@@ -292,14 +292,50 @@ describe("TACO 3.0.0", {
     expect_identical(nrow(taco::sql(dataset, "SELECT * FROM samples")), 3L)
     expect_identical(nrow(taco::sql(dataset, "SELECT * FROM sample")), 6L)
     expect_warning(old <- taco::read(fixture), "taco.export('", fixed = TRUE)
-    # The source is a Python string, even with backslashes and quotes.
-    expect_warning(
-      taco:::.warn_legacy(list(`taco:version` = "3.0.0"), "C:\\data\\it's.zip"),
-      "taco.export('C:\\\\data\\\\it\\'s.zip', output",
-      fixed = TRUE
-    )
     expect_no_warning(new <- taco::read(taco_fixture()))
     expect_identical(names(old), names(new))
     expect_identical(old$id, new$id)
+  })
+
+  # The Python, Julia and JavaScript readers test the same sources and literals.
+  quoted <- list(
+    c("C:\\data\\it's.zip", "'C:\\\\data\\\\it\\'s.zip'"),
+    c("/data/a\nb.zip", "'/data/a\\nb.zip'"),
+    c("/data/a\rb.zip", "'/data/a\\rb.zip'"),
+    c("/data/a\tb.zip", "'/data/a\\tb.zip'"),
+    c("/data/a\x01\x1fb.zip", "'/data/a\\x01\\x1fb.zip'"),
+    c("/data/a\u007f\u0085\u009fb.zip", "'/data/a\\x7f\\x85\\x9fb.zip'"),
+    c("/data/a\xffb.zip", "'/data/a\\udcffb.zip'"),
+    c("/data/a\xe6\x9db.zip", "'/data/a\\udce6\\udc9db.zip'"),
+    c("/data/a\xed\xa0\x80b.zip", "'/data/a\\udced\\udca0\\udc80b.zip'"),
+    c("/data/my data/lima \u00e9 \u6771\u4eac.zip", "'/data/my data/lima \u00e9 \u6771\u4eac.zip'"),
+    c("/data/\"quoted\".zip", "'/data/\"quoted\".zip'")
+  )
+  for (case in quoted) {
+    it(paste("quotes", encodeString(case[[1]]), "as a Python string"), {
+      expect_identical(taco:::.python_string(case[[1]]), case[[2]])
+      message <- tryCatch(
+        taco:::.warn_legacy(list(`taco:version` = "3.0.0"), case[[1]]),
+        warning = conditionMessage
+      )
+      # The message starts with the source as it is, which may not be UTF-8.
+      call <- paste0(" in Python with taco.export(", case[[2]], ", output, sql='SELECT * FROM samples').")
+      expect_true(grepl(call, message, fixed = TRUE, useBytes = TRUE))
+    })
+  }
+
+  it("quotes a source with a line break as a Python string", {
+    skip_on_os("windows")
+    folder <- file.path(tempfile(), "lima\nnorth\rsouth")
+    dir.create(folder, recursive = TRUE)
+    on.exit(unlink(dirname(folder), recursive = TRUE), add = TRUE)
+    file.copy(testthat::test_path("data", "taco_v3.zip"), folder)
+    source <- file.path(folder, "taco_v3.zip")
+    expect_warning(
+      taco::open_dataset(source),
+      paste0("taco.export(", taco:::.python_string(source), ", output, sql='SELECT * FROM samples')."),
+      fixed = TRUE
+    )
+    expect_true(grepl("lima\\nnorth\\rsouth", taco:::.python_string(source), fixed = TRUE))
   })
 })

@@ -890,12 +890,28 @@ const legacyWarning = (/** @type {string} */ source) =>
   `${source} is a TACO 3.0.0 dataset, which taco reads only until version 1.0.0. ` +
   `Convert it to TACO 4.0.0 in Python with taco.export('${source}', output, sql='SELECT * FROM samples').`;
 
-test("the 3.0.0 warning quotes the source as a Python string", () => {
-  assert.match(
-    readerWarning("C:\\data\\it's.zip"),
-    /taco\.export\('C:\\\\data\\\\it\\'s\.zip', output/,
-  );
-});
+// The Python, R and Julia readers test the same sources and literals.
+for (const [source, literal] of [
+  ["C:\\data\\it's.zip", String.raw`'C:\\data\\it\'s.zip'`],
+  ["/data/a\nb.zip", String.raw`'/data/a\nb.zip'`],
+  ["/data/a\rb.zip", String.raw`'/data/a\rb.zip'`],
+  ["/data/a\tb.zip", String.raw`'/data/a\tb.zip'`],
+  ["/data/a\x00\x01\x1fb.zip", String.raw`'/data/a\x00\x01\x1fb.zip'`],
+  ["/data/a\x7f\x85\x9fb.zip", String.raw`'/data/a\x7f\x85\x9fb.zip'`],
+  ["/data/a\udcffb.zip", String.raw`'/data/a\udcffb.zip'`],
+  ["/data/a\udce6\udc9db.zip", String.raw`'/data/a\udce6\udc9db.zip'`],
+  ["/data/a\udced\udca0\udc80b.zip", String.raw`'/data/a\udced\udca0\udc80b.zip'`],
+  ["/data/my data/lima é 東京.zip", "'/data/my data/lima é 東京.zip'"],
+  ['/data/"quoted".zip', `'/data/"quoted".zip'`],
+]) {
+  test(`the 3.0.0 warning quotes ${JSON.stringify(source)} as a Python string`, () => {
+    assert.ok(
+      readerWarning(source).endsWith(
+        ` in Python with taco.export(${literal}, output, sql='SELECT * FROM samples').`,
+      ),
+    );
+  });
+}
 
 test("opens a 3.0.0 ZIP with the 4.0.0 level names and warns once", async (t) => {
   const warn = t.mock.method(console, "warn", () => {});
