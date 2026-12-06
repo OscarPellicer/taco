@@ -8,25 +8,11 @@
 
 This document defines version 4.0.0 of the TACO specification. The specification follows Semantic Versioning. Implementations are versioned separately and declare which version of the specification they support.
 
-Every dataset MUST store this version in `COLLECTION.json` as `taco:version`. A reader MUST reject a version it does not support.
+Every dataset MUST store this version in `COLLECTION.json` as `taco:version`. A writer MUST produce 4.0.0. A reader MUST reject a version it does not support, except that it MAY open a 3.0.0 dataset as Appendix A describes.
 
 ### 1.1. Terminology
 
 The words "MUST", "MUST NOT", "SHOULD", "SHOULD NOT", and "MAY" have the meanings defined by RFC 2119 and RFC 8174 when written in uppercase. All other text is explanatory.
-
-### 1.2. Earlier Versions
-
-Version 4.0.0 renames the metadata levels and stores each level at a path that mirrors `DATA/` (Section 5.4). It also allows a variable sequence to hold no file (Section 5.2). A writer MUST produce 4.0.0.
-
-A reader MAY also open a 3.0.0 dataset. It then MUST rename the levels as follows and keep the 3.0.0 Parquet filenames, so that queries use the same names for both versions.
-
-| 3.0.0 level | 4.0.0 level | 3.0.0 Parquet file |
-| --- | --- | --- |
-| `sample` | `samples` | `sample.parquet` |
-| `children` | `sample` | `children.parquet` |
-| `children/<folder-path>` | `sample/<folder-path>` | `children__<folder-path with / as __>.parquet` |
-
-A reader that opens a 3.0.0 dataset SHOULD warn that the version will stop being read. The reference readers read 3.0.0 until `taco` 1.0.0. `taco.export()` converts a 3.0.0 dataset to 4.0.0.
 
 ## 2. Overview
 
@@ -918,7 +904,7 @@ FOLDER containers may use `append=True`. ZIP containers may be partitioned. The 
 
 The query selects samples, not individual files. If any returned row belongs to a sample, the export includes that sample's complete structure and metadata. Duplicate rows select the sample once. Values of `taco:sample_index` that do not belong to the source, such as NULL, negative values, and indices past the last sample, are ignored. A value that is not an integer is an error.
 
-The output is always a 4.0.0 dataset, so exporting converts a 3.0.0 source. It keeps the source contract, identity, licenses, providers, tasks, and collection metadata unless the caller replaces collection fields. Selected samples keep their `id` and receive new indices from zero in source order. The writer recalculates `extent` and removes `taco:sources`.
+The output is always a 4.0.0 dataset, so exporting converts a 3.0.0 source (Appendix A). It keeps the source contract, identity, licenses, providers, tasks, and collection metadata unless the caller replaces collection fields. Selected samples keep their `id` and receive new indices from zero in source order. The writer recalculates `extent` and removes `taco:sources`.
 
 For example, this query examines only the `sample/after` level. Every matching sample is still exported with its `before`, `after`, and any other files required by the structure.
 
@@ -1077,7 +1063,7 @@ The list is ordered by the numeric sequence index and contains between the decla
 Every reader MUST expose `Dataset.sql(query)`. It accepts one SQL query and exposes the following relations.
 
 - `dataset` has one row per sample. It contains the sample metadata and all generated file columns returned by `read()`.
-- Each metadata level has one raw relation with the same name, so the levels `samples`, `sample`, and `sample/before` are the relations `samples`, `sample`, and `"sample/before"`. A name containing `/` is written with double quotes in SQL. A 3.0.0 dataset uses the same names (Section 1.2).
+- Each metadata level has one raw relation with the same name, so the levels `samples`, `sample`, and `sample/before` are the relations `samples`, `sample`, and `"sample/before"`. A name containing `/` is written with double quotes in SQL. A 3.0.0 dataset uses the same names (Appendix A).
 
 Raw level relations keep their internal identity columns. Repeated field names remain unambiguous because SQL aliases identify the relation:
 
@@ -1173,3 +1159,17 @@ Rows from a source list include `source_file`. The reader assigns `taco:sample_i
 `Dataset` is not a dataframe. It holds dataset semantics, while `read()` and `sql()` return tables. `inspect()` provides direct access to the contract and low-level native SQL.
 
 Notebook environments use the Dataset HTML representation to show the collection identity, structure, and metadata levels without materializing the sample table.
+
+## Appendix A. Earlier Versions
+
+Version 4.0.0 renames the metadata levels and stores each level at a path that mirrors `DATA/` (Section 5.4). It also allows a variable sequence to hold no file (Section 5.2).
+
+A reader MAY open a 3.0.0 dataset. It then MUST rename the levels as follows and keep the 3.0.0 Parquet filenames, so that queries use the same names for both versions.
+
+| 3.0.0 level | 4.0.0 level | 3.0.0 Parquet file |
+| --- | --- | --- |
+| `sample` | `samples` | `sample.parquet` |
+| `children` | `sample` | `children.parquet` |
+| `children/<folder-path>` | `sample/<folder-path>` | `children__<folder-path with / as __>.parquet` |
+
+A reader that opens a 3.0.0 dataset SHOULD warn that the version will stop being read. The reference readers read 3.0.0 until `taco` 1.0.0. `taco.export()` converts a 3.0.0 dataset to 4.0.0.

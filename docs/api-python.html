@@ -105,7 +105,7 @@ dataset = taco.open_dataset(url)
 dataset</code></pre>
 <pre class="output"><code>Dataset('major-tom-core-dem', source='https://data.source.coop/major-tom/core-dem/core-dem_MT3000km_0001D_0003L.zip')</code></pre>
       <p>This partition of Major TOM Core-DEM holds 50,178 samples in 1,231,271,133 bytes. The open fetched 2,697,870 bytes of metadata, and a later open reads them from the <a href="#cache">cache</a>. The <code>Dataset</code> keeps one native handle per source and reuses it for every later query. It is a snapshot of the metadata it loaded, except a local FOLDER or TACOCAT, which is read in place (<a href="api.html#sources">Sources and cache</a>).</p>
-      <p>Core-DEM is a TACO 3.0.0 dataset. taco reads such a dataset until version 1.0.0, under the 4.0.0 level names, and <code>open_dataset</code> warns with a <code>FutureWarning</code>: <code>&lt;source&gt; is a TACO 3.0.0 dataset, which taco reads only until version 1.0.0</code>, followed by the <a href="#export"><code>taco.export</code></a> call that converts it (<a href="spec/index.html#12-earlier-versions">spec 1.2</a>).</p>
+      <p>Core-DEM is a TACO 3.0.0 dataset. taco reads such a dataset until version 1.0.0, under the 4.0.0 level names, and <code>open_dataset</code> warns with a <code>FutureWarning</code>: <code>&lt;source&gt; is a TACO 3.0.0 dataset, which taco reads only until version 1.0.0</code>, followed by the <a href="#export"><code>taco.export</code></a> call that converts it (<a href="spec/index.html#appendix-a-earlier-versions">spec appendix A</a>).</p>
 
       <h3 id="dataset">Dataset</h3>
       <table class="spec">

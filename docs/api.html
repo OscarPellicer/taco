@@ -408,7 +408,7 @@ dem.shape, dem.min(), dem.max()</code></pre>
         <tr><td><code>taco.consolidate(sources, out)</code></td><td>Joins separately written ZIPs into a TACOCAT. It checks collection IDs, contracts, metadata and sample ID uniqueness, and requires every ZIP to be inside the catalog directory.</td></tr>
       </table>
       <p>A reader also refuses what it meets that breaks the specification, but it does not read every file before it answers a query, so <code>validate</code> is the check to run before publishing.</p>
-      <p>Every writer produces TACO 4.0.0. The readers still open a TACO 3.0.0 dataset until <code>taco</code> 1.0.0, under the 4.0.0 level names, and warn when they do. <code>validate</code>, <code>consolidate</code> and appends reject one; <code>taco.export(source, out, sql="SELECT * FROM samples")</code> converts it (<a href="spec/index.html#12-earlier-versions">spec 1.2</a>).</p>
+      <p>Every writer produces TACO 4.0.0. The readers still open a TACO 3.0.0 dataset until <code>taco</code> 1.0.0, under the 4.0.0 level names, and warn when they do. <code>validate</code>, <code>consolidate</code> and appends reject one; <code>taco.export(source, out, sql="SELECT * FROM samples")</code> converts it (<a href="spec/index.html#appendix-a-earlier-versions">spec appendix A</a>).</p>
 
       <h2 class="part" id="errors">Errors</h2>
       <p>Python raises a subclass of <code>taco.TacoError</code> for problems with a container, a contract or a sample, and DuckDB's own errors for a bad query. R raises plain errors and Julia raises <code>ArgumentError</code> or <code>ErrorException</code>, with the same messages as Python. JavaScript raises a <code>TacoError</code> that carries a code. Each language page lists them.</p>

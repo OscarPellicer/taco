@@ -88,7 +88,7 @@ dataset &lt;- open_dataset(url)
 dataset</code></pre>
 <pre class="output"><code>taco.Dataset(major-tom-core-dem, sources=1)</code></pre>
       <p>This partition of Major TOM Core-DEM holds 50,178 samples. Later opens can reuse its <a href="#cache">cached metadata</a>.</p>
-      <p>Core-DEM is a TACO 3.0.0 dataset. The package reads such a dataset until <code>taco</code> 1.0.0, under the 4.0.0 level names, and <code>open_dataset</code> raises a <code>warning()</code>: <code>&lt;source&gt; is a TACO 3.0.0 dataset, which taco reads only until version 1.0.0</code>, followed by the <code>taco.export</code> call that converts it to TACO 4.0.0 (<a href="spec/index.html#12-earlier-versions">spec 1.2</a>).</p>
+      <p>Core-DEM is a TACO 3.0.0 dataset. The package reads such a dataset until <code>taco</code> 1.0.0, under the 4.0.0 level names, and <code>open_dataset</code> raises a <code>warning()</code>: <code>&lt;source&gt; is a TACO 3.0.0 dataset, which taco reads only until version 1.0.0</code>, followed by the <code>taco.export</code> call that converts it to TACO 4.0.0 (<a href="spec/index.html#appendix-a-earlier-versions">spec appendix A</a>).</p>
 
       <h3 id="dataset">taco_dataset</h3>
       <p>A list of class <code>c("taco_dataset", "list")</code>. There is no <code>dataset$read()</code>: pass it to <code>read</code> and <code>sql</code>.</p>
