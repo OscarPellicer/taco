@@ -21,11 +21,15 @@ function _build_contract(collection, levels)
 end
 
 
+# Quote text as a Python string, as the Python, R and JavaScript readers do too.
+_python_string(text) = "'" * replace(string(text), "\\" => "\\\\", "'" => "\\'") * "'"
+
+
 # Taco.jl reads TACO 3.0.0 datasets, whose levels the core renames, until taco 1.0.0.
 function _warn_legacy(collection, source)
     if get(collection, "taco:version", nothing) == "3.0.0"
         @warn "$source is a TACO 3.0.0 dataset, which taco reads only until version 1.0.0. " *
-              "Convert it to TACO 4.0.0 in Python with taco.export('$source', output, sql='SELECT * FROM samples')."
+              "Convert it to TACO 4.0.0 in Python with taco.export($(_python_string(source)), output, sql='SELECT * FROM samples')."
     end
     return nothing
 end

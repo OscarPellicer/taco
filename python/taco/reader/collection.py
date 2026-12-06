@@ -36,6 +36,11 @@ def merge_collections(opened: Sequence[native.NativeDataset], shown: str | None 
     return collection
 
 
+def python_string(text: str) -> str:
+    """Quote text as a Python string, as the R, Julia and JavaScript readers do too."""
+    return "'" + text.replace("\\", "\\\\").replace("'", "\\'") + "'"
+
+
 def warn_legacy(source: str) -> None:
     # Point at the caller's code, however deep inside taco the dataset was opened.
     package = str(Path(__file__).resolve().parent.parent) + os.sep
@@ -46,7 +51,7 @@ def warn_legacy(source: str) -> None:
     warnings.warn(
         f"{source} is a TACO {LEGACY_TACO_VERSION} dataset, which taco reads only until version 1.0.0. "
         f"Convert it to TACO {TACO_VERSION} in Python with "
-        f"taco.export({source!r}, output, sql='SELECT * FROM samples').",
+        f"taco.export({python_string(source)}, output, sql='SELECT * FROM samples').",
         FutureWarning,
         stacklevel=level,
     )

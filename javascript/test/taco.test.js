@@ -5,6 +5,7 @@ import { TacoAsset } from "../src/container/asset.js";
 import { openTacoArchive } from "../src/container/cozip.js";
 import { arrayBuffer, HttpClient, openHttpObject } from "../src/container/http.js";
 import { parseCollection } from "../src/contract/collection.js";
+import { legacyWarning as readerWarning } from "../src/reader/api.js";
 import { parseCollectionJson } from "../src/reader/collection.js";
 import { matchesFilter } from "../src/reader/filter.js";
 import { openSource } from "../src/reader/source.js";
@@ -888,6 +889,13 @@ test("a sample without a file of an optional sequence has an empty list", async 
 const legacyWarning = (/** @type {string} */ source) =>
   `${source} is a TACO 3.0.0 dataset, which taco reads only until version 1.0.0. ` +
   `Convert it to TACO 4.0.0 in Python with taco.export('${source}', output, sql='SELECT * FROM samples').`;
+
+test("the 3.0.0 warning quotes the source as a Python string", () => {
+  assert.match(
+    readerWarning("C:\\data\\it's.zip"),
+    /taco\.export\('C:\\\\data\\\\it\\'s\.zip', output/,
+  );
+});
 
 test("opens a 3.0.0 ZIP with the 4.0.0 level names and warns once", async (t) => {
   const warn = t.mock.method(console, "warn", () => {});

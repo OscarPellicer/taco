@@ -292,6 +292,12 @@ describe("TACO 3.0.0", {
     expect_identical(nrow(taco::sql(dataset, "SELECT * FROM samples")), 3L)
     expect_identical(nrow(taco::sql(dataset, "SELECT * FROM sample")), 6L)
     expect_warning(old <- taco::read(fixture), "taco.export('", fixed = TRUE)
+    # The source is a Python string, even with backslashes and quotes.
+    expect_warning(
+      taco:::.warn_legacy(list(`taco:version` = "3.0.0"), "C:\\data\\it's.zip"),
+      "taco.export('C:\\\\data\\\\it\\'s.zip', output",
+      fixed = TRUE
+    )
     expect_no_warning(new <- taco::read(taco_fixture()))
     expect_identical(names(old), names(new))
     expect_identical(old$id, new$id)

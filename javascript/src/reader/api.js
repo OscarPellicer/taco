@@ -29,14 +29,23 @@ export async function openDataset(source, options = {}) {
   }
   const client = new HttpClient({ fetch: options.fetch, requestInit: options.requestInit });
   const resolved = await openSource(source, client, options.container ?? "auto");
-  if (resolved.parsed.legacy) {
-    console.warn(
-      `${source} is a TACO ${LEGACY_TACO_VERSION} dataset, which taco reads only until version 1.0.0. ` +
-        `Convert it to TACO ${SUPPORTED_TACO_VERSION} in Python with ` +
-        `taco.export('${source}', output, sql='SELECT * FROM samples').`,
-    );
-  }
+  if (resolved.parsed.legacy) console.warn(legacyWarning(String(source)));
   return new Dataset(resolved, client);
+}
+
+/**
+ * The warning for a TACO 3.0.0 source, with the Python call that converts it.
+ * The source is quoted as a Python string, as every reader does.
+ *
+ * @param {string} source
+ */
+export function legacyWarning(source) {
+  const quoted = `'${source.replaceAll("\\", "\\\\").replaceAll("'", "\\'")}'`;
+  return (
+    `${source} is a TACO ${LEGACY_TACO_VERSION} dataset, which taco reads only until version 1.0.0. ` +
+    `Convert it to TACO ${SUPPORTED_TACO_VERSION} in Python with ` +
+    `taco.export(${quoted}, output, sql='SELECT * FROM samples').`
+  );
 }
 
 /**

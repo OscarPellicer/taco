@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ast
 import json
 import re
 import shutil
@@ -13,6 +14,7 @@ import pytest
 
 import taco
 from taco.errors import CollectionError, ContainerError, WriterError
+from taco.reader.collection import warn_legacy
 
 V3 = Path(__file__).resolve().parents[2] / "core" / "tests" / "data" / "v3"
 V4 = V3.parent
@@ -66,6 +68,15 @@ def test_a_3_0_0_dataset_opens_with_the_4_0_0_levels(name: str, levels: tuple[st
     assert caught[0].filename == __file__
     assert dataset.sql("SELECT count(*) AS n FROM samples").column("n").to_pylist()[0] > 0
     assert dataset.sql("SELECT count(*) AS n FROM sample").column("n").to_pylist()[0] > 0
+
+
+def test_the_warning_quotes_the_source_as_a_python_string() -> None:
+    source = "C:\\data\\it's.zip"
+    with pytest.warns(FutureWarning) as caught:
+        warn_legacy(source)
+    call = str(caught[0].message).split("taco.export(", 1)[1].split(", output", 1)[0]
+    assert call == "'C:\\\\data\\\\it\\'s.zip'"
+    assert ast.literal_eval(call) == source
 
 
 @pytest.mark.parametrize("name", ["taco_flat.zip", "taco_nested.zip", "taco_variable.zip"])

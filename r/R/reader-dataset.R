@@ -13,6 +13,12 @@
 }
 
 
+# Quote text as a Python string, as the Python, Julia and JavaScript readers do too.
+.python_string <- function(text) {
+  paste0("'", gsub("'", "\\'", gsub("\\", "\\\\", text, fixed = TRUE), fixed = TRUE), "'")
+}
+
+
 # taco reads TACO 3.0.0 datasets, whose levels the core renames, until 1.0.0.
 .warn_legacy <- function(collection, source) {
   if (identical(collection[["taco:version"]], "3.0.0")) {
@@ -20,9 +26,9 @@
       sprintf(
         paste0(
           "%s is a TACO 3.0.0 dataset, which taco reads only until version 1.0.0. ",
-          "Convert it to TACO 4.0.0 in Python with taco.export('%s', output, sql='SELECT * FROM samples')."
+          "Convert it to TACO 4.0.0 in Python with taco.export(%s, output, sql='SELECT * FROM samples')."
         ),
-        source, source
+        source, .python_string(source)
       ),
       call. = FALSE
     )

@@ -112,7 +112,7 @@ const dataset = await openDataset(url);
 console.log(dataset.container, dataset.levels, dataset.structure);
 console.log(dataset.collection.id, dataset.collection["taco:version"]);
 console.log(await dataset.levelRowCount("samples"));</code></pre>
-<pre class="output"><code>https://data.source.coop/major-tom/core-dem/core-dem_MT3000km_0001D_0003L.zip is a TACO 3.0.0 dataset, which taco reads only until version 1.0.0. Convert it to TACO 4.0.0 with taco.export('https://data.source.coop/major-tom/core-dem/core-dem_MT3000km_0001D_0003L.zip', output, sql='SELECT * FROM samples').
+<pre class="output"><code>https://data.source.coop/major-tom/core-dem/core-dem_MT3000km_0001D_0003L.zip is a TACO 3.0.0 dataset, which taco reads only until version 1.0.0. Convert it to TACO 4.0.0 in Python with taco.export('https://data.source.coop/major-tom/core-dem/core-dem_MT3000km_0001D_0003L.zip', output, sql='SELECT * FROM samples').
 zip [ 'samples', 'sample' ] [ 'dem.rumi' ]
 major-tom-core-dem 3.0.0
 50178</code></pre>
@@ -301,7 +301,7 @@ await dataset.resolveAsset(row["dem.rumi::location"]).arrayBuffer();</code></pre
 206 bytes=0-65535 65536
 206 bytes=1231238365-1231271132 32768
 206 bytes=1225322417-1225329449 7033
-https://data.source.coop/major-tom/core-dem/core-dem_MT3000km_0001D_0003L.zip is a TACO 3.0.0 dataset, which taco reads only until version 1.0.0. Convert it to TACO 4.0.0 with taco.export('https://data.source.coop/major-tom/core-dem/core-dem_MT3000km_0001D_0003L.zip', output, sql='SELECT * FROM samples').
+https://data.source.coop/major-tom/core-dem/core-dem_MT3000km_0001D_0003L.zip is a TACO 3.0.0 dataset, which taco reads only until version 1.0.0. Convert it to TACO 4.0.0 in Python with taco.export('https://data.source.coop/major-tom/core-dem/core-dem_MT3000km_0001D_0003L.zip', output, sql='SELECT * FROM samples').
 read
 206 bytes=1226114519-1226638806 524288
 206 bytes=1225800119-1226064081 263963
@@ -340,7 +340,7 @@ const high = await catalog.readLevel("samples", {
 });
 console.log(high.length, new Set(high.map((row) =&gt; row["internal:source_file"])));
 console.log(log.length, log.slice(0, 3));</code></pre>
-<pre class="output"><code>https://data.source.coop/major-tom/core-dem/ is a TACO 3.0.0 dataset, which taco reads only until version 1.0.0. Convert it to TACO 4.0.0 with taco.export('https://data.source.coop/major-tom/core-dem/', output, sql='SELECT * FROM samples').
+<pre class="output"><code>https://data.source.coop/major-tom/core-dem/ is a TACO 3.0.0 dataset, which taco reads only until version 1.0.0. Convert it to TACO 4.0.0 in Python with taco.export('https://data.source.coop/major-tom/core-dem/', output, sql='SELECT * FROM samples').
 https://data.source.coop/major-tom/core-dem/.tacocat/ tacocat 1735044
 [
   '404 COLLECTION.json no Range',

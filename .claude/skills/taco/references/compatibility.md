@@ -27,8 +27,11 @@ Opening one warns, as a `FutureWarning` in Python, a `warning()` in R, `@warn` i
 Julia and `console.warn` in JavaScript:
 
 ```
-<source> is a TACO 3.0.0 dataset, which taco reads only until version 1.0.0. Convert it to TACO 4.0.0 with taco.export('<source>', output, sql='SELECT * FROM samples').
+<source> is a TACO 3.0.0 dataset, which taco reads only until version 1.0.0. Convert it to TACO 4.0.0 in Python with taco.export('<source>', output, sql='SELECT * FROM samples').
 ```
+
+Every reader quotes the source as a Python string, escaping backslashes and
+single quotes, so the call runs as printed.
 
 `dataset.collection.version` stays `"3.0.0"`. Everything that writes or checks a
 dataset needs 4.0.0:
