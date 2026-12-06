@@ -82,13 +82,11 @@ def test_labels_read_back_into_the_model(tmp_path: Path) -> None:
         ({"mask.tif": {1.0: label("cloud")}}, "non-negative integer codes"),
         ({"mask.tif": {True: label("cloud")}}, "non-negative integer codes"),
         ({"mask.tif": {1: label("clear"), "1": label("cloud")}}, "must not repeat a code"),
-        (
-            {"mask.tif": {0: "clear"}},
-            "label 0 of 'mask.tif' needs a description; use Label('clear', \"what it means\")",
-        ),
-        ({"mask.tif": {0: {"name": "clear"}}}, "Field required"),
+        ({"mask.tif": {0: "clear"}}, "label 0 of 'mask.tif' must be a Label; use Label('clear')"),
+        ({"mask.tif": {0: {"description": "Clear"}}}, "Field required"),
         ({"mask.tif": {0: {"name": "  ", "description": "Clear"}}}, "String should match pattern"),
         ({"mask.tif": {0: {"name": "clear", "description": ""}}}, "String should match pattern"),
+        ({"mask.tif": {0: {"name": "clear", "description": " "}}}, "String should match pattern"),
         ({"mask.tif": {0: {"name": "clear", "description": "Clear", "color": "#fff"}}}, "Unexpected keyword argument"),
     ],
 )
@@ -135,6 +133,45 @@ def test_old_file_labels_still_validate_and_export(tmp_path: Path) -> None:
     assert taco.validate(exported).ok
 
 
+def test_a_label_may_leave_out_its_description(tmp_path: Path) -> None:
+    files = {"mask.tif": {0: Label("clear"), 1: label("cloud")}}
+    path = write(tmp_path, collection(files=files))
+    assert stored(path)["mask.tif"] == {"0": {"name": "clear"}, "1": entry("cloud")}
+    assert taco.validate(path).ok
+    loaded = taco.open_dataset(path).collection
+    assert loaded.extensions == ("https://asterisk.coop/taco/spec/extensions/labels/v1.2.0/schema.json",)
+    assert Labels(**loaded.metadata["labels"]).files == files
+
+
+def test_validate_rejects_an_empty_stored_description(tmp_path: Path) -> None:
+    path = write(tmp_path, collection(files={"mask.tif": MASK}))
+    file = path / "COLLECTION.json"
+    document = json.loads(file.read_text())
+    document["labels:files"]["mask.tif"]["0"]["description"] = ""
+    file.write_text(json.dumps(document))
+    assert not taco.validate(path).ok
+
+
+def test_old_labels_with_descriptions_still_validate_and_export(tmp_path: Path) -> None:
+    path = write(tmp_path, collection(files={"mask.tif": MASK}))
+    file = path / "COLLECTION.json"
+    old = json.loads(file.read_text())
+    old_id = "https://asterisk.coop/taco/spec/extensions/labels/v1.1.0/schema.json"
+    old["taco:extensions"] = [old_id]
+    file.write_text(json.dumps(old))
+
+    assert taco.validate(path).ok
+    exported = tmp_path / "subset"
+    taco.export(path, exported, sql="SELECT * FROM sample")
+    assert json.loads((exported / "COLLECTION.json").read_text())["taco:extensions"] == [old_id]
+    assert taco.validate(exported).ok
+
+    # 1.1.0 still requires the description.
+    old["labels:files"]["mask.tif"]["0"].pop("description")
+    file.write_text(json.dumps(old))
+    assert not taco.validate(path).ok
+
+
 def test_validate_checks_files_and_names(tmp_path: Path) -> None:
     path = write(tmp_path, collection(files={"mask.tif": MASK}))
     file = path / "COLLECTION.json"
@@ -147,7 +184,9 @@ def test_validate_checks_files_and_names(tmp_path: Path) -> None:
     assert any("labels of 'mask.tif' must not repeat a name" in message for message in messages)
 
 
-@pytest.mark.parametrize("value", ["bad", [], 3, {"0": []}, {"0": "clear"}, {"0": {"name": "clear"}}])
+@pytest.mark.parametrize(
+    "value", ["bad", [], 3, {"0": []}, {"0": "clear"}, {"0": {"name": "clear", "description": ""}}]
+)
 def test_validate_handles_malformed_labels(tmp_path: Path, value: Any) -> None:
     path = write(tmp_path, collection(files={"mask.tif": MASK}))
     file = path / "COLLECTION.json"
@@ -235,7 +274,8 @@ def test_multi_label_columns_name_every_code_in_the_lists(tmp_path: Path) -> Non
         ({"scene:category": {}}, "must name at least one value"),
         ({"scene:category": {-1: label("nodata")}}, "non-negative integer codes"),
         ({"scene:category": {0: label("urban"), 1: label("urban")}}, "must not repeat a name"),
-        ({"scene:category": {0: "urban"}}, "needs a description"),
+        ({"scene:category": {0: "urban"}}, "must be a Label"),
+        ({"scene:category": {0: {"name": "urban", "description": ""}}}, "String should match pattern"),
     ],
 )
 def test_invalid_column_labels_fail_when_described(columns: dict[str, Any], message: str) -> None:

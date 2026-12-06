@@ -54,7 +54,9 @@ def stored(path: Path) -> dict[str, Any]:
             {"inputs": ["s2.tif"], "targets": ["scene:category"]},
             {"ml:inputs": ["s2.tif"], "ml:targets": ["scene:category"]},
         ),
-        ({"targets": ["mask.tif"]}, {"ml:inputs": [], "ml:targets": ["mask.tif"]}),
+        ({"targets": ["mask.tif"]}, {"ml:targets": ["mask.tif"]}),
+        ({"inputs": ["s2.tif"]}, {"ml:inputs": ["s2.tif"]}),
+        ({"inputs": ["s2.tif", "scene:category"], "targets": []}, {"ml:inputs": ["s2.tif", "scene:category"]}),
     ],
 )
 def test_entries_are_files_or_fields(tmp_path: Path, ml: dict[str, Any], expected: dict[str, Any]) -> None:
@@ -66,7 +68,9 @@ def test_entries_are_files_or_fields(tmp_path: Path, ml: dict[str, Any], expecte
 @pytest.mark.parametrize(
     ("ml", "message"),
     [
-        ({"targets": []}, "at least 1 item"),
+        ({}, "ml needs inputs or targets"),
+        ({"inputs": [], "targets": []}, "ml needs inputs or targets"),
+        ({"inputs": [" "]}, "must not be empty"),
         ({"inputs": ["s2.tif"], "targets": ["s2.tif"]}, "['s2.tif'] cannot be both an input and a target"),
         ({"targets": ["mask.tif", "mask.tif"]}, "must not repeat an entry"),
         ({"inputs": ["s2.tif", "s2.tif"], "targets": ["mask.tif"]}, "must not repeat an entry"),
@@ -119,6 +123,60 @@ def test_validate_checks_stored_entries(tmp_path: Path) -> None:
     assert any("'gone.tif' is not in taco:structure" in message for message in messages)
     assert any("'scene:label' is not a metadata field" in message for message in messages)
     assert any("['mask.tif'] cannot be both an input and a target" in message for message in messages)
+
+
+def test_an_unlabelled_dataset_declares_ml_1_1_0(tmp_path: Path) -> None:
+    path = write(tmp_path, collection(inputs=["s2.tif"]))
+    loaded = taco.open_dataset(path).collection
+    assert loaded.extensions == ("https://asterisk.coop/taco/spec/extensions/ml/v1.1.0/schema.json",)
+    assert ML(**loaded.metadata["ml"]) == ML(inputs=["s2.tif"])
+
+
+@pytest.mark.parametrize(
+    ("change", "message"),
+    [
+        ({"ml:inputs": None, "ml:targets": None}, "breaks https://asterisk.coop/taco/spec/extensions/ml/v1.1.0"),
+        ({"ml:inputs": []}, "should be non-empty"),
+        ({"ml:targets": []}, "should be non-empty"),
+    ],
+)
+def test_validate_needs_a_non_empty_list(tmp_path: Path, change: dict[str, Any], message: str) -> None:
+    path = write(tmp_path, collection(inputs=["s2.tif"], targets=["mask.tif"]))
+    file = path / "COLLECTION.json"
+    document = json.loads(file.read_text())
+    for key, value in change.items():
+        if value is None:
+            document.pop(key)
+        else:
+            document[key] = value
+    file.write_text(json.dumps(document))
+    errors = taco.validate(path).errors
+    assert errors
+    assert any(message in issue.message for issue in errors)
+
+
+def test_old_ml_still_validates_and_exports(tmp_path: Path) -> None:
+    path = write(tmp_path, collection(inputs=["s2.tif"], targets=["mask.tif"]))
+    file = path / "COLLECTION.json"
+    old = json.loads(file.read_text())
+    old_id = "https://asterisk.coop/taco/spec/extensions/ml/v1.0.0/schema.json"
+    old["taco:extensions"] = [old_id]
+    # The 1.0.0 writer stored an empty ml:inputs.
+    old["ml:inputs"] = []
+    file.write_text(json.dumps(old))
+
+    assert taco.validate(path).ok
+    exported = tmp_path / "subset"
+    taco.export(path, exported, sql="SELECT * FROM sample")
+    copy = json.loads((exported / "COLLECTION.json").read_text())
+    assert copy["taco:extensions"] == [old_id]
+    assert stored(exported) == {"ml:inputs": [], "ml:targets": ["mask.tif"]}
+    assert taco.validate(exported).ok
+
+    # 1.0.0 still requires a target.
+    old.pop("ml:targets")
+    file.write_text(json.dumps(old))
+    assert not taco.validate(path).ok
 
 
 @pytest.mark.parametrize("value", ["s2.tif", [1], {"a": "b"}])

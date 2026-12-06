@@ -24,6 +24,15 @@ JavaScript reader are documented here. The format follows
 - Split 2.0.0 keys `split:split` on the `samples` level. Split 1.0.0 belongs
   to TACO 3.0.0 datasets, and `Collection.replace()` upgrades it.
 - Writers produce only TACO 4.0.0.
+- Labels 1.2.0 makes the description of a class optional. `Label("clear")`
+  writes `{"name": "clear"}`, and a description, when given, must still be a
+  non-empty string. A class should keep its description when the source
+  defines one.
+- ML 1.1.0 makes `ml:targets` optional, so an unlabelled dataset can write
+  `ML(inputs=[...])`. A dataset stores `ml:inputs`, `ml:targets` or both, and
+  the writer leaves out a list with no entries.
+- Datasets that declare labels 1.1.0 or 1.0.0, or ml 1.0.0, still validate
+  and export under the version they declare.
 
 ### Deprecated
 

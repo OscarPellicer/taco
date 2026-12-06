@@ -85,9 +85,11 @@ def test_package_ships_the_published_schema(name: str) -> None:
     assert schema_of_package(identifier(name)) == schema_of(identifier(name))
 
 
-@pytest.mark.parametrize("name", ["labels"])
-def test_package_keeps_the_previous_schema(name: str) -> None:
-    old = f"{BASE}/{name}/v1.0.0/schema.json"
+@pytest.mark.parametrize(
+    ("name", "version"), [(name, version) for name in NAMES for version in BUILTINS[name].previous_versions]
+)
+def test_package_keeps_the_previous_schema(name: str, version: str) -> None:
+    old = BUILTINS[name].identifier_for(version)
     assert schema_of_package(old) == schema_of(old)
 
 
@@ -259,7 +261,8 @@ INVALID: dict[str, tuple[str, Callable[[dict[str, Any]], Any]]] = {
     "counts missing": ("split", drop("split:counts")),
     # ML
     "ml not listed": ("ml", without_extension("ml")),
-    "ml targets missing": ("ml", drop("ml:targets")),
+    "ml inputs and targets missing": ("ml", lambda d: [d.pop("ml:inputs"), d.pop("ml:targets")]),
+    "ml inputs empty": ("ml", lambda d: d.update({"ml:inputs": []})),
     "ml targets empty": ("ml", lambda d: d.update({"ml:targets": []})),
     "ml entry repeated": ("ml", lambda d: d.update({"ml:inputs": ["s2.tif", "s2.tif"]})),
     "ml entry not a string": ("ml", lambda d: d.update({"ml:inputs": [1]})),
@@ -288,14 +291,14 @@ INVALID: dict[str, tuple[str, Callable[[dict[str, Any]], Any]]] = {
         "labels",
         lambda d: d["labels:files"]["mask.tif"].update({"7": {"name": " ", "description": "x"}}),
     ),
-    "label without a description": ("labels", lambda d: d["labels:files"]["mask.tif"]["0"].pop("description")),
     "empty label description": ("labels", lambda d: d["labels:files"]["mask.tif"]["0"].update(description="")),
+    "blank label description": ("labels", lambda d: d["labels:files"]["mask.tif"]["0"].update(description=" ")),
+    "column label with an empty description": (
+        "labels",
+        lambda d: d["labels:columns"]["scene:category"]["0"].update(description=""),
+    ),
     "label as a plain name": ("labels", lambda d: d["labels:files"]["mask.tif"].update({"0": "clear"})),
     "label with an extra key": ("labels", lambda d: d["labels:files"]["mask.tif"]["0"].update(color="#fff")),
-    "column label without a description": (
-        "labels",
-        lambda d: d["labels:columns"]["scene:category"]["0"].pop("description"),
-    ),
     "file without labels": ("labels", lambda d: d["labels:files"].update({"image.tif": {}})),
     "labels level field": (
         "labels",
@@ -361,6 +364,50 @@ def test_invalid_collection_is_rejected(case: str) -> None:
         schema = schema_of(identifier(name))
         assert list(jsonschema.Draft202012Validator(schema).iter_errors(doc))
         return
+    assert errors(doc)
+
+
+def declaring(doc: dict[str, Any], name: str, version: str) -> dict[str, Any]:
+    """Return a copy of a document that declares another version of a built-in."""
+    doc = copy.deepcopy(doc)
+    doc["taco:extensions"] = [
+        BUILTINS[name].identifier_for(version) if url == identifier(name) else url for url in doc["taco:extensions"]
+    ]
+    return doc
+
+
+def test_a_label_needs_only_a_name() -> None:
+    doc = copy.deepcopy(example("labels"))
+    doc["labels:files"]["mask.tif"]["0"].pop("description")
+    doc["labels:columns"]["scene:category"]["0"].pop("description")
+    assert errors(doc) == []
+
+
+@pytest.mark.parametrize("version", ["1.1.0", "1.0.0"])
+def test_older_labels_still_need_what_they_needed(version: str) -> None:
+    # The example has a class without a description, which neither older version allows.
+    assert errors(declaring(example("labels"), "labels", version))
+
+
+def test_a_labels_1_1_0_document_still_validates() -> None:
+    doc = declaring(example("labels"), "labels", "1.1.0")
+    doc["labels:files"]["mask.tif"]["255"]["description"] = "Pixels the annotators did not label"
+    assert errors(doc) == []
+
+
+@pytest.mark.parametrize("missing", ["ml:inputs", "ml:targets"])
+def test_ml_needs_inputs_or_targets(missing: str) -> None:
+    doc = copy.deepcopy(example("ml"))
+    doc.pop(missing)
+    assert errors(doc) == []
+
+
+def test_an_ml_1_0_0_document_still_validates() -> None:
+    doc = declaring(example("ml"), "ml", "1.0.0")
+    assert errors(doc) == []
+    doc["ml:inputs"] = []
+    assert errors(doc) == []
+    doc.pop("ml:targets")
     assert errors(doc)
 
 

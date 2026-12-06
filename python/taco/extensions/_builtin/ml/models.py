@@ -1,8 +1,8 @@
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, ClassVar
+from typing import TYPE_CHECKING, Any, ClassVar
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, model_serializer, model_validator
 
 if TYPE_CHECKING:  # pragma: no cover - typing only
     from ....contract.contract import Contract
@@ -31,7 +31,8 @@ class ML(BaseModel):
     """What a model reads and what it predicts.
 
     Each entry is a structure declaration, such as ``"s2.tif"``, or a metadata
-    field, such as ``"scene:category"``.
+    field, such as ``"scene:category"``. Give inputs, targets or both; an
+    unlabelled dataset has inputs only.
     """
 
     model_config = ConfigDict(extra="forbid", frozen=True)
@@ -40,10 +41,12 @@ class ML(BaseModel):
     __taco_namespace__: ClassVar[str | None] = "ml"
 
     inputs: list[str] = Field(default_factory=list)
-    targets: list[str] = Field(min_length=1)
+    targets: list[str] = Field(default_factory=list)
 
     @model_validator(mode="after")
     def _entries(self) -> ML:
+        if not self.inputs and not self.targets:
+            raise ValueError("ml needs inputs or targets")
         entries = [*self.inputs, *self.targets]
         if any(not entry.strip() for entry in entries):
             raise ValueError("ml entries must not be empty")
@@ -58,6 +61,13 @@ class ML(BaseModel):
         problems = _entry_problems(self.inputs, self.targets, contract)
         if problems:
             raise ValueError("; ".join(problems))
+
+    @model_serializer(mode="plain")
+    def _serialized(self) -> dict[str, Any]:
+        # An empty list is not written: ml 1.1.0 stores only lists with entries.
+        return {
+            name: list(entries) for name, entries in (("inputs", self.inputs), ("targets", self.targets)) if entries
+        }
 
 
 __all__ = ["ML"]

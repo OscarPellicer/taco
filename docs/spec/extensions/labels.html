@@ -70,14 +70,14 @@
       <h1>Labels Extension</h1>
 <ul class="list">
 <li><strong>Title:</strong> Labels</li>
-<li><strong>Identifier:</strong> <code>https://asterisk.coop/taco/spec/extensions/labels/v1.1.0/schema.json</code></li>
+<li><strong>Identifier:</strong> <code>https://asterisk.coop/taco/spec/extensions/labels/v1.2.0/schema.json</code></li>
 <li><strong>Namespace:</strong> <code>labels</code></li>
 <li><strong>Scope:</strong> Collection</li>
 <li><strong>Maturity:</strong> Pilot</li>
 <li><strong>Owner:</strong> Asterisk Labs</li>
 </ul>
-<p><a href="labels/v1.1.0/schema.json">JSON Schema</a> · <a href="labels/examples/COLLECTION.json">Example</a> · <a href="labels/v1.0.0/schema.json">Version 1.0.0</a></p>
-<p>This extension names the codes in a file or metadata column. Version 1.1.0 adds column labels and a required description for each class. Version 1.0.0 used plain names for file codes.</p>
+<p><a href="labels/v1.2.0/schema.json">JSON Schema</a> · <a href="labels/examples/COLLECTION.json">Example</a> · <a href="labels/v1.1.0/schema.json">Version 1.1.0</a> · <a href="labels/v1.0.0/schema.json">Version 1.0.0</a></p>
+<p>This extension names the codes in a file or metadata column. Version 1.2.0 makes the description of a class optional. Version 1.1.0 added column labels and required a description for each class. Version 1.0.0 used plain names for file codes.</p>
 <h2 class="part" id="collection-fields">Collection fields</h2>
 <table class="spec">
 <thead>
@@ -104,7 +104,7 @@
   &quot;mask.tif&quot;: {
     &quot;0&quot;: {&quot;name&quot;: &quot;clear&quot;, &quot;description&quot;: &quot;No clouds or shadows&quot;},
     &quot;1&quot;: {&quot;name&quot;: &quot;thick_cloud&quot;, &quot;description&quot;: &quot;Opaque clouds that hide the surface&quot;},
-    &quot;255&quot;: {&quot;name&quot;: &quot;unlabeled&quot;, &quot;description&quot;: &quot;Pixels the annotators did not label&quot;}
+    &quot;255&quot;: {&quot;name&quot;: &quot;unlabeled&quot;}
   }
 },
 &quot;labels:columns&quot;: {
@@ -115,7 +115,7 @@
 }
 </code></pre>
 <p>A dataset MUST store <code>labels:files</code>, <code>labels:columns</code>, or both, and neither may be empty.</p>
-<p>Codes are non-negative integers written as JSON keys and need not be contiguous. Each code maps to a class with exactly two non-empty strings: <code>name</code> and <code>description</code>. Names MUST NOT repeat within a file or column. There is no special ignore value. A code to be ignored gets a class like any other, such as <code>unlabeled</code>.</p>
+<p>Codes are non-negative integers written as JSON keys and need not be contiguous. Each code maps to a class with a non-empty <code>name</code> and, optionally, a non-empty <code>description</code>; no other keys are allowed. A class SHOULD have a description when the source defines the class, and a writer SHOULD NOT invent one when it does not. Names MUST NOT repeat within a file or column. There is no special ignore value. A code to be ignored gets a class like any other, such as <code>unlabeled</code>.</p>
 <p>Every key of <code>labels:files</code> MUST be a declaration in <code>taco:structure</code>. The file contents are not checked.</p>
 <p>Every key of <code>labels:columns</code> MUST be a field in <code>taco:metadata</code>. It may occur at more than one level; its codes have the same meaning at each. Each column MUST store integers or lists of integers, such as <code>list&lt;uint8&gt;</code>. Every non-null code MUST have a class. <code>taco.validate()</code> checks the stored rows.</p>
 <h2 class="part" id="level-fields">Level fields</h2>
@@ -130,7 +130,7 @@ taco.Collection(
             &quot;mask.tif&quot;: {
                 0: Label(&quot;clear&quot;, &quot;No clouds or shadows&quot;),
                 1: Label(&quot;thick_cloud&quot;, &quot;Opaque clouds that hide the surface&quot;),
-                255: Label(&quot;unlabeled&quot;, &quot;Pixels the annotators did not label&quot;),
+                255: Label(&quot;unlabeled&quot;),
             }
         },
         columns={
@@ -142,7 +142,7 @@ taco.Collection(
     ),
 )
 </code></pre>
-<p>The 1.1.0 writer requires a <code>Label</code> for each code. Existing 1.0.0 datasets with plain names remain valid.</p>
+<p>The writer requires a <code>Label</code> for each code; its description may be left out. Existing 1.1.0 and 1.0.0 datasets remain valid under the version they declare.</p>
 
     </article>
 

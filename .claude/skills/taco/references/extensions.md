@@ -41,8 +41,8 @@ publish the matching schema and example under `docs/spec/extensions/`.
 | `GeoEnrich(variables=None, backend="majortom-index", scale_m=5120, batch_size=250, max_concurrency=8, centroid="stac:centroid", code="majortom:code", index_url=...)` | the 10 km MajorTOM code by default; the centroid field for `earthengine` | one column per variable | sample |
 | `split.Split` (the class) | nothing | `split:split`: `train`, `validation`, `test` or `excluded`, at the `samples` level only; summarized as `split:counts` with all four keys | sample |
 | `collection.instrument.Instrument(files=..., instruments=...)` | nothing | `instrument:files` from the producer; `instrument:instruments` (AEOI records with only the used bands) and `instrument:catalogue` from the writer | collection |
-| `collection.labels.Labels(files=..., columns=...)` | nothing | Maps file or integer metadata codes to `Label(name, description)`; at least one map is required, and `validate()` checks stored column codes | collection |
-| `collection.ml.ML(inputs=..., targets=...)` | nothing | `ml:inputs` and `ml:targets`: structure declarations or metadata fields; at least one target, with no entry in both lists | collection |
+| `collection.labels.Labels(files=..., columns=...)` | nothing | Maps file or integer metadata codes to `Label(name, description=None)`; at least one map is required, and `validate()` checks stored column codes | collection |
+| `collection.ml.ML(inputs=..., targets=...)` | nothing | `ml:inputs` and `ml:targets`: structure declarations or metadata fields; inputs, targets or both (an unlabelled set gives inputs only), with no entry in both lists | collection |
 | `collection.scientific.Scientific(doi=..., citation=..., publications=...)` | nothing | Stores a dataset DOI, a dataset citation, and publication citations with optional DOIs and BibTeX entries; at least one is required | collection |
 
 An extension or Pydantic model may declare `__taco_levels__` to restrict its levels

@@ -28,10 +28,10 @@ _Text = Annotated[str, StringConstraints(pattern=r"\S")]
 
 @dataclass(frozen=True, config=ConfigDict(extra="forbid"))
 class Label:
-    """A class name and its description, both non-empty."""
+    """A class name and, when the source defines it, a description; both non-empty."""
 
     name: _Text
-    description: _Text
+    description: _Text | None = None
 
 
 def _parse_code(value: object) -> int | None:
@@ -62,9 +62,7 @@ def _normalize(entries: Any) -> Any:
             if parsed in values:
                 raise ValueError(f"labels of {key!r} must not repeat a code")
             if isinstance(label, str):
-                raise ValueError(
-                    f'label {parsed} of {key!r} needs a description; use Label({label!r}, "what it means")'
-                )
+                raise ValueError(f"label {parsed} of {key!r} must be a Label; use Label({label!r})")
             values[parsed] = label
         normalized[key] = values
     return normalized
@@ -110,20 +108,21 @@ def column_problems(columns: Mapping[str, Any], contract: Contract) -> dict[str,
     return problems
 
 
+def _class(label: Label) -> dict[str, str]:
+    if label.description is None:
+        return {"name": label.name}
+    return {"name": label.name, "description": label.description}
+
+
 def _stored(entries: dict[str, dict[int, Label]]) -> dict[str, dict[str, dict[str, str]]]:
-    return {
-        key: {
-            str(code): {"name": labels[code].name, "description": labels[code].description} for code in sorted(labels)
-        }
-        for key, labels in entries.items()
-    }
+    return {key: {str(code): _class(labels[code]) for code in sorted(labels)} for key, labels in entries.items()}
 
 
 class Labels(BaseModel):
     """Classes for file values or integer metadata columns.
 
     Supply ``files``, ``columns`` or both. Each code needs a ``Label`` with a
-    name and description.
+    name, and a description when the source defines the class.
     """
 
     model_config = ConfigDict(extra="forbid", frozen=True)

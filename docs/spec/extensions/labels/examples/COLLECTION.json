@@ -28,7 +28,7 @@
     "sample": {}
   },
   "taco:extensions": [
-    "https://asterisk.coop/taco/spec/extensions/labels/v1.1.0/schema.json"
+    "https://asterisk.coop/taco/spec/extensions/labels/v1.2.0/schema.json"
   ],
   "labels:files": {
     "mask.tif": {
@@ -49,8 +49,7 @@
         "description": "Surface darkened by a cloud shadow"
       },
       "255": {
-        "name": "unlabeled",
-        "description": "Pixels the annotators did not label"
+        "name": "unlabeled"
       }
     }
   },
