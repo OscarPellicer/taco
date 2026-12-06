@@ -41,7 +41,7 @@ source = "https://data.source.coop/major-tom/core-dem/"
 taco.export(
     source,
     "core-dem-sample.zip",
-    sql="SELECT * FROM sample ORDER BY id LIMIT 10",
+    sql="SELECT * FROM samples ORDER BY id LIMIT 10",
 )
 ```
 

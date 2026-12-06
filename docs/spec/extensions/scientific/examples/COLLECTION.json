@@ -17,7 +17,8 @@
     "image.tif"
   ],
   "taco:metadata": {
-    "samples": {}
+    "samples": {},
+    "sample": {}
   },
   "taco:extensions": [
     "https://asterisk.coop/taco/spec/extensions/scientific/v1.0.0/schema.json"

@@ -117,6 +117,8 @@ def test_example_validates(name: str) -> None:
     document = example(name)
     assert identifier(name) in document["taco:extensions"]
     assert errors(document) == []
+    # The example is a whole COLLECTION.json, every level included.
+    assert taco.Collection.from_dict(document).to_dict()["taco:version"] == "4.0.0"
 
 
 E = taco.extensions.sample
