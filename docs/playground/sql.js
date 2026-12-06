@@ -58,7 +58,7 @@ export function identityColumns(columns, sourceFile = false) {
   }
   if (!sourceFile) return [CURRENT_ID];
   if (!columns.includes(SOURCE_FILE)) {
-    throw new Error(`A catalog query over sample must also return ${SOURCE_FILE}.`);
+    throw new Error(`A catalog query over samples must also return ${SOURCE_FILE}.`);
   }
   return [CURRENT_ID, SOURCE_FILE];
 }

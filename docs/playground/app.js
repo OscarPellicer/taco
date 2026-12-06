@@ -13,7 +13,7 @@ import {
   tacoAssetSource,
 } from "./rumi-preview.js?v=3";
 import { extendRandomRowIndexes, populationRows, randomRowIndexes } from "./sampling.js?v=3";
-import { DEFAULT_QUERY, normalizeQuery, prepareSql, selectSampleRows } from "./sql.js?v=4";
+import { DEFAULT_QUERY, normalizeQuery, prepareSql, selectSampleRows } from "./sql.js?v=5";
 import { normalizedDatasetUrl } from "./source.js?v=2";
 
 const FIXTURE_ROOT = "https://huggingface.co/datasets/asterisk-labs/taco-api-fixtures/resolve/main";
@@ -78,7 +78,7 @@ const element = Object.fromEntries(
     "fixtureSelect", "datasetUrl", "plotPanel", "plotField", "plotMode", "plotLegend", "loadDataset", "status", "message",
     "metadataPanel", "pointPosition", "pointTitle", "pointCoordinates", "metadataBody", "closeMetadata",
     "metadataPath", "metadataSource", "metadataCount", "loading", "loadingLabel", "previewToggle",
-    "downloadProgress", "downloadBar", "downloadPercent", "downloadBytes",
+    "downloadProgress", "downloadFile", "downloadBar", "downloadPercent", "downloadBytes",
     "sampleDisplay", "sampleDisplayPercent", "sampleDisplayCount", "sampleDisplayProgress",
     "sampleDisplayHint", "decreasePoints", "increasePoints",
     "sqlPanel", "sqlToggle", "sqlForm", "sqlQuery", "sqlRun", "sqlStatus",
@@ -410,7 +410,8 @@ async function loadDatasetUrl(value, { fixture = null, index = -1 } = {}) {
 
   try {
     const dataset = await openDataset(url);
-    const sampleFields = dataset.contract.metadata.sample || {};
+    // One centroid per sample, so it is a field of the samples level (4.0.0 and renamed 3.0.0).
+    const sampleFields = dataset.contract.metadata.samples || {};
     const centroidField = CENTROID_FIELDS.find((field) => field in sampleFields) ?? null;
     if (!centroidField) {
       const next = fixture ? findCompatibleFixture(index, 1, fixture.topology) : -1;
@@ -431,6 +432,7 @@ async function loadDatasetUrl(value, { fixture = null, index = -1 } = {}) {
     const samplesFile = levelFilename("samples", dataset);
     setStatus("loading", `Downloading ${samplesFile}`);
     setLoadingLabel(`Downloading ${samplesFile}`);
+    element.downloadFile.textContent = samplesFile;
     const sampleParquet = await dataset.cacheLevel("samples", { onProgress: updateDownloadProgress });
     if (sqlReady) {
       void sqlReady.then(() => {
