@@ -123,6 +123,9 @@ def test_the_warning_names_a_source_with_a_line_break(tmp_path: Path) -> None:
     _, caught = opened(folder / "taco_flat.zip")
     assert [type(item.message) for item in caught] == [FutureWarning]
     assert exported_source(str(caught[0].message)) == str(folder / "taco_flat.zip")
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        taco.export(folder / "taco_flat.zip", tmp_path / "new.zip", sql="SELECT * FROM samples")
 
 
 @pytest.mark.parametrize("name", ["taco_flat.zip", "taco_nested.zip", "taco_variable.zip"])

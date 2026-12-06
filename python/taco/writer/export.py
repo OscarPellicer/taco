@@ -57,7 +57,8 @@ def export(
         raise ValueError("export reads one dataset")
     # Exporting is how a TACO 3.0.0 dataset is converted, so opening one here needs no warning.
     with warnings.catch_warnings():
-        warnings.filterwarnings("ignore", message=r".* is a TACO 3\.0\.0 dataset", category=FutureWarning)
+        # (?s) lets the match run past a line break in the source path.
+        warnings.filterwarnings("ignore", message=r"(?s).* is a TACO 3\.0\.0 dataset", category=FutureWarning)
         opened = source if isinstance(source, Dataset) else Dataset(source)
     if len(opened.sources) != 1:
         raise ValueError("export reads one dataset")
