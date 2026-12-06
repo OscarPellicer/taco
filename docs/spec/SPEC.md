@@ -374,7 +374,7 @@ Both examples use the `stac` profile of the [STAC extension](extensions/stac.md)
 
 For this specification, `taco:version` MUST equal `4.0.0`. The `id` and `description` MUST be non-empty. The `licenses` and `providers` lists MUST each contain at least one entry. `tasks` MAY be omitted; when present it MUST contain at least one entry.
 
-A task SHOULD be one of `change-captioning`, `change-detection`, `classification`, `colorization`, `counting`, `deblurring`, `dehazing`, `denoising`, `detection`, `foundation-model`, `generative`, `image-captioning`, `inpainting`, `instance-segmentation`, `object-detection`, `oriented-object-detection`, `other`, `panoptic-segmentation`, `referring-segmentation`, `regression`, `scene-classification`, `segmentation`, `semantic-segmentation`, `similarity-search`, `style-transfer`, `super-resolution`, `visual-grounding`, `visual-question-answering`. `taco.validate()` warns about any other value.
+A task SHOULD be one of `change-captioning`, `change-detection`, `classification`, `colorization`, `counting`, `deblurring`, `dehazing`, `denoising`, `detection`, `foundation-model`, `generative`, `grounded-description`, `image-captioning`, `image-text-retrieval`, `inpainting`, `instance-segmentation`, `object-detection`, `object-tracking`, `oriented-object-detection`, `other`, `panoptic-segmentation`, `preference-ranking`, `reasoning-segmentation`, `referring-segmentation`, `region-captioning`, `regression`, `relation-prediction`, `scene-classification`, `segmentation`, `semantic-segmentation`, `similarity-search`, `style-transfer`, `super-resolution`, `visual-grounding`, `visual-question-answering`. `taco.validate()` warns about any other value.
 
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |

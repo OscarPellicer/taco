@@ -50,6 +50,13 @@ KNOWN_TASKS = frozenset(
         "style-transfer",
         "deblurring",
         "dehazing",
+        "image-text-retrieval",
+        "region-captioning",
+        "grounded-description",
+        "reasoning-segmentation",
+        "relation-prediction",
+        "object-tracking",
+        "preference-ranking",
         "foundation-model",
         "other",
     }

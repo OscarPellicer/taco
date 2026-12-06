@@ -6,6 +6,12 @@ JavaScript reader are documented here. The format follows
 
 ## Unreleased
 
+### Added
+
+- Seven recognized task names: `image-text-retrieval`, `region-captioning`,
+  `grounded-description`, `reasoning-segmentation`, `relation-prediction`,
+  `object-tracking` and `preference-ranking`.
+
 ### Changed
 
 - TACO 4.0.0 renames the metadata levels after the folders they describe.

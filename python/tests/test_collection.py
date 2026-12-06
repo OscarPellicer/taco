@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import math
+import re
 from collections.abc import Callable
 from pathlib import Path
 from random import Random
@@ -11,7 +12,7 @@ import pytest
 from pydantic import BaseModel, RootModel
 
 import taco
-from taco.contract import Curator, Extent, Provider
+from taco.contract import KNOWN_TASKS, Curator, Extent, Provider
 from taco.errors import CollectionError, TacoError
 
 from . import models
@@ -452,6 +453,13 @@ def _tasks_dataset(tmp_path: Path, tasks: list[str]) -> Path:
         "visual-question-answering",
         "visual-grounding",
         "referring-segmentation",
+        "image-text-retrieval",
+        "region-captioning",
+        "grounded-description",
+        "reasoning-segmentation",
+        "relation-prediction",
+        "object-tracking",
+        "preference-ranking",
     ],
 )
 def test_recognized_tasks_validate_without_a_warning(tmp_path: Path, task: str) -> None:
@@ -466,3 +474,10 @@ def test_unknown_tasks_only_warn(tmp_path: Path) -> None:
     assert [issue.message for issue in report.warnings if issue.code == "tasks"] == [
         "unrecognized task types ['telepathy']"
     ]
+
+
+def test_the_spec_lists_every_recognized_task() -> None:
+    spec = (Path(__file__).resolve().parents[2] / "docs" / "spec" / "SPEC.md").read_text(encoding="utf-8")
+    listed = re.search(r"A task SHOULD be one of (.*?)\. `taco\.validate\(\)`", spec)
+    assert listed is not None
+    assert set(re.findall(r"`([^`]+)`", listed[1])) == KNOWN_TASKS
