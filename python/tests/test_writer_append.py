@@ -19,7 +19,7 @@ from taco.extensions.sample.split import Split
 from taco.writer.folder import APPEND_DIR, FolderWriter, _Append
 
 collection = taco.Collection(
-    contract=taco.Contract(structure=["f/a.tif", "b.tif"], metadata=[taco.Level("sample", split=Split)]),
+    contract=taco.Contract(structure=["f/a.tif", "b.tif"], metadata=[taco.Level("samples", split=Split)]),
     id="killed",
     description="Appends cut short",
     licenses=["MIT"],
@@ -46,7 +46,7 @@ CHILD = textwrap.dedent(
     from taco.extensions.sample.split import Split
 
     collection = taco.Collection(
-        contract=taco.Contract(structure=["f/a.tif", "b.tif"], metadata=[taco.Level("sample", split=Split)]),
+        contract=taco.Contract(structure=["f/a.tif", "b.tif"], metadata=[taco.Level("samples", split=Split)]),
         id="killed",
         description="Appends cut short",
         licenses=["MIT"],

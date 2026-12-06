@@ -26,8 +26,8 @@ contract = taco.Contract(
         "change.npy",
     ],
     metadata=[
-        taco.Level("sample", split=Split),
-        taco.Level("children", acquisition=Acquisition | None),
+        taco.Level("samples", split=Split),
+        taco.Level("sample", acquisition=Acquisition | None),
     ],
 )
 collection = taco.Collection(

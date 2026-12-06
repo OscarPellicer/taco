@@ -43,7 +43,7 @@ contract = taco.Contract(
     structure=["image.npy", "label.npy"],
     metadata=[
         taco.Level(
-            "sample",
+            "samples",
             stac=taco.extensions.sample.stac.STAC,
             chip=Chip,
             split=Split,
@@ -54,7 +54,7 @@ contract = taco.Contract(
             ),
         ),
         taco.Level(
-            "children",
+            "sample",
             content=AssetContent,
             scaling=Scaling | None,
         ),

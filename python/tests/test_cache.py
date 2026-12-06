@@ -233,7 +233,7 @@ def test_local_archive_extraction_survives_close(tmp_path: Path, collection: tac
         writer.add(make_sample(0))
         writer.run()
     dataset = taco.open_dataset(tmp_path / "local.zip")
-    sql = native.sql(dataset._opened, idx=None, level="sample", pivoted=True, files=None, location=False)
+    sql = native.sql(dataset._opened, idx=None, level="samples", pivoted=True, files=None, location=False)
     match = re.search(r"read_parquet\('([^']+)'", sql)
     assert match is not None
     extraction = Path(match[1]).parent.parent
@@ -312,7 +312,7 @@ class Version(BaseModel):
 def publish(path: Path, payloads: dict[str, bytes]) -> str:
     """Write a ZIP with one sample per label at path and return its file:// URI."""
     collection = taco.Collection(
-        contract=taco.Contract(structure=["data.bin"], metadata=[taco.Level("sample", version=Version)]),
+        contract=taco.Contract(structure=["data.bin"], metadata=[taco.Level("samples", version=Version)]),
         id="published",
         description="Republished at one URI",
         licenses=["MIT"],
@@ -384,7 +384,7 @@ def test_an_open_remote_dataset_is_a_snapshot(tmp_path: Path, cache_dir: Path, m
     assert opened.read().num_rows == 2
 
     # SQL from a closed dataset still uses its process-owned snapshot.
-    sql = native.sql(opened._opened, idx=None, level="sample", pivoted=True, files=None, location=False)
+    sql = native.sql(opened._opened, idx=None, level="samples", pivoted=True, files=None, location=False)
     del opened
     gc.collect()
     assert engine.open_reader().sql(sql).to_arrow_table().num_rows == 2

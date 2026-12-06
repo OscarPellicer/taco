@@ -15,7 +15,7 @@ class Region(BaseModel):
 
 
 collection = taco.Collection(
-    contract=taco.Contract(structure=["a.tif"], metadata=[taco.Level("sample", region=Region)]),
+    contract=taco.Contract(structure=["a.tif"], metadata=[taco.Level("samples", region=Region)]),
     id="regions",
     description="Samples partitioned by region",
     licenses=["MIT"],

@@ -112,7 +112,7 @@ def test_replacing_the_contract_drops_labels(tmp_path: Path) -> None:
 def test_export_keeps_labels(tmp_path: Path) -> None:
     path = write(tmp_path, collection(files={"mask.tif": MASK}))
     exported = tmp_path / "subset"
-    taco.export(path, exported, sql="SELECT * FROM sample")
+    taco.export(path, exported, sql="SELECT * FROM samples")
     assert stored(exported) == stored(path)
     assert taco.validate(exported).ok
 
@@ -128,7 +128,7 @@ def test_old_file_labels_still_validate_and_export(tmp_path: Path) -> None:
 
     assert taco.validate(path).ok
     exported = tmp_path / "subset"
-    taco.export(path, exported, sql="SELECT * FROM sample")
+    taco.export(path, exported, sql="SELECT * FROM samples")
     copy = json.loads((exported / "COLLECTION.json").read_text())
     assert copy["taco:extensions"] == [old_id]
     assert copy["labels:files"] == old["labels:files"]
@@ -175,7 +175,7 @@ class Kind(BaseModel):
 def labelled(tmp_path: Path, rows: list[BaseModel], group: str = "scene", **labels: Any) -> Path:
     """Write one sample per row, each holding that row as its metadata group."""
     value = taco.Collection(
-        contract=taco.Contract(structure=["image.tif"], metadata=[taco.Level("sample", **{group: type(rows[0])})]),
+        contract=taco.Contract(structure=["image.tif"], metadata=[taco.Level("samples", **{group: type(rows[0])})]),
         id="labels",
         description="Labels",
         licenses=["MIT"],
@@ -270,7 +270,7 @@ def test_labelled_columns_must_fit_the_contract(
 def two_levels(tmp_path: Path, file_codes: list[int], **labels: Any) -> Path:
     """Write one sample whose own row and each file row store scene:category."""
     contract = taco.Contract(
-        structure=["a.tif", "b.tif"], metadata=[taco.Level("sample", scene=Scene), taco.Level("children", scene=Scene)]
+        structure=["a.tif", "b.tif"], metadata=[taco.Level("samples", scene=Scene), taco.Level("sample", scene=Scene)]
     )
     value = taco.Collection(
         contract=contract,
@@ -299,14 +299,14 @@ def test_a_labelled_column_may_occur_at_several_levels(tmp_path: Path) -> None:
     edited["labels:columns"]["scene:category"] = {"0": entry("forest"), "1": entry("urban")}
     (path / "COLLECTION.json").write_text(json.dumps(edited))
     messages = [issue.message for issue in taco.validate(path).errors if issue.code == "extensions"]
-    assert messages == ["children: scene:category stores codes without a label [2]"]
+    assert messages == ["sample: scene:category stores codes without a label [2]"]
 
 
 def test_a_labelled_column_must_store_codes_at_every_level() -> None:
     contract = taco.Contract(
-        structure=["image.tif"], metadata=[taco.Level("sample", scene=Scene), taco.Level("children", scene=Kind)]
+        structure=["image.tif"], metadata=[taco.Level("samples", scene=Scene), taco.Level("sample", scene=Kind)]
     )
-    with pytest.raises(CollectionError, match=re.escape("not string at children")):
+    with pytest.raises(CollectionError, match=re.escape("not string at sample")):
         taco.Collection(
             contract=contract,
             id="labels",
@@ -334,7 +334,7 @@ def test_validate_reports_stored_codes_without_a_label(tmp_path: Path) -> None:
     edited["labels:columns"]["scene:category"] = {"0": entry("forest")}
     (path / "COLLECTION.json").write_text(json.dumps(edited))
     messages = [issue.message for issue in taco.validate(path).errors if issue.code == "extensions"]
-    assert "sample: scene:category stores codes without a label [7, 9]" in messages
+    assert "samples: scene:category stores codes without a label [7, 9]" in messages
 
 
 def test_validate_reports_unnamed_codes_inside_lists(tmp_path: Path) -> None:
@@ -343,14 +343,14 @@ def test_validate_reports_unnamed_codes_inside_lists(tmp_path: Path) -> None:
     edited["labels:columns"]["tags:codes"] = {"0": entry("forest")}
     (path / "COLLECTION.json").write_text(json.dumps(edited))
     messages = [issue.message for issue in taco.validate(path).errors if issue.code == "extensions"]
-    assert "sample: tags:codes stores codes without a label [5]" in messages
+    assert "samples: tags:codes stores codes without a label [5]" in messages
 
 
 def test_validate_reports_a_stored_label_column_with_the_wrong_type(tmp_path: Path) -> None:
     import pyarrow.parquet as pq
 
     path = labelled(tmp_path, [Tags(codes=[0, 2])], group="tags", columns={"tags:codes": SCENES})
-    file = path / "METADATA" / "sample.parquet"
+    file = path / "METADATA" / "samples.parquet"
     table = pq.read_table(file)
     index = table.schema.get_field_index("tags:codes")
     field = table.schema.field(index)
@@ -377,7 +377,7 @@ def test_validate_checks_labelled_columns_against_the_contract(tmp_path: Path) -
 def test_export_keeps_column_labels(tmp_path: Path) -> None:
     path = labelled(tmp_path, [Scene(category=0), Scene(category=2)], columns={"scene:category": SCENES})
     exported = tmp_path / "subset"
-    taco.export(path, exported, sql='SELECT * FROM sample WHERE "scene:category" = 2')
+    taco.export(path, exported, sql='SELECT * FROM samples WHERE "scene:category" = 2')
     assert document(exported)["labels:columns"] == document(path)["labels:columns"]
     assert taco.validate(exported).ok
 

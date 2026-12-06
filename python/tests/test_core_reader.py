@@ -92,10 +92,10 @@ def nested_samples() -> list[taco.Sample]:
 NESTED = taco.Contract(
     structure=["before/B02.bin", "before/B03.bin", "after/B02.bin", "change.bin"],
     metadata=[
-        taco.Level("sample", info=Split),
-        taco.Level("children", node=Kind),
-        taco.Level("children/before", raster=Raster),
-        taco.Level("children/after", raster=Raster),
+        taco.Level("samples", info=Split),
+        taco.Level("sample", node=Kind),
+        taco.Level("sample/before", raster=Raster),
+        taco.Level("sample/after", raster=Raster),
     ],
 )
 
@@ -108,7 +108,7 @@ def data(tmp_path_factory: pytest.TempPathFactory) -> Path:
 
     variable = taco.Contract(
         structure=["img*[1,3].bin", "mask.bin"],
-        metadata=[taco.Level("sample", info=Split), taco.Level("children", node=Kind)],
+        metadata=[taco.Level("samples", info=Split), taco.Level("sample", node=Kind)],
     )
     samples = []
     for index in range(3):
@@ -146,9 +146,9 @@ def data(tmp_path_factory: pytest.TempPathFactory) -> Path:
     shadow = taco.Contract(
         structure=["before/B02.bin", "change.bin"],
         metadata=[
-            taco.Level("sample", info=Split),
-            taco.Level("children", raster=Raster),
-            taco.Level("children/before", raster=Raster),
+            taco.Level("samples", info=Split),
+            taco.Level("sample", raster=Raster),
+            taco.Level("sample/before", raster=Raster),
         ],
     )
     samples = [
@@ -169,7 +169,7 @@ def data(tmp_path_factory: pytest.TempPathFactory) -> Path:
     ]
     write("shadow", shadow, samples, root / "shadow.zip")
 
-    single = taco.Contract(structure=["data.bin"], metadata=[taco.Level("sample", info=Split)])
+    single = taco.Contract(structure=["data.bin"], metadata=[taco.Level("samples", info=Split)])
     samples = [
         taco.Sample(
             id=f"s{index}",
@@ -264,7 +264,7 @@ def test_generated_columns_do_not_collide_with_metadata(tmp_path: Path) -> None:
 
     contract = taco.Contract(
         structure=["image"],
-        metadata=[taco.Level("sample", image=LocationMetadata)],
+        metadata=[taco.Level("samples", image=LocationMetadata)],
     )
     output = write(
         "column-collision",
@@ -292,7 +292,7 @@ def test_reader_ignores_a_stored_public_sample_index(tmp_path: Path) -> None:
         [taco.Sample(id="s0", assets=b"payload")],
         tmp_path / "reserved-column",
     )
-    sample_path = output / "METADATA" / "sample.parquet"
+    sample_path = output / "METADATA" / "samples.parquet"
     table = pq.read_table(sample_path).append_column(
         pa.field("taco:sample_index", pa.uint64(), nullable=False),
         pa.array([99], pa.uint64()),
@@ -303,7 +303,7 @@ def test_reader_ignores_a_stored_public_sample_index(tmp_path: Path) -> None:
     result = dataset.read()
     assert result.column_names.count("taco:sample_index") == 1
     assert result.column("taco:sample_index").to_pylist() == [0]
-    assert "taco:sample_index" not in dataset.sql("SELECT * FROM sample").column_names
+    assert "taco:sample_index" not in dataset.sql("SELECT * FROM samples").column_names
     assert not taco.validate(output).ok
 
 
@@ -324,7 +324,7 @@ def test_dataset_and_raw_sql_relations(data: Path) -> None:
         .to_pylist()
     ) == [1, 2]
 
-    level = dataset.sql('SELECT * FROM "children/before"')
+    level = dataset.sql('SELECT * FROM "sample/before"')
     assert level.num_rows == 6
     assert sorted(level.column("internal:relative_path").to_pylist())[0] == "0/before/B02.bin"
 
@@ -367,7 +367,7 @@ def test_raw_relations_keep_redeclared_fields_separate(data: Path) -> None:
     raw = dataset.sql(
         'SELECT folder."raster:resolution" AS folder_resolution, '
         'asset."raster:resolution" AS asset_resolution '
-        'FROM children AS folder JOIN "children/before" AS asset '
+        'FROM sample AS folder JOIN "sample/before" AS asset '
         'ON asset."internal:parent_id" = folder."internal:current_id"'
     )
     assert raw.to_pydict() == {"folder_resolution": [1, 1], "asset_resolution": [3, 3]}
@@ -380,9 +380,9 @@ def test_source_list_levels_join_within_each_source(data: Path, tmp_path: Path) 
     # The documented parent join pairs rows of one source only, as on a TACOCAT.
     rows = dataset.sql(
         'SELECT s.source_file AS sample_source, b.source_file AS file_source, c."internal:relative_path" AS folder, '
-        'b."internal:relative_path" AS file FROM sample AS s '
-        'JOIN children AS c ON c."internal:parent_id" = s."internal:current_id" '
-        'JOIN "children/before" AS b ON b."internal:parent_id" = c."internal:current_id"'
+        'b."internal:relative_path" AS file FROM samples AS s '
+        'JOIN sample AS c ON c."internal:parent_id" = s."internal:current_id" '
+        'JOIN "sample/before" AS b ON b."internal:parent_id" = c."internal:current_id"'
     ).to_pylist()
     assert len(rows) == 10
     assert all(row["sample_source"] == row["file_source"] for row in rows)
@@ -391,11 +391,11 @@ def test_source_list_levels_join_within_each_source(data: Path, tmp_path: Path) 
     # A sample keeps its taco:sample_index as internal:current_id.
     pairs = dataset.sql(
         'SELECT d."taco:sample_index" AS position, s."internal:current_id" AS current '
-        "FROM dataset AS d JOIN sample AS s ON s.source_file = d.source_file AND s.id = d.id"
+        "FROM dataset AS d JOIN samples AS s ON s.source_file = d.source_file AND s.id = d.id"
     ).to_pylist()
     assert sorted(row["current"] for row in pairs) == [0, 1, 2, 3, 4]
     assert all(row["position"] == row["current"] for row in pairs)
-    children = dataset.sql('SELECT "internal:current_id" AS id FROM children ORDER BY id').column("id").to_pylist()
+    children = dataset.sql('SELECT "internal:current_id" AS id FROM sample ORDER BY id').column("id").to_pylist()
     assert children == list(range(len(children)))
 
 
@@ -412,7 +412,7 @@ def test_long_view_shadows_a_field_that_differs_only_in_case(tmp_path: Path) -> 
     from taco.reader.inspect import native_sql
 
     contract = taco.Contract(
-        structure=["a.bin"], metadata=[taco.Level("sample", q=Upper), taco.Level("children", q=Lower)]
+        structure=["a.bin"], metadata=[taco.Level("samples", q=Upper), taco.Level("sample", q=Lower)]
     )
     sample = taco.Sample(
         id="s0",
@@ -477,7 +477,7 @@ def test_catalog_partitions_stay_below_the_catalog(data: Path, tmp_path: Path) -
     dataset = taco.open_dataset(stray)
     with pytest.raises(duckdb.InvalidInputException, match=r"outside taco:sources: \.\./\.\./etc/hosts\.zip"):
         dataset.read()
-    assert dataset.sql("SELECT count(*) AS n FROM sample").column("n").to_pylist() == [3]
+    assert dataset.sql("SELECT count(*) AS n FROM samples").column("n").to_pylist() == [3]
 
 
 def test_folder_rows_stay_below_data(data: Path, tmp_path: Path) -> None:
@@ -486,7 +486,7 @@ def test_folder_rows_stay_below_data(data: Path, tmp_path: Path) -> None:
 
     stray = tmp_path / "stray"
     shutil.copytree(data / "nested", stray)
-    children = stray / "METADATA" / "children.parquet"
+    children = stray / "METADATA" / "sample.parquet"
     table = pq.read_table(children)
     index = table.schema.get_field_index("internal:relative_path")
     field = table.schema.field(index)
@@ -502,7 +502,7 @@ def test_folder_rows_stay_below_data(data: Path, tmp_path: Path) -> None:
             dataset = taco.open_dataset(source)
             with pytest.raises(duckdb.InvalidInputException, match="not normalized"):
                 dataset.read()
-            rows = dataset.sql("SELECT count(*) AS n FROM children").column("n").to_pylist()
+            rows = dataset.sql("SELECT count(*) AS n FROM sample").column("n").to_pylist()
             assert rows == [table.num_rows]
 
 
@@ -528,8 +528,8 @@ def test_collection_json_repeats_no_key_and_fits_doubles(data: Path, tmp_path: P
     cases = {
         "repeated": (original.replace("{", '{"id": "first", ', 1), 'duplicate key "id"'),
         "nested": (
-            original.replace('"taco:metadata": {', '"taco:metadata": {"sample": {}, ', 1),
-            'duplicate key "sample"',
+            original.replace('"taco:metadata": {', '"taco:metadata": {"samples": {}, ', 1),
+            'duplicate key "samples"',
         ),
         "overflow": (original.replace("{", '{"x:big": 1e400, ', 1), "number does not fit a double"),
     }
@@ -580,7 +580,7 @@ def test_file_uris_give_the_locations_of_their_path(tmp_path: Path) -> None:
     sample = taco.Sample(id="s0", assets=[taco.Asset(name.encode(), path=name) for name in names])
     write("names", contract, [sample], root / "names.zip")
     write("names", contract, [sample], root / "names")
-    split = taco.Contract(structure=["with space.bin"], metadata=[taco.Level("sample", info=Split)])
+    split = taco.Contract(structure=["with space.bin"], metadata=[taco.Level("samples", info=Split)])
     samples = [
         taco.Sample(
             id=f"s{index}",
@@ -641,7 +641,7 @@ def test_a_fork_while_another_thread_opens_a_local_zip(data: Path, tmp_path: Pat
         released.set()
         opener.join()
         library.taco_set_progress(native._progress_callback, native._ffi.NULL)
-    assert native.NativeDataset(busy).levels == ["sample", "children", "children/after", "children/before"]
+    assert native.NativeDataset(busy).levels == ["samples", "sample", "sample/after", "sample/before"]
 
 
 def test_remote_folder_cache_recovers_when_a_metadata_level_disappears(data: Path, tmp_path: Path) -> None:
@@ -649,13 +649,13 @@ def test_remote_folder_cache_recovers_when_a_metadata_level_disappears(data: Pat
     shutil.copytree(data / "nested", source)
     uri = source.as_uri()
 
-    assert taco.open_dataset(uri).contract.levels == ("sample", "children", "children/before", "children/after")
+    assert taco.open_dataset(uri).contract.levels == ("samples", "sample", "sample/before", "sample/after")
 
     shutil.rmtree(source)
     shutil.copytree(data / "single", source)
 
     dataset = taco.open_dataset(uri)
-    assert dataset.contract.levels == ("sample", "children")
+    assert dataset.contract.levels == ("samples", "sample")
     assert dataset.read().num_rows == 6
 
 
@@ -761,7 +761,7 @@ def test_http_paths_are_percent_encoded(tmp_path: Path) -> None:
     }
     sample = taco.Sample(id="s0", assets=[taco.Asset(name.encode(), path=name) for name in encoded])
     write("names", taco.Contract(structure=list(encoded)), [sample], tmp_path / "web data" / "names")
-    split = taco.Contract(structure=["with space.bin"], metadata=[taco.Level("sample", info=Split)])
+    split = taco.Contract(structure=["with space.bin"], metadata=[taco.Level("samples", info=Split)])
     samples = [
         taco.Sample(
             id=f"s{index}",
@@ -774,7 +774,7 @@ def test_http_paths_are_percent_encoded(tmp_path: Path) -> None:
 
     with ranged_origin(tmp_path) as (base, requests):
         folder = taco.read(f"{base}/web%20data/names/")
-        assert ("/web%20data/names/METADATA/children__my%20dir.parquet", "bytes=0-0") in requests
+        assert ("/web%20data/names/METADATA/sample/my%20dir.parquet", "bytes=0-0") in requests
         for name, path in encoded.items():
             location = folder.column(f"{name}::location")[0].as_py()
             assert location == f"/vsicurl/{base}/web%20data/names/DATA/0/{path}"

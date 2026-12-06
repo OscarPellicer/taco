@@ -148,7 +148,7 @@ def collection(
 def single_file() -> DatasetCase:
     contract = taco.Contract(
         structure=["data.bin"],
-        metadata=[taco.Level("sample", core=SampleInfo)],
+        metadata=[taco.Level("samples", core=SampleInfo)],
     )
     samples = tuple(
         taco.Sample(
@@ -171,7 +171,7 @@ def single_file() -> DatasetCase:
 def flat_assets() -> DatasetCase:
     contract = taco.Contract(
         structure=["image.tif", "label.tif"],
-        metadata=[taco.Level("sample", info=models.Split)],
+        metadata=[taco.Level("samples", info=models.Split)],
     )
     samples = tuple(
         taco.Sample(
@@ -201,9 +201,9 @@ def nested_folders() -> DatasetCase:
     contract = taco.Contract(
         structure=paths,
         metadata=[
-            taco.Level("sample", core=SampleInfo),
+            taco.Level("samples", core=SampleInfo),
             taco.Level(
-                "children",
+                "sample",
                 stac=taco.extensions.sample.stac.STAC | None,
             ),
         ],
@@ -242,7 +242,7 @@ def variable_sequence() -> DatasetCase:
     contract = taco.Contract(
         structure=["image*[1,4].tif"],
         metadata=[
-            taco.Level("sample", core=SampleInfo),
+            taco.Level("samples", core=SampleInfo),
         ],
     )
     files = (
@@ -278,10 +278,10 @@ def mixed_structure() -> DatasetCase:
     contract = taco.Contract(
         structure=structure,
         metadata=[
-            taco.Level("sample", core=SampleInfo),
-            taco.Level("children", node=NodeInfo),
+            taco.Level("samples", core=SampleInfo),
+            taco.Level("sample", node=NodeInfo),
             taco.Level(
-                "children/labels",
+                "sample/labels",
                 vector=VectorInfo | None,
             ),
         ],
@@ -346,10 +346,10 @@ def deep_hierarchy() -> DatasetCase:
     contract = taco.Contract(
         structure=paths,
         metadata=[
+            taco.Level("samples", stac=taco.extensions.sample.stac.STAC),
             taco.Level("sample", stac=taco.extensions.sample.stac.STAC),
-            taco.Level("children", stac=taco.extensions.sample.stac.STAC),
-            taco.Level("children/inputs", stac=taco.extensions.sample.stac.STAC),
-            taco.Level("children/targets", stac=taco.extensions.sample.stac.STAC),
+            taco.Level("sample/inputs", stac=taco.extensions.sample.stac.STAC),
+            taco.Level("sample/targets", stac=taco.extensions.sample.stac.STAC),
         ],
     )
     samples = []
@@ -383,8 +383,8 @@ def rich_metadata() -> DatasetCase:
     contract = taco.Contract(
         structure=["data.bin"],
         metadata=[
-            taco.Level("sample", rich=RichMetadata),
-            taco.Level("children", blob=BlobInfo),
+            taco.Level("samples", rich=RichMetadata),
+            taco.Level("sample", blob=BlobInfo),
         ],
     )
     samples = tuple(
@@ -423,14 +423,14 @@ def derived_metadata() -> DatasetCase:
         structure=["image.tif", "label.tif"],
         metadata=[
             taco.Level(
-                "sample",
+                "samples",
                 stac=taco.extensions.sample.stac.STAC,
                 quality=Quality,
                 info=models.Split,
                 majortom=taco.extensions.sample.majortom.MajorTOM(dist_km=100),
             ),
             taco.Level(
-                "children",
+                "sample",
                 scaling=models.Scaling,
             ),
         ],
@@ -501,8 +501,8 @@ def independent_profile(profile: str) -> DatasetCase:
     contract = taco.Contract(
         structure=["scene/data.bin"],
         metadata=[
-            taco.Level("sample", **{profile: sample_group}),
-            taco.Level("children", **{profile: folder_group}),
+            taco.Level("samples", **{profile: sample_group}),
+            taco.Level("sample", **{profile: folder_group}),
         ],
     )
     samples = tuple(

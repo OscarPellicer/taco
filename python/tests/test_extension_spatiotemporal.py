@@ -51,7 +51,7 @@ def test_extension_dependencies_ignore_declaration_order(tmp_path: Path) -> None
         structure=["data.bin"],
         metadata=[
             taco.Level(
-                "sample",
+                "samples",
                 majortom=taco.extensions.sample.majortom.MajorTOM(dist_km=10),
                 stac=taco.extensions.sample.stac.STAC,
             )
@@ -60,7 +60,7 @@ def test_extension_dependencies_ignore_declaration_order(tmp_path: Path) -> None
     stac = taco.extensions.sample.stac.STAC(**GRID, start_datetime=START, end_datetime=END)
     output = write(tmp_path, contract, taco.Sample(id="u15", assets=b"x", metadata=taco.Metadata(stac=stac)))
 
-    row = open_view(output).level("sample").to_pylist()[0]
+    row = open_view(output).level("samples").to_pylist()[0]
     assert row["stac:centroid"] == {"lon": 0.0, "lat": 0.0}
     assert row["stac:datetime"] is None
     assert row["stac:start_datetime"] == START
@@ -73,7 +73,7 @@ def test_spatial_composes_with_majortom_and_summarizes_boxes(tmp_path: Path) -> 
         structure=["data.bin"],
         metadata=[
             taco.Level(
-                "sample",
+                "samples",
                 majortom=taco.extensions.sample.majortom.MajorTOM(centroid="spatial:centroid"),
                 spatial=taco.extensions.sample.stac.Spatial,
             )
@@ -83,7 +83,7 @@ def test_spatial_composes_with_majortom_and_summarizes_boxes(tmp_path: Path) -> 
     output = write(tmp_path, contract, taco.Sample(id="u16", assets=b"x", metadata=taco.Metadata(spatial=spatial)))
 
     dataset = open_view(output)
-    row = dataset.level("sample").to_pylist()[0]
+    row = dataset.level("samples").to_pylist()[0]
     assert (row["spatial:geometry"], row["spatial:bbox"]) == (None, None)
     assert row["spatial:centroid"] == {"lon": 0.0, "lat": 0.0}
     assert row["majortom:code"].startswith("MT100km_")
@@ -94,13 +94,13 @@ def test_spatial_composes_with_majortom_and_summarizes_boxes(tmp_path: Path) -> 
 def test_temporal_is_a_plain_profile(tmp_path: Path) -> None:
     contract = taco.Contract(
         structure=["data.bin"],
-        metadata=[taco.Level("sample", temporal=taco.extensions.sample.stac.Temporal)],
+        metadata=[taco.Level("samples", temporal=taco.extensions.sample.stac.Temporal)],
     )
     temporal = taco.extensions.sample.stac.Temporal(start_datetime=START, end_datetime=END)
     output = write(tmp_path, contract, taco.Sample(id="u17", assets=b"x", metadata=taco.Metadata(temporal=temporal)))
 
     dataset = open_view(output)
-    row = dataset.level("sample").to_pylist()[0]
+    row = dataset.level("samples").to_pylist()[0]
     assert (row["temporal:start_datetime"], row["temporal:end_datetime"]) == (START, END)
     assert row["temporal:datetime"] is None
     assert not any(name.startswith(("spatial:", "stac:")) for name in row)
@@ -112,13 +112,13 @@ def test_stac_keeps_a_supplied_footprint(tmp_path: Path) -> None:
     footprint = Polygon([(-77, -13), (-75, -13), (-76, -11)])
     contract = taco.Contract(
         structure=["data.bin"],
-        metadata=[taco.Level("sample", stac=taco.extensions.sample.stac.STAC)],
+        metadata=[taco.Level("samples", stac=taco.extensions.sample.stac.STAC)],
     )
     stac = taco.extensions.sample.stac.STAC(geometry=footprint.wkb, datetime=START)
     output = write(tmp_path, contract, taco.Sample(id="u18", assets=b"x", metadata=taco.Metadata(stac=stac)))
 
     dataset = open_view(output)
-    row = dataset.level("sample").to_pylist()[0]
+    row = dataset.level("samples").to_pylist()[0]
     assert row["stac:geometry"] == footprint.wkb
     assert row["stac:bbox"] is None
     assert row["stac:proj_code"] is None
@@ -131,7 +131,7 @@ def test_stac_keeps_a_supplied_footprint(tmp_path: Path) -> None:
 def test_stac_extension_runs_on_folder_metadata(tmp_path: Path) -> None:
     contract = taco.Contract(
         structure=["scene/dem.bin"],
-        metadata=[taco.Level("children", stac=taco.extensions.sample.stac.STAC)],
+        metadata=[taco.Level("sample", stac=taco.extensions.sample.stac.STAC)],
     )
     stac = taco.extensions.sample.stac.STAC(**GRID, datetime=START)
     sample = taco.Sample(
@@ -141,7 +141,7 @@ def test_stac_extension_runs_on_folder_metadata(tmp_path: Path) -> None:
     )
     output = write(tmp_path, contract, sample)
 
-    row = open_view(output).level("children").to_pylist()[0]
+    row = open_view(output).level("sample").to_pylist()[0]
     assert row["stac:centroid"] == {"lon": 0.0, "lat": 0.0}
 
 
@@ -186,7 +186,7 @@ def test_the_writer_and_validate_reject_a_crs_without_a_path_to_wgs84(tmp_path: 
     with pytest.raises(ValueError, match=message):
         grid_bbox(code, (10, 10), (10, 0, 0, 0, -10, 100))
     contract = taco.Contract(
-        structure=["data.bin"], metadata=[taco.Level("sample", stac=taco.extensions.sample.stac.STAC)]
+        structure=["data.bin"], metadata=[taco.Level("samples", stac=taco.extensions.sample.stac.STAC)]
     )
     moon = taco.extensions.sample.stac.STAC(
         proj_code=code, proj_shape=(10, 10), proj_transform=(10, 0, 0, 0, -10, 100), datetime=START
@@ -198,7 +198,7 @@ def test_the_writer_and_validate_reject_a_crs_without_a_path_to_wgs84(tmp_path: 
     output = write(
         tmp_path / "edited", contract, taco.Sample(id="earth", assets=b"x", metadata=taco.Metadata(stac=earth))
     )
-    path = output / "METADATA" / "sample.parquet"
+    path = output / "METADATA" / "samples.parquet"
     table = pq.read_table(path)
     index = table.schema.get_field_index("stac:proj_code")
     pq.write_table(table.set_column(index, table.schema.field(index), pa.array([code], pa.string())), path)
@@ -226,7 +226,7 @@ def test_centroid_without_a_grid_comes_from_the_footprint(tmp_path: Path) -> Non
         structure=["data.bin"],
         metadata=[
             taco.Level(
-                "sample", stac=taco.extensions.sample.stac.STAC, majortom=taco.extensions.sample.majortom.MajorTOM()
+                "samples", stac=taco.extensions.sample.stac.STAC, majortom=taco.extensions.sample.majortom.MajorTOM()
             )
         ],
     )
@@ -234,7 +234,7 @@ def test_centroid_without_a_grid_comes_from_the_footprint(tmp_path: Path) -> Non
     stac = taco.extensions.sample.stac.STAC(geometry=split.wkb, datetime=START)
     output = write(tmp_path, contract, taco.Sample(id="u19", assets=b"x", metadata=taco.Metadata(stac=stac)))
 
-    row = open_view(output).level("sample").to_pylist()[0]
+    row = open_view(output).level("samples").to_pylist()[0]
     # The two halves are joined across the antimeridian before the centroid is taken.
     assert row["stac:centroid"] == {"lon": 180.0, "lat": 0.5}
     assert (
@@ -246,11 +246,11 @@ def test_centroid_without_a_grid_comes_from_the_footprint(tmp_path: Path) -> Non
 def test_supplied_centroid_is_kept(tmp_path: Path) -> None:
     contract = taco.Contract(
         structure=["data.bin"],
-        metadata=[taco.Level("sample", stac=taco.extensions.sample.stac.STAC)],
+        metadata=[taco.Level("samples", stac=taco.extensions.sample.stac.STAC)],
     )
     stac = taco.extensions.sample.stac.STAC(**GRID, centroid=(1, 1), datetime=START)
     output = write(tmp_path, contract, taco.Sample(id="u20", assets=b"x", metadata=taco.Metadata(stac=stac)))
-    assert open_view(output).level("sample").to_pylist()[0]["stac:centroid"] == {"lon": 1.0, "lat": 1.0}
+    assert open_view(output).level("samples").to_pylist()[0]["stac:centroid"] == {"lon": 1.0, "lat": 1.0}
 
 
 def test_centroid_is_stored_as_float32(tmp_path: Path) -> None:
@@ -258,7 +258,7 @@ def test_centroid_is_stored_as_float32(tmp_path: Path) -> None:
         structure=["data.bin"],
         metadata=[
             taco.Level(
-                "sample",
+                "samples",
                 spatial=taco.extensions.sample.stac.Spatial,
                 majortom=taco.extensions.sample.majortom.MajorTOM(10, centroid="spatial:centroid"),
             )
@@ -268,7 +268,7 @@ def test_centroid_is_stored_as_float32(tmp_path: Path) -> None:
     spatial = taco.extensions.sample.stac.Spatial(**grid)
     output = write(tmp_path, contract, taco.Sample(id="u21", assets=b"x", metadata=taco.Metadata(spatial=spatial)))
 
-    row = open_view(output).level("sample").to_pylist()[0]
+    row = open_view(output).level("samples").to_pylist()[0]
     longitude, latitude = grid_center(grid["proj_code"], grid["proj_shape"], grid["proj_transform"])
     assert row["spatial:centroid"] == {"lon": to_float32(longitude), "lat": to_float32(latitude)}
     assert abs(row["spatial:centroid"]["lon"] - longitude) < 1e-5
@@ -295,7 +295,7 @@ def test_the_writer_rejects_a_centroid_outside_the_majortom_ranges(
     majortom = taco.extensions.sample.majortom.MajorTOM(**ranges)
     contract = taco.Contract(
         structure=["data.bin"],
-        metadata=[taco.Level("sample", stac=taco.extensions.sample.stac.STAC, majortom=majortom)],
+        metadata=[taco.Level("samples", stac=taco.extensions.sample.stac.STAC, majortom=majortom)],
     )
     stac = taco.extensions.sample.stac.STAC(**GRID, centroid=centroid, datetime=START)
     message = (
@@ -407,7 +407,7 @@ def test_a_grid_past_180_degrees_that_fits_one_earth_is_kept() -> None:
 def test_the_writer_and_validate_reject_a_grid_that_wraps_twice(tmp_path: Path) -> None:
     code, shape, transform, message = BEYOND[0]
     contract = taco.Contract(
-        structure=["data.bin"], metadata=[taco.Level("sample", spatial=taco.extensions.sample.stac.Spatial)]
+        structure=["data.bin"], metadata=[taco.Level("samples", spatial=taco.extensions.sample.stac.Spatial)]
     )
     spatial = taco.extensions.sample.stac.Spatial(proj_code=code, proj_shape=shape, proj_transform=transform)
     with pytest.raises(Exception, match=message):
@@ -420,7 +420,7 @@ def test_the_writer_and_validate_reject_a_grid_that_wraps_twice(tmp_path: Path) 
             id="once", assets=b"x", metadata=taco.Metadata(spatial=taco.extensions.sample.stac.Spatial(**GRID))
         ),
     )
-    path = output / "METADATA" / "sample.parquet"
+    path = output / "METADATA" / "samples.parquet"
     table = pq.read_table(path)
     index = table.schema.get_field_index("spatial:proj_transform")
     edited = pa.array([list(transform)], table.schema.field(index).type)
@@ -439,7 +439,7 @@ def test_the_writer_and_validate_reject_a_grid_that_wraps_twice(tmp_path: Path) 
 def test_the_writer_checks_a_grid_even_when_bbox_and_geometry_are_given(tmp_path: Path) -> None:
     code, shape, transform, message = BEYOND[0]
     contract = taco.Contract(
-        structure=["data.bin"], metadata=[taco.Level("sample", spatial=taco.extensions.sample.stac.Spatial)]
+        structure=["data.bin"], metadata=[taco.Level("samples", spatial=taco.extensions.sample.stac.Spatial)]
     )
     spatial = taco.extensions.sample.stac.Spatial(
         geometry=shapely.box(0, 0, 1, 1).wkb,
@@ -457,8 +457,8 @@ def test_the_writer_checks_grids_on_levels_that_do_not_own_the_extent(tmp_path: 
     contract = taco.Contract(
         structure=["scene/dem.bin"],
         metadata=[
+            taco.Level("samples", stac=taco.extensions.sample.stac.STAC),
             taco.Level("sample", stac=taco.extensions.sample.stac.STAC),
-            taco.Level("children", stac=taco.extensions.sample.stac.STAC),
         ],
     )
     folder = taco.extensions.sample.stac.STAC(

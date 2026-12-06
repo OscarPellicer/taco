@@ -15,6 +15,8 @@ _VARIABLE_LEAF = re.compile(
 )
 # 2^53 - 1, so that every reader holds the bounds exactly.
 _MAX_BOUND = 9_007_199_254_740_991
+# A folder's table is <folder>.parquet, which must fit in 255 bytes (SPEC 5.3).
+_MAX_FOLDER = 255 - len(".parquet")
 
 
 @dataclass(frozen=True)
@@ -59,12 +61,25 @@ class Node:
     index: int | None = None
 
 
-def parse_leaf(declaration: str) -> Leaf:
+def _check_folder(name: str, declaration: str) -> None:
+    # The table of folder x is x.parquet, where a sibling folder x.parquet would need its directory.
+    if name.lower().endswith(".parquet"):
+        raise ContractError(f"folder {name!r} in {declaration!r} must not end with '.parquet'")
+    # Names are ASCII, so characters are bytes.
+    if len(name) > _MAX_FOLDER:
+        raise ContractError(f"folder {name[:16]!r}... in {declaration!r} is longer than {_MAX_FOLDER} bytes")
+
+
+def parse_leaf(declaration: str, *, legacy: bool = False) -> Leaf:
+    """Parse one structure path. ``legacy`` reads a TACO 3.0.0 path, which had no folder limits."""
     if not isinstance(declaration, str):
         raise ContractError(f"structure entries must be strings, got {declaration!r}")
     declaration = normalize_relative_path(declaration, context="structure path", allow_glob=True)
     parts = PurePosixPath(declaration).parts
     folder, basename = parts[:-1], parts[-1]
+    if not legacy:
+        for name in folder:
+            _check_folder(name, declaration)
     match = _VARIABLE_LEAF.match(basename)
     if match is None:
         if any(char in basename for char in "*[]"):
@@ -80,8 +95,8 @@ def parse_leaf(declaration: str) -> Leaf:
     validate_component(f"{prefix}0{suffix}", context="variable leaf file name")
     if minimum > maximum:
         raise ContractError(f"variable leaf {declaration!r} has min > max")
-    if minimum < 1:
-        raise ContractError(f"variable leaf {declaration!r} must require at least one file")
+    if maximum < 1:
+        raise ContractError(f"variable leaf {declaration!r} must allow at least one file")
     return Leaf(declaration, folder, basename, prefix, minimum, maximum, suffix)
 
 

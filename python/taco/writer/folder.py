@@ -16,7 +16,7 @@ import pyarrow.parquet as pq
 
 from ..container.publish import exchange, publish_file, publish_many
 from ..contract.collection import Collection
-from ..contract.contract import SAMPLE_ID, SAMPLE_LEVEL
+from ..contract.contract import SAMPLE_ID, SAMPLES_LEVEL
 from ..contract.naming import COLLECTION_FILENAME, DATA_DIR, METADATA_DIR, level_to_filename
 from ..errors import WriterError
 from .base import BuildResult, Writer
@@ -163,7 +163,7 @@ class _Append:
                 _remove(entry)
 
         # Remove samples moved before a switch that never committed.
-        samples = metadata / level_to_filename(SAMPLE_LEVEL)
+        samples = metadata / level_to_filename(SAMPLES_LEVEL)
         data = self.dataset / DATA_DIR
         if samples.is_file() and data.is_dir():
             published = _parquet_rows(samples)
@@ -182,8 +182,9 @@ class _Append:
         metadata = self.dataset / METADATA_DIR
         staged = self.path / METADATA_DIR
         previous = self.path / _PREVIOUS
-        # Flush staged files before the metadata switch.
-        for path in (*staged.iterdir(), self.path / COLLECTION_FILENAME):
+        # Flush staged files, deepest first, before the metadata switch.
+        staged_paths = sorted(staged.rglob("*"), key=lambda path: len(path.parts), reverse=True)
+        for path in (*staged_paths, staged, self.path / COLLECTION_FILENAME):
             _sync(path)
         moved: list[Path] = []
         try:
@@ -226,7 +227,7 @@ class _Append:
         """Whether an exchange installed the staged metadata."""
         # Both directories exist before and after an exchange. An append adds
         # samples, so the new metadata is the one with more sample rows.
-        name = level_to_filename(SAMPLE_LEVEL)
+        name = level_to_filename(SAMPLES_LEVEL)
         try:
             staged = _parquet_rows(self.path / METADATA_DIR / name)
             published = _parquet_rows(self.dataset / METADATA_DIR / name)
@@ -306,7 +307,7 @@ class FolderWriter(Writer):
         ]
         if incompatible:
             raise WriterError(f"append uses different extension metadata: {incompatible}")
-        sample_table = existing.level(SAMPLE_LEVEL)
+        sample_table = existing.level(SAMPLES_LEVEL)
         if SAMPLE_ID not in sample_table.column_names:
             raise WriterError("the existing dataset has no sample id column and cannot be appended")
         repeated: list[str] = []

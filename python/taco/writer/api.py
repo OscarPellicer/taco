@@ -5,7 +5,7 @@ from os import PathLike
 from pathlib import Path
 from typing import Any
 
-from ..contract.collection import Collection
+from ..contract.collection import TACO_VERSION, Collection
 from .archive import ArchiveWriter
 from .base import Writer
 from .folder import FolderWriter
@@ -33,6 +33,11 @@ def open_writer(
     """
     if collection.sources is not None:
         raise ValueError("taco:sources is reserved for TACOCAT")
+    if collection.version != TACO_VERSION:
+        raise ValueError(
+            f"a writer needs a TACO {TACO_VERSION} collection; collection.replace() converts "
+            f"this TACO {collection.version} one"
+        )
     path = Path(output).expanduser()
     if path.suffix == ".zip":
         if append:

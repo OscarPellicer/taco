@@ -32,7 +32,7 @@ def test_reader_inspects_an_archive(archive: Path) -> None:
         "mask.tif",
         "extra*[1,3].png",
     ]
-    assert inspect_module.levels(archive) == ["sample", "children", "children/after", "children/before"]
+    assert inspect_module.levels(archive) == ["samples", "sample", "sample/after", "sample/before"]
     assert inspect_module.collection(archive)["id"] == "tiny-change"
     assert inspect_module.profile(archive) == "taco"
     assert "read_parquet(" in inspect_module.native_sql(archive, idx=1)
@@ -100,7 +100,7 @@ def test_dataset_api(archive: Path) -> None:
     assert selected.column("mask.tif::location")[0].as_py().startswith("/vsisubfile/")
     assert "mask.tif::location" in dataset.sql("SELECT * FROM dataset").column_names
 
-    level = dataset.sql('SELECT * FROM "children/before"')
+    level = dataset.sql('SELECT * FROM "sample/before"')
     assert level.num_rows == 8
     assert "internal:current_id" in level.column_names
     assert "taco:location" not in level.column_names
@@ -117,8 +117,8 @@ def test_dataset_reuses_native_handle(archive: Path, monkeypatch: pytest.MonkeyP
 
     monkeypatch.setattr(native, "open_all", tracked)
     dataset = taco.open_dataset(archive)
-    dataset.sql("SELECT * FROM sample")
-    dataset.sql("SELECT * FROM sample")
+    dataset.sql("SELECT * FROM samples")
+    dataset.sql("SELECT * FROM samples")
 
     assert opened == [[archive]]
     assert dataset.sources == (archive.resolve(),)
@@ -177,7 +177,7 @@ def test_reader_combines_partitions(archive: Path, tmp_path: Path) -> None:
     ]
     assert set(wide.column("source_file").to_pylist()) == {"dataset.zip", "part.zip"}
     assert dataset.sql('SELECT * FROM dataset WHERE "taco:sample_index" >= 2 AND "taco:sample_index" < 4').num_rows == 2
-    assert set(dataset.sql("SELECT * FROM sample").column("source_file").to_pylist()) == {
+    assert set(dataset.sql("SELECT * FROM samples").column("source_file").to_pylist()) == {
         "dataset.zip",
         "part.zip",
     }
@@ -206,7 +206,7 @@ def split_collection() -> taco.Collection:
     from taco.extensions.sample.split import Split
 
     return taco.Collection(
-        contract=taco.Contract(structure=["a.bin"], metadata=[taco.Level("sample", split=Split)]),
+        contract=taco.Contract(structure=["a.bin"], metadata=[taco.Level("samples", split=Split)]),
         id="splits",
         description="Split partitions",
         licenses=["MIT"],
@@ -281,7 +281,7 @@ class _Opened:
 
 
 def test_dataset_rejects_invalid_sources(monkeypatch: pytest.MonkeyPatch, collection: taco.Collection) -> None:
-    monkeypatch.setattr(dataset_module, "merge_collections", lambda opened: collection)
+    monkeypatch.setattr(dataset_module, "merge_collections", lambda opened, shown: collection)
     original = dataset_module.native.open_all
     monkeypatch.setattr(
         dataset_module.native,
@@ -304,7 +304,7 @@ def test_dataset_rejects_invalid_sources(monkeypatch: pytest.MonkeyPatch, collec
 def test_dataset_html_escapes_collection_text(monkeypatch: pytest.MonkeyPatch, collection: taco.Collection) -> None:
     dangerous = collection.replace(title="<dataset>", description="<script>alert(1)</script>")
     monkeypatch.setattr(dataset_module.native, "open_all", lambda sources: [_Opened("dataset.zip")])
-    monkeypatch.setattr(dataset_module, "merge_collections", lambda opened: dangerous)
+    monkeypatch.setattr(dataset_module, "merge_collections", lambda opened, shown: dangerous)
 
     html = taco.open_dataset("dataset.zip")._repr_html_()
 
@@ -356,9 +356,9 @@ def test_sql_relations_and_nested_wide_names(archive: Path) -> None:
     )
     assert files.num_rows == 4
     assert all(value.startswith("/vsisubfile/") for value in files.column("before/B02.tif::location").to_pylist())
-    assert dataset.sql('SELECT count(*) AS n FROM "children/before"').column("n").to_pylist() == [8]
+    assert dataset.sql('SELECT count(*) AS n FROM "sample/before"').column("n").to_pylist() == [8]
 
-    for removed in ("data", "files", "children__before"):
+    for removed in ("data", "files", "children"):
         with pytest.raises(duckdb.CatalogException, match=f"{removed}.*does not exist"):
             dataset.sql(f"SELECT * FROM {removed}")
 

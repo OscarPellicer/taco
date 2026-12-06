@@ -19,7 +19,7 @@ from . import models
 
 def test_collection_round_trip(collection: taco.Collection) -> None:
     data = collection.to_dict()
-    assert data["taco:version"] == "3.0.0"
+    assert data["taco:version"] == "4.0.0"
     assert data["legend:num_classes"] == 2
     assert data["majortom:dist_km"] == 100
     assert data["majortom:centroid"] == "stac:centroid"
@@ -86,7 +86,6 @@ def _required(collection: taco.Collection) -> dict[str, object]:
         ({"poi": POI}, r"needs an instance, such as POI\(\.\.\.\)"),
         ({"poi": {}}, "is empty"),
         ({"poi": {"a:b": 1}}, "must be namespace:field"),
-        ({"poi": {"a__b": 1}}, "must not contain '__'"),
         ({"poi": {1: "x"}}, "non-string field"),
         ({"Poi": {"a": 1}}, "invalid metadata namespace"),
         ({"taco": {"a": 1}}, "reserved"),
@@ -149,7 +148,7 @@ def test_tasks_are_optional(collection: taco.Collection) -> None:
 def test_reader_rejects_wrong_spec_version(collection: taco.Collection) -> None:
     data = collection.to_dict()
     data["taco:version"] = "2.0.0"
-    with pytest.raises(CollectionError, match=r"3\.0\.0"):
+    with pytest.raises(CollectionError, match=r"4\.0\.0"):
         taco.Collection.from_dict(data)
 
 

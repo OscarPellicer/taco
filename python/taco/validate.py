@@ -8,7 +8,7 @@ from collections import Counter, defaultdict
 from collections.abc import Iterator, Sequence
 from dataclasses import dataclass, field
 from os import PathLike
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Any, BinaryIO, Literal
 
 import pyarrow as pa
@@ -16,7 +16,7 @@ import pyarrow as pa
 from .container.cozip import INDEX_NAME
 from .container.view import DatasetView, open_view
 from .contract.collection import KNOWN_TASKS, Extent
-from .contract.contract import CHILDREN_LEVEL, SAMPLE_ID, SAMPLE_LEVEL, Contract
+from .contract.contract import SAMPLE_ID, SAMPLE_LEVEL, SAMPLES_LEVEL, Contract
 from .contract.extension import CollectionSummary
 from .contract.extension_registry import (
     OWNERS,
@@ -131,6 +131,7 @@ def _check_dataset(dataset: DatasetView, collector: _Collector, *, check_data: b
     _check_metadata_files(dataset, collector)
     _check_sample_ids(dataset, collector)
     _check_levels(dataset, dataset.tables, collector)
+    _check_sample_files(dataset, collector)
     _check_extension_rules(dataset, collector)
     # TACOCAT summaries come from its partitions, not its merged rows.
     if dataset.container != "tacocat":
@@ -149,24 +150,37 @@ def _check_sample_ids(dataset: DatasetView, collector: _Collector) -> None:
     In a TACOCAT the per-source tables are validated separately, but `id` is
     unique across partitions, so this reads the merged sample table.
     """
-    table = dataset.tables.get(SAMPLE_LEVEL)
+    table = dataset.tables.get(SAMPLES_LEVEL)
     if table is None:
         return
     if SAMPLE_ID not in table.column_names:
-        collector.error("id", "sample: the id column is missing")
+        collector.error("id", "samples: the id column is missing")
         return
     column = table.column(SAMPLE_ID)
     values = column.to_pylist()
     nulls = sum(value is None for value in values)
     if nulls:
-        collector.error("id", f"sample: id is null on {nulls} rows")
+        collector.error("id", f"samples: id is null on {nulls} rows")
     empty = sum(isinstance(value, str) and not value.strip() for value in values)
     if empty:
-        collector.error("id", f"sample: id is empty on {empty} rows")
+        collector.error("id", f"samples: id is empty on {empty} rows")
     counts = Counter(value for value in values if isinstance(value, str) and value.strip())
     duplicates = sum(count - 1 for count in counts.values() if count > 1)
     if duplicates:
-        collector.error("id", f"sample: id must be unique ({duplicates} duplicates)")
+        collector.error("id", f"samples: id must be unique ({duplicates} duplicates)")
+
+
+def _check_sample_files(dataset: DatasetView, collector: _Collector) -> None:
+    """Every sample holds a file, even when its optional sequences are all empty (SPEC 7.1)."""
+    table = dataset.tables.get(SAMPLES_LEVEL)
+    if table is None or RELATIVE_PATH not in table.column_names:
+        return
+    sources = table.column(SOURCE_FILE).to_pylist() if SOURCE_FILE in table.column_names else [None] * table.num_rows
+    samples = set(zip(sources, table.column(RELATIVE_PATH).to_pylist(), strict=True))
+    holding = {(row.source_file, row.relative_path.split("/", 1)[0]) for row in dataset.iter_data_rows()}
+    empty = len(samples - holding)
+    if empty:
+        collector.error("structure", f"samples: {empty} sample(s) hold no file")
 
 
 def _check_collection(dataset: DatasetView, collector: _Collector) -> None:
@@ -303,7 +317,13 @@ def _check_metadata_files(dataset: DatasetView, collector: _Collector) -> None:
     else:
         return
     allowed |= {level_to_filename(level) for level in contract.levels}
-    extra = sorted(path.name for path in directory.iterdir() if path.name not in allowed)
+    # Folder levels live in subdirectories, which hold nothing but level files.
+    folders = {parent.as_posix() for name in allowed for parent in PurePosixPath(name).parents} - {"."}
+    extra = sorted(
+        relative
+        for path in directory.rglob("*")
+        if (relative := path.relative_to(directory).as_posix()) not in (folders if path.is_dir() else allowed)
+    )
     if extra:
         collector.error("metadata", f"unexpected files {extra}")
 
@@ -316,7 +336,7 @@ def _check_levels(
     label: str = "",
 ) -> None:
     contract = dataset.contract
-    sample_count = tables[SAMPLE_LEVEL].num_rows if SAMPLE_LEVEL in tables else 0
+    sample_count = tables[SAMPLES_LEVEL].num_rows if SAMPLES_LEVEL in tables else 0
     parent_rows: dict[str, int] = {}
     for level in contract.levels:
         table = tables.get(level)
@@ -328,7 +348,7 @@ def _check_levels(
             ids = table.column(CURRENT_ID).to_pylist()
             if ids != list(range(rows)):
                 collector.error("current_id", f"{label}{level}: internal:current_id must equal the row position")
-        if level == SAMPLE_LEVEL:
+        if level == SAMPLES_LEVEL:
             if RELATIVE_PATH in table.column_names:
                 paths = table.column(RELATIVE_PATH).to_pylist()
                 if dataset.container == "tacocat" and SOURCE_FILE in table.column_names:
@@ -341,11 +361,11 @@ def _check_levels(
                 else:
                     valid = paths == [str(index) for index in range(rows)]
                 if not valid:
-                    collector.error("relative_path", f"{label}sample: internal:relative_path must be the sample index")
+                    collector.error("relative_path", f"{label}samples: internal:relative_path must be the sample index")
             continue
 
         folder = level_folder(level)
-        parent_level = SAMPLE_LEVEL if level == CHILDREN_LEVEL else contract.level_of_folder(folder[:-1])
+        parent_level = SAMPLES_LEVEL if level == SAMPLE_LEVEL else contract.level_of_folder(folder[:-1])
         if PARENT_ID not in table.column_names or RELATIVE_PATH not in table.column_names:
             continue
         parent_table = tables.get(parent_level)
@@ -886,10 +906,16 @@ def _check_folder(dataset: DatasetView, collector: _Collector, *, check_data: bo
     if empty:
         collector.error("data", f"{empty} data files are empty")
     if data_root.is_dir():
-        present = {file.relative_to(data_root).as_posix() for file in data_root.rglob("*") if file.is_file()}
+        entries = [(path.relative_to(data_root).as_posix(), path.is_file()) for path in data_root.rglob("*")]
+        present = {name for name, is_file in entries if is_file}
         extra = sorted(present - expected)
         if extra:
             collector.error("data", f"{len(extra)} files under DATA/ are not described by metadata (first: {extra[0]})")
+        # A folder whose optional sequences are all empty is not stored (SPEC 7.1).
+        holding = {parent.as_posix() for name in present for parent in PurePosixPath(name).parents}
+        hollow = sorted(name for name, is_file in entries if not is_file and name not in holding)
+        if hollow:
+            collector.error("data", f"{len(hollow)} directories under DATA/ hold no file (first: {hollow[0]})")
 
 
 def _check_tacocat(dataset: DatasetView, collector: _Collector, *, check_data: bool) -> None:
@@ -915,7 +941,7 @@ def _check_tacocat(dataset: DatasetView, collector: _Collector, *, check_data: b
                 collector.error("sources", "every partition needs a non-negative sample count")
             elif sources.get("samples") != sum(counts):
                 collector.error("sources", "taco:sources.samples does not match its partitions")
-            sample_table = dataset.tables.get(SAMPLE_LEVEL)
+            sample_table = dataset.tables.get(SAMPLES_LEVEL)
             if sample_table is not None and SOURCE_FILE in sample_table.column_names:
                 actual = Counter(sample_table.column(SOURCE_FILE).to_pylist())
                 expected = {item["file"]: item["samples"] for item in partitions if "file" in item}
@@ -1049,9 +1075,9 @@ def _check_partition_rows(
             collector.error("sources", f"{level}: the rows from {name!r} must be contiguous, in taco:sources order")
             continue
         shifts = {CURRENT_ID: start}
-        if level != SAMPLE_LEVEL:
+        if level != SAMPLES_LEVEL:
             folder = level_folder(level)
-            parent = SAMPLE_LEVEL if level == CHILDREN_LEVEL else contract.level_of_folder(folder[:-1])
+            parent = SAMPLES_LEVEL if level == SAMPLE_LEVEL else contract.level_of_folder(folder[:-1])
             shifts[PARENT_ID] = ranges.get(parent, (0, 0))[0]
         different = [
             column

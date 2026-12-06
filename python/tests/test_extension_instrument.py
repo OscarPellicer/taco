@@ -122,7 +122,7 @@ def test_the_group_survives_rewrites(tmp_path: Path) -> None:
     assert loaded.metadata["instrument"] == {key.partition(":")[2]: value for key, value in stored(path).items()}
     assert loaded.replace(title="Renamed").metadata["instrument"] == loaded.metadata["instrument"]
     exported = tmp_path / "subset"
-    taco.export(path, exported, sql="SELECT * FROM sample")
+    taco.export(path, exported, sql="SELECT * FROM samples")
     assert stored(exported) == stored(path)
     assert taco.validate(exported).ok
 

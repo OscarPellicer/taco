@@ -22,14 +22,14 @@ def check_dataset(dataset: DatasetView) -> list[tuple[str, str]]:
     levels = sorted(
         level
         for level, fields in document["taco:metadata"].items()
-        if level != "sample" and any(name.startswith("majortom:") for name in fields)
+        if level != "samples" and any(name.startswith("majortom:") for name in fields)
     )
     if levels:
-        issues.append(("extensions", f"majortom columns must be at the sample level, found at {levels}"))
+        issues.append(("extensions", f"majortom columns must be at the samples level, found at {levels}"))
     extra = document.get("majortom:extra")
     if isinstance(extra, dict):
         expected = {"majortom:code", *(f"majortom:{name}" for name in extra)}
-        stored = {name for name in document["taco:metadata"].get("sample", {}) if name.startswith("majortom:")}
+        stored = {name for name in document["taco:metadata"].get("samples", {}) if name.startswith("majortom:")}
         if stored != expected:
             issues.append(("extensions", f"majortom columns {sorted(stored)} do not match majortom:extra"))
     for name in ("majortom:latitude_range", "majortom:longitude_range"):
@@ -62,11 +62,11 @@ def _stored_row(offset: int, row: int) -> str:
 def _code_issues(dataset: DatasetView) -> list[tuple[str, str]]:
     """Compute the codes again from the stored centroids and parameters."""
     extension = _stored_extension(dataset.collection_json)
-    table = dataset.tables.get("sample")
+    table = dataset.tables.get("samples")
     if extension is None or table is None:
         return []
-    if extension.centroid not in dataset.contract.metadata["sample"]:
-        return [("extensions", f"majortom:centroid {extension.centroid!r} is not a field of the sample level")]
+    if extension.centroid not in dataset.contract.metadata["samples"]:
+        return [("extensions", f"majortom:centroid {extension.centroid!r} is not a field of the samples level")]
     # The schema checks report missing columns.
     names = [name for name, _ in extension._grids() if f"majortom:{name}" in table.column_names]
     if extension.centroid not in table.column_names or not names:
@@ -78,7 +78,7 @@ def _code_issues(dataset: DatasetView) -> list[tuple[str, str]]:
         try:
             expected = extension._grid_codes(batch.column(0).to_pylist(), partial(_stored_row, offset))
         except ValueError as exc:
-            return [("extensions", f"sample: {exc}")]
+            return [("extensions", f"samples: {exc}")]
         for position, name in enumerate(names, start=1):
             stored = batch.column(position).to_pylist()
             for row, (value, code) in enumerate(zip(stored, expected[name], strict=True)):
@@ -89,7 +89,7 @@ def _code_issues(dataset: DatasetView) -> list[tuple[str, str]]:
     return [
         (
             "extensions",
-            f"sample: majortom:{name} does not match the centroids and parameters on {count} rows "
+            f"samples: majortom:{name} does not match the centroids and parameters on {count} rows "
             f"(first row {row}: {value!r}, expected {code!r})",
         )
         for name, (count, row, value, code) in wrong.items()

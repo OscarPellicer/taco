@@ -30,10 +30,9 @@ COLLECTION_FILENAME = "COLLECTION.json"
 DATA_DIR = "DATA"
 METADATA_DIR = "METADATA"
 TACOCAT_DIR = ".tacocat"
-LEVEL_SEPARATOR = "__"
 
-# Windows forbids these in file names; TACO reserves ':' (namespaces) and
-# '__' (level separator) on top of that. '/' is the path separator.
+# Windows forbids these in file names; TACO reserves ':' for namespaces on
+# top of that. '/' is the path separator.
 _FORBIDDEN_IN_COMPONENT = frozenset('<>:"\\|?*[]')
 # Partition labels also replace apostrophes and non-ASCII characters.
 _UNSAFE_IN_STEM = re.compile(r'[<>:"\\|?*\[\]/]|[^\x20-\x7e]')
@@ -73,8 +72,6 @@ def validate_component(component: str, *, context: str, allow_glob: bool = False
     bad = sorted(set(component) & forbidden)
     if bad:
         raise ContractError(f"{context} component {component!r} contains forbidden characters {bad}")
-    if LEVEL_SEPARATOR in component:
-        raise ContractError(f"{context} component {component!r} must not contain '__'")
     if component.endswith((" ", ".")):
         raise ContractError(f"{context} component {component!r} must not end with a space or dot")
 
@@ -182,18 +179,18 @@ def validate_field_name(name: str, *, context: str) -> None:
         raise ContractError(f"{context} field name must be a non-empty string")
     if name.startswith("internal:"):
         raise ContractError(f"{context} field {name!r} uses the reserved 'internal:' prefix")
-    if LEVEL_SEPARATOR in name:
-        raise ContractError(f"{context} field {name!r} must not contain '__'")
     if "/" in name or "\x00" in name:
         raise ContractError(f"{context} field {name!r} contains forbidden characters")
 
 
 def level_to_filename(level: str) -> str:
-    return level.replace("/", LEVEL_SEPARATOR) + ".parquet"
+    """Return the file of a level below METADATA/: sample/before is sample/before.parquet."""
+    return level + ".parquet"
 
 
 def level_folder(level: str) -> tuple[str, ...]:
-    if level in {"sample", "children"}:
+    """Return the folder whose entries a level lists: () for samples and sample."""
+    if level in {"samples", "sample"}:
         return ()
     return tuple(level.split("/")[1:])
 

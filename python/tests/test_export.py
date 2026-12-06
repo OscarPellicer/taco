@@ -24,7 +24,7 @@ from taco.writer.export import _metadata_path
 from .datasets import CASES, DatasetCase, case_id
 from .test_writer_cases import data_files, write_case
 
-ALL_SAMPLES = "SELECT * FROM sample"
+ALL_SAMPLES = "SELECT * FROM samples"
 
 
 def assert_same_dataset(expected: DatasetView, actual: DatasetView) -> None:
@@ -117,7 +117,7 @@ def test_export_subset_matches_direct_write(
     result = taco.export(
         archive,
         output,
-        sql="SELECT * FROM sample WHERE \"info:split\" = 'val'",
+        sql="SELECT * FROM samples WHERE \"info:split\" = 'val'",
         id="tiny-change-val",
         description="Validation samples",
     )
@@ -140,7 +140,7 @@ def test_export_subset_to_zip(archive: Path, tmp_path: Path) -> None:
 
     dataset = open_view(output)
     assert taco.validate(output).ok
-    assert dataset.level("sample").column("info:cloud_cover").to_pylist() == [10.5, 21.0]
+    assert dataset.level("samples").column("info:cloud_cover").to_pylist() == [10.5, 21.0]
     with zipfile.ZipFile(output) as archive_file:
         assert archive_file.read("DATA/0/mask.tif") == b"1:mask.tif"
         assert archive_file.read("DATA/1/extra1.png") == b"2:extra1.png"
@@ -161,7 +161,7 @@ def test_export_selects_complete_samples_from_child_rows(
     exported = taco.export(
         result.path,
         output,
-        sql='SELECT * FROM "children/after" WHERE "file:resolution" >= 22',
+        sql='SELECT * FROM "sample/after" WHERE "file:resolution" >= 22',
     )
 
     assert exported.samples == 2
@@ -188,13 +188,13 @@ def test_export_tacocat(tmp_path: Path, collection: taco.Collection, make_sample
     taco.export(
         catalog,
         train,
-        sql="SELECT * FROM sample WHERE \"info:split\" = 'train'",
+        sql="SELECT * FROM samples WHERE \"info:split\" = 'train'",
         id="tiny-change-train",
         description="Training samples",
     )
     dataset = open_view(train)
     assert taco.validate(train).ok
-    assert dataset.level("sample").column("info:cloud_cover").to_pylist() == [0.0, 21.0]
+    assert dataset.level("samples").column("info:cloud_cover").to_pylist() == [0.0, 21.0]
     with zipfile.ZipFile(train) as archive_file:
         assert archive_file.read("DATA/1/mask.tif") == b"2:mask.tif"
 
@@ -218,7 +218,7 @@ def test_export_tacocat_indexes_only_selected_samples(
     result = taco.export(
         catalog,
         tmp_path / "selected.zip",
-        sql='SELECT * FROM sample WHERE "internal:current_id" = 2',
+        sql='SELECT * FROM samples WHERE "internal:current_id" = 2',
     )
 
     assert result.samples == 1
@@ -275,7 +275,7 @@ def test_collection_fields_are_inherited_unless_given(archive: Path, tmp_path: P
     with pytest.raises(ValueError, match="keeps the contract"):
         taco.export(archive, tmp_path / "bad.zip", sql=ALL_SAMPLES, contract=source.contract)
     with pytest.raises(WriterError, match="without samples"):
-        taco.export(archive, tmp_path / "none.zip", sql="SELECT * FROM sample LIMIT 0", id="tiny-change-none")
+        taco.export(archive, tmp_path / "none.zip", sql="SELECT * FROM samples LIMIT 0", id="tiny-change-none")
     assert not (tmp_path / "none.zip").exists()
 
 
@@ -292,7 +292,7 @@ def test_export_sql_must_preserve_sample_index(archive: Path, tmp_path: Path) ->
     with pytest.raises(TypeError, match="required keyword-only argument: 'sql'"):
         taco.export(archive, tmp_path / "bad.zip")  # type: ignore[call-arg]
     with pytest.raises(ValueError, match="taco:sample_index"):
-        taco.export(archive, tmp_path / "bad.zip", sql="SELECT id FROM sample")
+        taco.export(archive, tmp_path / "bad.zip", sql="SELECT id FROM samples")
     for value in ("'1'", "1.5", "1.0::DOUBLE", "true"):
         with pytest.raises(ValueError, match="integer taco:sample_index"):
             taco.export(archive, tmp_path / "bad.zip", sql=f'SELECT {value} AS "taco:sample_index"')
@@ -306,7 +306,7 @@ def test_export_ignores_indices_that_do_not_belong_to_the_source(
         catalog = writer.run().path
     queries = {
         # A UBIGINT plus an integer is a HUGEINT, which arrives as a Decimal.
-        'SELECT "taco:sample_index" + 100 AS "taco:sample_index" FROM sample UNION ALL SELECT 2': ["s2"],
+        'SELECT "taco:sample_index" + 100 AS "taco:sample_index" FROM samples UNION ALL SELECT 2': ["s2"],
         'SELECT -1 AS "taco:sample_index" UNION ALL SELECT NULL UNION ALL SELECT 2': ["s2"],
         'SELECT 18446744073709551616 AS "taco:sample_index" UNION ALL SELECT 3 UNION ALL SELECT 1': ["s1", "s3"],
         'SELECT 2.0 AS "taco:sample_index"': ["s2"],
@@ -316,7 +316,7 @@ def test_export_ignores_indices_that_do_not_belong_to_the_source(
             output = tmp_path / "selected.zip"
             result = taco.export(source, output, sql=sql, overwrite=True)
             assert result.samples == len(expected)
-            assert open_view(output).level("sample").column("id").to_pylist() == expected
+            assert open_view(output).level("samples").column("id").to_pylist() == expected
         with pytest.raises(WriterError, match="without samples"):
             taco.export(source, tmp_path / "none.zip", sql='SELECT NULL AS "taco:sample_index"')
 
@@ -327,14 +327,14 @@ def test_export_intersects_and_deduplicates_sql_results(archive: Path, tmp_path:
         archive,
         output,
         sql=(
-            'SELECT "taco:sample_index" FROM sample WHERE "internal:current_id" = 1 '
-            'UNION ALL SELECT "taco:sample_index" FROM sample WHERE "internal:current_id" = 1 '
+            'SELECT "taco:sample_index" FROM samples WHERE "internal:current_id" = 1 '
+            'UNION ALL SELECT "taco:sample_index" FROM samples WHERE "internal:current_id" = 1 '
             "UNION ALL SELECT 999::UBIGINT"
         ),
     )
 
     assert result.samples == 1
-    assert open_view(output).level("sample").column("id").to_pylist() == ["s1"]
+    assert open_view(output).level("samples").column("id").to_pylist() == ["s1"]
 
 
 def test_export_reuses_an_open_dataset(archive: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -499,7 +499,7 @@ def test_export_remote_subsets(tmp_path: Path) -> None:
     test_split = taco.export(
         catalog,
         tmp_path / "test",
-        sql="SELECT * FROM sample WHERE \"split:split\" = 'test'",
+        sql="SELECT * FROM samples WHERE \"split:split\" = 'test'",
         id="change-detection-test",
         description="Test samples",
     )

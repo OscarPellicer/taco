@@ -12,7 +12,7 @@ if TYPE_CHECKING:  # pragma: no cover - typing only
 
 def check_dataset(dataset: DatasetView) -> list[tuple[str, str]]:
     """Validate stored splits and their collection counts."""
-    table = dataset.tables.get("sample")
+    table = dataset.tables.get("samples")
     if table is None or "split:split" not in table.column_names:
         return []
     issues: list[tuple[str, str]] = []
@@ -22,7 +22,7 @@ def check_dataset(dataset: DatasetView) -> list[tuple[str, str]]:
         issues.append(
             (
                 "extensions",
-                f"sample: split:split has {len(rows)} values outside {list(PARTITIONS)} "
+                f"samples: split:split has {len(rows)} values outside {list(PARTITIONS)} "
                 f"(first row {rows[0]}: {values[rows[0]]!r})",
             )
         )

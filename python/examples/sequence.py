@@ -15,7 +15,7 @@ def encode(array: np.ndarray) -> bytes:
 contract = taco.Contract(
     structure=["image*[2,5].npy"],
     metadata=[
-        taco.Level("sample", split=Split),
+        taco.Level("samples", split=Split),
     ],
 )
 collection = taco.Collection(

@@ -51,7 +51,7 @@ def test_collection_accepts_a_third_party_extension(tmp_path: Path) -> None:
 
     identifier = "https://example.com/quality/v1.0.0/schema.json"
     collection = taco.Collection(
-        contract=taco.Contract(structure=["a.bin"], metadata=[taco.Level("sample", quality=Quality)]),
+        contract=taco.Contract(structure=["a.bin"], metadata=[taco.Level("samples", quality=Quality)]),
         id="quality",
         description="Quality scores",
         licenses=["MIT"],
@@ -143,15 +143,15 @@ def test_an_unknown_extension_is_only_a_warning(folder_dataset: Path) -> None:
         (lambda data: data.update({"majortom:latitude_range": [10, -10]}), "latitude_range must increase"),
         (lambda data: data.update({"majortom:longitude_range": [0, 0]}), "longitude_range must increase"),
         (
-            lambda data: data["taco:metadata"]["children"].update(
-                {"majortom:code": data["taco:metadata"]["sample"]["majortom:code"]}
+            lambda data: data["taco:metadata"]["sample"].update(
+                {"majortom:code": data["taco:metadata"]["samples"]["majortom:code"]}
             ),
-            "majortom columns must be at the sample level, found at ['children']",
+            "majortom columns must be at the samples level, found at ['sample']",
         ),
         # The stored codes are computed again from these parameters.
         (
             lambda data: data.update({"majortom:dist_km": 50}),
-            "sample: majortom:code does not match the centroids and parameters on 4 rows (first row 0: 'MT100km_",
+            "samples: majortom:code does not match the centroids and parameters on 4 rows (first row 0: 'MT100km_",
         ),
         (lambda data: data.update({"majortom:sep": "-"}), "expected 'MT100km-"),
         (
@@ -160,7 +160,7 @@ def test_an_unknown_extension_is_only_a_warning(folder_dataset: Path) -> None:
         ),
         (
             lambda data: data.update({"majortom:centroid": "spatial:centroid"}),
-            "majortom:centroid 'spatial:centroid' is not a field of the sample level",
+            "majortom:centroid 'spatial:centroid' is not a field of the samples level",
         ),
     ],
 )
@@ -172,7 +172,7 @@ def test_majortom_collection_fields_are_checked(
 
 
 def test_stored_majortom_codes_are_checked(folder_dataset: Path) -> None:
-    path = folder_dataset / "METADATA" / "sample.parquet"
+    path = folder_dataset / "METADATA" / "samples.parquet"
     table = pq.read_table(path)
     index = table.schema.get_field_index("majortom:code")
     codes = table.column(index).to_pylist()
@@ -197,7 +197,7 @@ def test_every_schema_violation_is_reported_up_to_a_limit(folder_dataset: Path) 
 def test_one_profile_class_describes_folders_and_files(tmp_path: Path) -> None:
     contract = taco.Contract(
         structure=["x/y.tif", "z.tif"],
-        metadata=[taco.Level("children", stac=taco.extensions.sample.stac.STAC | None)],
+        metadata=[taco.Level("sample", stac=taco.extensions.sample.stac.STAC | None)],
     )
     collection = taco.Collection(contract=contract, id="rows", description="Rows", licenses=["MIT"], providers=["me"])
     grid = taco.extensions.sample.stac.STAC(
@@ -219,7 +219,7 @@ def test_one_profile_class_describes_folders_and_files(tmp_path: Path) -> None:
             )
         )
         writer.run()
-    centroids = pq.read_table(path / "METADATA" / "children.parquet").column("stac:centroid").to_pylist()
+    centroids = pq.read_table(path / "METADATA" / "sample.parquet").column("stac:centroid").to_pylist()
     assert centroids[0] == centroids[1] is not None
     assert taco.validate(path).ok
 
@@ -229,15 +229,15 @@ def test_extra_fields_in_a_profile_namespace_are_rejected() -> None:
         cloud_cover: float
 
     with pytest.raises(ContractError, match="does not define \\['cloud_cover'\\]"):
-        taco.Contract(structure=["a.tif"], metadata=[taco.Level("sample", stac=CloudSTAC)])
+        taco.Contract(structure=["a.tif"], metadata=[taco.Level("samples", stac=CloudSTAC)])
 
 
 def test_extra_fields_in_a_profile_mapping_are_rejected() -> None:
     contract = taco.Contract(
-        structure=["a.tif"], metadata=[taco.Level("sample", stac=taco.extensions.sample.stac.STAC)]
+        structure=["a.tif"], metadata=[taco.Level("samples", stac=taco.extensions.sample.stac.STAC)]
     )
     metadata = contract.to_dict()["taco:metadata"]
-    metadata["sample"]["stac:cloud_cover"] = {"type": "double", "nullable": True, "description": ""}
+    metadata["samples"]["stac:cloud_cover"] = {"type": "double", "nullable": True, "description": ""}
     with pytest.raises(ContractError, match="does not define"):
         taco.Contract(structure=["a.tif"], metadata=metadata)
 
@@ -276,7 +276,7 @@ def test_export_and_consolidation_keep_the_list(
     tmp_path: Path, collection: taco.Collection, make_sample, folder_dataset: Path
 ) -> None:
     exported = tmp_path / "subset.zip"
-    taco.export(folder_dataset, exported, sql="SELECT * FROM sample WHERE id = 's0'")
+    taco.export(folder_dataset, exported, sql="SELECT * FROM samples WHERE id = 's0'")
     assert taco.open_dataset(exported).collection.extensions == (MAJORTOM, STAC)
 
     with taco.open_writer(collection, tmp_path / "parts.zip", partition_size=1) as writer:
@@ -294,7 +294,7 @@ def test_a_user_model_cannot_take_an_owned_namespace(namespace: str) -> None:
 
     for value in (Grid, Grid | None):
         with pytest.raises(ContractError, match=f"{namespace!r} is reserved for the"):
-            taco.Level("sample", **{namespace: value})
+            taco.Level("samples", **{namespace: value})
 
 
 def test_a_user_extension_cannot_take_an_owned_namespace() -> None:
@@ -312,15 +312,15 @@ def test_a_user_extension_cannot_take_an_owned_namespace() -> None:
             return {"code": ["x"] * len(context.assets)}
 
     with pytest.raises(ContractError, match="'majortom' is reserved for the majortom extension"):
-        taco.Level("sample", majortom=Code())
-    assert taco.Level("sample", code=Code()).groups
+        taco.Level("samples", majortom=Code())
+    assert taco.Level("samples", code=Code()).groups
 
 
 def split_collection() -> taco.Collection:
     from taco.extensions.sample.split import Split
 
     return taco.Collection(
-        contract=taco.Contract(structure=["a.bin"], metadata=[taco.Level("sample", split=Split)]),
+        contract=taco.Contract(structure=["a.bin"], metadata=[taco.Level("samples", split=Split)]),
         id="splits",
         description="Splits",
         licenses=["MIT"],
@@ -343,7 +343,7 @@ def test_split_writes_validates_and_partitions(tmp_path: Path) -> None:
     from taco.extensions.sample.split import Split
 
     path = split_dataset(tmp_path)
-    assert taco.open_dataset(path).collection.extensions == (f"{BASE}/split/v1.0.0/schema.json",)
+    assert taco.open_dataset(path).collection.extensions == (f"{BASE}/split/v2.0.0/schema.json",)
     assert taco.validate(path).ok
     with pytest.raises(ValueError, match="validation"):
         Split(split="val")  # type: ignore[arg-type]
@@ -356,7 +356,7 @@ def test_split_writes_validates_and_partitions(tmp_path: Path) -> None:
 
 def test_a_stored_split_outside_the_four_values_is_reported(tmp_path: Path) -> None:
     path = split_dataset(tmp_path)
-    parquet = path / "METADATA" / "sample.parquet"
+    parquet = path / "METADATA" / "samples.parquet"
     table = pq.read_table(parquet)
     values = ["val", *table.column("split:split").to_pylist()[1:]]
     index = table.schema.get_field_index("split:split")
@@ -382,7 +382,7 @@ def test_split_counts_follow_every_write(tmp_path: Path) -> None:
     assert counts(path) == {"train": 3, "validation": 1, "test": 1, "excluded": 1}
 
     exported = tmp_path / "train"
-    taco.export(path, exported, sql="SELECT * FROM sample WHERE \"split:split\" = 'train'")
+    taco.export(path, exported, sql="SELECT * FROM samples WHERE \"split:split\" = 'train'")
     assert counts(exported) == {"train": 3, "validation": 0, "test": 0, "excluded": 0}
 
     with taco.open_writer(split_collection(), tmp_path / "parts.zip", partition_by="split:split") as writer:
@@ -443,7 +443,7 @@ def test_consolidate_rejects_a_custom_summary_that_differs(tmp_path: Path) -> No
         value: int
 
     collection = taco.Collection(
-        contract=taco.Contract(structure=["a.bin"], metadata=[taco.Level("sample", note=Note)]),
+        contract=taco.Contract(structure=["a.bin"], metadata=[taco.Level("samples", note=Note)]),
         id="notes",
         description="Notes",
         licenses=["MIT"],

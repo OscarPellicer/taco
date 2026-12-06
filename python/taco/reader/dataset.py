@@ -1,10 +1,11 @@
 from __future__ import annotations
 
+import os
 from collections.abc import Sequence
 
 import pyarrow as pa
 
-from ..contract.contract import CHILDREN_LEVEL, Contract
+from ..contract.contract import SAMPLE_LEVEL, Contract
 from ..contract.naming import SAMPLE_INDEX, rumi_file_field
 from ..contract.structure import Leaf
 from ..errors import ContainerError
@@ -29,7 +30,7 @@ def _wide_columns(contract: Contract, leaf: Leaf) -> list[tuple[str, str]]:
     # can pair the header and statistics with the asset they describe.
     name = _output_name(leaf.declaration, variable=leaf.variable)
     columns = [("taco:location", f"{name}::location")]
-    level = "/".join((CHILDREN_LEVEL, *leaf.folder))
+    level = "/".join((SAMPLE_LEVEL, *leaf.folder))
     for field, spec in contract.metadata.get(level, {}).items():
         suffix = rumi_file_field(field)
         if suffix is not None and (spec.files is None or leaf.declaration in spec.files):
@@ -39,9 +40,10 @@ def _wide_columns(contract: Contract, leaf: Leaf) -> list[tuple[str, str]]:
 
 class Dataset:
     def __init__(self, source: Source) -> None:
-        self._opened = tuple(native.open_all(source_list(source)))
+        given = source_list(source)
+        self._opened = tuple(native.open_all(given))
         self.sources = tuple(location(dataset.source) for dataset in self._opened)
-        self.collection = merge_collections(self._opened)
+        self.collection = merge_collections(self._opened, os.fspath(given[0]) if given else None)
 
     @property
     def contract(self) -> Contract:

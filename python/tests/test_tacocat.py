@@ -52,7 +52,7 @@ def test_consolidate(tmp_path: Path, collection: taco.Collection, make_sample) -
         (-76.125, -12.125, -73.875, -11.625),
         ("2024-01-01T00:00:00Z", "2024-01-03T00:00:00Z"),
     )
-    table = dataset.level("sample")
+    table = dataset.level("samples")
     assert table.column("internal:current_id").to_pylist() == [0, 1, 2]
     assert table.column("internal:source_file").to_pylist() == ["a.zip", "a.zip", "b.zip"]
     assert taco.validate(output).ok
@@ -92,7 +92,7 @@ def test_open_partitions(tmp_path: Path, collection: taco.Collection, make_sampl
     }
     assert dataset.sql('SELECT * FROM dataset WHERE "taco:sample_index" = 0').num_rows == 1
     assert dataset.sql('SELECT * FROM dataset ORDER BY "taco:sample_index"').equals(wide)
-    raw = dataset.sql("SELECT * FROM sample")
+    raw = dataset.sql("SELECT * FROM samples")
     assert raw.num_rows == 3
     assert set(raw.column("source_file").to_pylist()) == {"a.zip", "b.zip"}
     for row in wide.to_pylist():
@@ -104,8 +104,8 @@ def test_consolidate_preserves_schema_metadata(tmp_path: Path, collection: taco.
         build(tmp_path / "a.zip", collection, [make_sample(0)]),
         build(tmp_path / "b.zip", collection, [make_sample(1)]),
     ]
-    table = open_view(taco.consolidate(parts)).level("sample")
-    assert table.schema.metadata == {b"taco:level": b"sample"}
+    table = open_view(taco.consolidate(parts)).level("samples")
+    assert table.schema.metadata == {b"taco:level": b"samples"}
     assert table.schema.field("info:split").metadata == {b"description": b"Dataset split"}
 
 
@@ -220,7 +220,7 @@ def test_consolidate_takes_columns_by_name(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, reorder: Callable[[list[str]], list[str]]
 ) -> None:
     collection = taco.Collection(
-        contract=taco.Contract(structure=["a.bin"], metadata=[taco.Level("sample", place=Place)]),
+        contract=taco.Contract(structure=["a.bin"], metadata=[taco.Level("samples", place=Place)]),
         id="places",
         description="Places",
         licenses=["MIT"],
@@ -236,12 +236,12 @@ def test_consolidate_takes_columns_by_name(
 
     def reordered(self: DatasetView, level: str) -> pa.Table:
         table = stored(self, level)
-        return table.select(reorder(table.column_names)) if level == "sample" else table
+        return table.select(reorder(table.column_names)) if level == "samples" else table
 
     monkeypatch.setattr(DatasetView, "level", reordered)
     output = taco.consolidate(parts, tmp_path, name="places")
     monkeypatch.undo()
 
-    table = open_view(output).level("sample")
+    table = open_view(output).level("samples")
     assert table.column("place:region").to_pylist() == [region for region, _ in places]
     assert table.column("place:city").to_pylist() == [city for _, city in places]

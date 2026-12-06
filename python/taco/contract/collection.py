@@ -12,10 +12,16 @@ from typing import Any
 
 from ..errors import CollectionError, ContractError
 from .contract import Contract
-from .extension_registry import BUILTINS, OWNERS, declared, unbundled, used_namespaces
+from .extension_registry import BUILTINS, LEGACY, OWNERS, declared, unbundled, upgraded, used_namespaces
 from .schema import validate_qualified_field
 
-TACO_VERSION = "3.0.0"
+TACO_VERSION = "4.0.0"
+# Read until taco 1.0.0 (SPEC 1.2). Writing and appending need TACO_VERSION.
+LEGACY_TACO_VERSION = "3.0.0"
+LEGACY_MESSAGE = (
+    "TACO 3.0.0 datasets can be read until taco 1.0.0 but not written, appended to, "
+    "validated or consolidated; convert one with taco.export(source, output, sql='SELECT * FROM samples')"
+)
 KNOWN_TASKS = frozenset(
     {
         "regression",
@@ -433,6 +439,9 @@ class Collection:
     sources: dict[str, Any] | None
     extensions: tuple[str, ...]
     metadata: dict[str, dict[str, Any]]
+    # The TACO version of COLLECTION.json. Only a collection read from a 3.0.0
+    # dataset has LEGACY_TACO_VERSION; replace() returns one with TACO_VERSION.
+    version: str
 
     def __init__(
         self,
@@ -484,6 +493,7 @@ class Collection:
     def _initialize(self, parameters: Mapping[str, Any], groups: Mapping[str, Any]) -> None:
         for name in _PARAMETERS:
             object.__setattr__(self, name, parameters[name])
+        object.__setattr__(self, "version", parameters.get("version", TACO_VERSION))
         metadata = {
             namespace: _group_values(namespace, value) for namespace, value in groups.items() if value is not None
         }
@@ -492,6 +502,13 @@ class Collection:
         if len(set(extensions)) != len(extensions):
             raise CollectionError("taco:extensions must not repeat an identifier")
         object.__setattr__(self, "extensions", extensions)
+        if self.version == TACO_VERSION:
+            legacy = sorted(set(extensions).intersection(LEGACY))
+            if legacy:
+                raise CollectionError(
+                    f"taco:extensions lists {legacy}, which only TACO {LEGACY_TACO_VERSION} datasets use; "
+                    f"use {sorted(LEGACY[identifier] for identifier in legacy)}"
+                )
 
         if not isinstance(self.contract, Contract):
             raise CollectionError("contract must be a Contract")
@@ -550,6 +567,16 @@ class Collection:
         if "metadata" in changes:
             raise CollectionError("replace collection metadata by group, such as poi=..., instead of metadata=")
         parameters = {name: getattr(self, name) for name in _PARAMETERS}
+        # Every collection a writer receives is a 4.0.0 collection.
+        parameters["extensions"] = tuple(upgraded(self.extensions))
+        if self.version != TACO_VERSION:
+            # 3.0.0 had no folder limits, so check the contract as a 4.0.0 one.
+            try:
+                parameters["contract"] = Contract.from_dict(self.contract.to_dict())
+            except ContractError as exc:
+                raise CollectionError(
+                    f"this TACO {self.version} contract is not valid in {TACO_VERSION}: {exc}"
+                ) from exc
         groups: dict[str, Any] = dict(self.metadata)
         if "contract" in changes:
             parameters["extensions"] = ()
@@ -576,7 +603,7 @@ class Collection:
     def to_dict(self) -> dict[str, Any]:
         """Return an independent copy of the collection as JSON values."""
         data: dict[str, Any] = {
-            "taco:version": TACO_VERSION,
+            "taco:version": self.version,
             "id": self.id,
             "description": self.description,
             "licenses": list(self.licenses),
@@ -605,7 +632,9 @@ class Collection:
         return json.dumps(self.to_dict(), ensure_ascii=False, indent=2, allow_nan=False) + "\n"
 
     @classmethod
-    def from_dict(cls, data: Mapping[str, Any]) -> Collection:
+    def from_dict(cls, data: Mapping[str, Any], *, upgraded: bool = False) -> Collection:
+        """Read COLLECTION.json. ``upgraded`` accepts a TACO 3.0.0 collection whose
+        levels the core has renamed to those of 4.0.0, as the reader does."""
         if not isinstance(data, Mapping):
             raise CollectionError("COLLECTION.json must be an object")
         # Also reject non-finite values and lone surrogates in direct mappings.
@@ -625,7 +654,10 @@ class Collection:
         missing = [key for key in required if key not in data]
         if missing:
             raise CollectionError(f"COLLECTION.json is missing required fields {missing}")
-        if data["taco:version"] != TACO_VERSION:
+        version = data["taco:version"]
+        if version == LEGACY_TACO_VERSION and not upgraded:
+            raise CollectionError(LEGACY_MESSAGE)
+        if version not in {TACO_VERSION, LEGACY_TACO_VERSION}:
             raise CollectionError(f"taco:version must be {TACO_VERSION}")
         providers = data["providers"]
         if not isinstance(providers, list) or not all(isinstance(value, Mapping) for value in providers):
@@ -649,7 +681,7 @@ class Collection:
             namespace, _, name = key.partition(":")
             groups.setdefault(namespace, {})[name] = value
         parameters = {
-            "contract": Contract.from_dict(data),
+            "contract": Contract.from_dict(data, legacy=version == LEGACY_TACO_VERSION),
             "id": data["id"],
             "description": data["description"],
             "licenses": data["licenses"],
@@ -661,6 +693,7 @@ class Collection:
             "extent": data.get("extent"),
             "sources": data.get("taco:sources"),
             "extensions": data.get("taco:extensions"),
+            "version": version,
         }
         return cls._from_parts(parameters, groups)
 
@@ -669,4 +702,13 @@ class Collection:
         return cls.from_dict(parse_collection_json(text))
 
 
-__all__ = ["KNOWN_TASKS", "TACO_VERSION", "Collection", "Curator", "Extent", "Provider"]
+__all__ = [
+    "KNOWN_TASKS",
+    "LEGACY_MESSAGE",
+    "LEGACY_TACO_VERSION",
+    "TACO_VERSION",
+    "Collection",
+    "Curator",
+    "Extent",
+    "Provider",
+]

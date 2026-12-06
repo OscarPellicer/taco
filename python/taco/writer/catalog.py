@@ -16,7 +16,7 @@ import pyarrow.parquet as pq
 from ..container.parquet import parquet_writer_options
 from ..container.publish import publish_many
 from ..container.view import DatasetView, open_view
-from ..contract.contract import CHILDREN_LEVEL, SAMPLE_ID, SAMPLE_LEVEL
+from ..contract.contract import SAMPLE_ID, SAMPLE_LEVEL, SAMPLES_LEVEL
 from ..contract.naming import (
     COLLECTION_FILENAME,
     CURRENT_ID,
@@ -164,6 +164,7 @@ def consolidate(
             def writer_for(level: str, sample: pa.Table | None) -> pq.ParquetWriter:
                 if level not in writers:
                     schema = output_schemas[level]
+                    (build / level_to_filename(level)).parent.mkdir(parents=True, exist_ok=True)
                     options = parquet_writer_options(parquet_options, schema, sample, hints[level])
                     writers[level] = stack.enter_context(
                         pq.ParquetWriter(build / level_to_filename(level), schema, **options)
@@ -177,7 +178,7 @@ def consolidate(
                     summary_values[name].append(dataset.collection_json.get(name))
                 source_entry = _source_entry(dataset, source_name)
                 sources.append(source_entry)
-                sample_table = dataset.level(SAMPLE_LEVEL)
+                sample_table = dataset.level(SAMPLES_LEVEL)
                 if SAMPLE_ID not in sample_table.column_names:
                     raise ConsolidationError(f"partition {path.name} has no sample id column")
                 ids = sample_table.column(SAMPLE_ID).to_pylist()
@@ -197,10 +198,10 @@ def consolidate(
                         table.column(CURRENT_ID), pa.scalar(partition_offsets[level], pa.uint64())
                     )
                     table = table.set_column(table.schema.get_field_index(CURRENT_ID), CURRENT_ID, current)
-                    if level != SAMPLE_LEVEL:
+                    if level != SAMPLES_LEVEL:
                         folder = level_folder(level)
                         parent = (
-                            SAMPLE_LEVEL if level == CHILDREN_LEVEL else reference.contract.level_of_folder(folder[:-1])
+                            SAMPLES_LEVEL if level == SAMPLE_LEVEL else reference.contract.level_of_folder(folder[:-1])
                         )
                         parent_ids = cast(Any, pc).add(
                             table.column(PARENT_ID), pa.scalar(partition_offsets[parent], pa.uint64())

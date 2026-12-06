@@ -102,7 +102,7 @@ def test_scientific_reads_back_into_the_model(tmp_path: Path) -> None:
 def test_export_keeps_scientific(tmp_path: Path) -> None:
     path = write(tmp_path, Scientific(publications=[PAPER]))
     exported = tmp_path / "subset"
-    taco.export(path, exported, sql="SELECT * FROM sample")
+    taco.export(path, exported, sql="SELECT * FROM samples")
     assert document(exported)["scientific:publications"] == document(path)["scientific:publications"]
     assert taco.validate(exported).ok
 

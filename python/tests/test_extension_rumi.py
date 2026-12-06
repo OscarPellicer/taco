@@ -47,12 +47,12 @@ def write_fake_rumi(
     fake_rumi(monkeypatch, array)
     contract = taco.Contract(
         structure=["data.rumi"],
-        metadata=[taco.Level("sample", rumi=taco.extensions.sample.rumi.Rumi(stats=stats))],
+        metadata=[taco.Level("samples", rumi=taco.extensions.sample.rumi.Rumi(stats=stats))],
     )
     with taco.open_writer(collection(contract), tmp_path / "dataset") as writer:
         writer.add(taco.Sample(id="u10", assets=taco.Asset(source, path="data.rumi")))
         writer.run()
-    return open_view(tmp_path / "dataset").level("sample").to_pylist()[0]
+    return open_view(tmp_path / "dataset").level("samples").to_pylist()[0]
 
 
 IMAGE = np.array([[[1, 2], [3, np.nan]], [[5, 5], [5, 5]]], dtype=np.float32)
@@ -69,9 +69,9 @@ CUBE = np.array(
 def test_rumi_stats_contract_matches_the_spec() -> None:
     contract = taco.Contract(
         structure=["data.rumi"],
-        metadata=[taco.Level("sample", rumi=taco.extensions.sample.rumi.Rumi(stats=True))],
+        metadata=[taco.Level("samples", rumi=taco.extensions.sample.rumi.Rumi(stats=True))],
     )
-    fields = contract.metadata["sample"]
+    fields = contract.metadata["samples"]
     assert list(fields) == [
         "rumi:header",
         "rumi:minimum",
@@ -88,16 +88,16 @@ def test_rumi_stats_contract_matches_the_spec() -> None:
 
 def test_rumi_named_statistics_become_columns_in_order() -> None:
     rumi = taco.extensions.sample.rumi.Rumi(stats=["p98_t0_b3", "mean", "stddev_b10", "minimum_t2"])
-    contract = taco.Contract(structure=["data.rumi"], metadata=[taco.Level("sample", rumi=rumi)])
+    contract = taco.Contract(structure=["data.rumi"], metadata=[taco.Level("samples", rumi=rumi)])
     assert rumi.stats == ("p98_t0_b3", "mean", "stddev_b10", "minimum_t2")
-    assert list(contract.metadata["sample"]) == [
+    assert list(contract.metadata["samples"]) == [
         "rumi:header",
         "rumi:p98_t0_b3",
         "rumi:mean",
         "rumi:stddev_b10",
         "rumi:minimum_t2",
     ]
-    descriptions = {name: field.description for name, field in contract.metadata["sample"].items()}
+    descriptions = {name: field.description for name, field in contract.metadata["samples"].items()}
     assert descriptions["rumi:p98_t0_b3"] == "98th percentile of the valid values in band 3 at time step 0"
     assert descriptions["rumi:stddev_b10"] == "Population standard deviation of the valid values in band 10"
     assert descriptions["rumi:minimum_t2"] == "Minimum of the valid values at time step 2"
@@ -119,7 +119,7 @@ def test_rumi_can_select_statistics_per_file() -> None:
         structure=["scene/image.rumi", "scene/cube.rumi"],
         metadata=[
             taco.Level(
-                "children/scene",
+                "sample/scene",
                 rumi=taco.extensions.sample.rumi.Rumi(
                     stats={
                         "scene/image.rumi": ["mean", "p98"],
@@ -129,13 +129,13 @@ def test_rumi_can_select_statistics_per_file() -> None:
             )
         ],
     )
-    fields = contract.metadata["children/scene"]
+    fields = contract.metadata["sample/scene"]
     assert fields["rumi:mean"].files == ("scene/image.rumi",)
     assert fields["rumi:p98"].files == ("scene/image.rumi",)
     assert fields["rumi:mean_t0"].files == ("scene/cube.rumi",)
     assert fields["rumi:p98_t0_b3"].files == ("scene/cube.rumi",)
     assert fields["rumi:header"].files is None
-    assert contract.to_dict()["taco:metadata"]["children/scene"]["rumi:mean"]["files"] == ["scene/image.rumi"]
+    assert contract.to_dict()["taco:metadata"]["sample/scene"]["rumi:mean"]["files"] == ["scene/image.rumi"]
 
 
 def test_rumi_per_file_selection_validates_the_contract() -> None:
@@ -157,7 +157,7 @@ def test_rumi_per_file_selection_validates_the_contract() -> None:
                 structure=["scene/data.rumi", "other/data.rumi"],
                 metadata=[
                     taco.Level(
-                        "children/scene",
+                        "sample/scene",
                         rumi=taco.extensions.sample.rumi.Rumi(stats=selected),
                     )
                 ],
@@ -199,7 +199,7 @@ def test_rumi_file_scopes_are_validated(name: str, files: object, message: str) 
         "files": files,
     }
     with pytest.raises(ContractError, match=message):
-        taco.Contract(structure=["data.rumi"], metadata={"children": {name: declaration}})
+        taco.Contract(structure=["data.rumi"], metadata={"sample": {name: declaration}})
 
 
 @pytest.mark.parametrize("name", ["avg", "Mean", "mean_b01", "mean_b", "mean_b3_t0", "mean_t0_", "p25", "valid_count"])
@@ -344,12 +344,12 @@ def test_rumi_header_only_does_not_decode(tmp_path: Path, monkeypatch: pytest.Mo
     monkeypatch.setitem(sys.modules, "rumi", fake)
     contract = taco.Contract(
         structure=["data.rumi"],
-        metadata=[taco.Level("sample", rumi=taco.extensions.sample.rumi.Rumi())],
+        metadata=[taco.Level("samples", rumi=taco.extensions.sample.rumi.Rumi())],
     )
     with taco.open_writer(collection(contract), tmp_path / "dataset") as writer:
         writer.add(taco.Sample(id="u11", assets=taco.Asset(source, path="data.rumi")))
         writer.run()
-    row = open_view(tmp_path / "dataset").level("sample").to_pylist()[0]
+    row = open_view(tmp_path / "dataset").level("samples").to_pylist()[0]
     assert row["rumi:header"] == b"header-only"
     assert [name for name in row if name.startswith("rumi:")] == ["rumi:header"]
 
@@ -360,9 +360,9 @@ def test_rumi_extension_can_store_stats_without_the_header(tmp_path: Path, monke
     fake_rumi(monkeypatch, np.ones((1, 2, 2), dtype=np.int16))
     contract = taco.Contract(
         structure=["data.rumi"],
-        metadata=[taco.Level("sample", rumi=taco.extensions.sample.rumi.Rumi(header=False, stats=True))],
+        metadata=[taco.Level("samples", rumi=taco.extensions.sample.rumi.Rumi(header=False, stats=True))],
     )
-    assert "rumi:header" not in contract.metadata["sample"]
+    assert "rumi:header" not in contract.metadata["samples"]
     output = tmp_path / "dataset.zip"
     with taco.open_writer(collection(contract), output) as writer:
         writer.add(taco.Sample(id="u15", assets=taco.Asset(source, path="data.rumi")))
@@ -379,7 +379,7 @@ def test_rumi_extension_rejects_an_empty_configuration() -> None:
 
 def test_rumi_extension_must_use_the_rumi_namespace() -> None:
     with pytest.raises(ContractError, match="Rumi must use metadata namespace 'rumi', got 'r'"):
-        taco.Level("sample", r=taco.extensions.sample.rumi.Rumi())
+        taco.Level("samples", r=taco.extensions.sample.rumi.Rumi())
 
 
 def test_rumi_namespace_is_reserved_for_the_extension() -> None:
@@ -388,15 +388,15 @@ def test_rumi_namespace_is_reserved_for_the_extension() -> None:
 
     for value in (Notes, Notes | None):
         with pytest.raises(ContractError, match="reserved for the rumi extension"):
-            taco.Level("sample", rumi=value)
+            taco.Level("samples", rumi=value)
 
 
 def test_rumi_fields_keep_the_types_wide_reads_expect() -> None:
     for name, declared in (("rumi:mean_b0", "string"), ("rumi:header", "string")):
-        with pytest.raises(ContractError, match=f"children.{name} must have type"):
+        with pytest.raises(ContractError, match=f"sample.{name} must have type"):
             taco.Contract(
                 structure=["data.rumi"],
-                metadata={"children": {name: {"type": declared, "nullable": True, "description": ""}}},
+                metadata={"sample": {name: {"type": declared, "nullable": True, "description": ""}}},
             )
 
 
@@ -406,13 +406,13 @@ def test_rumi_extension_runs_at_asset_scope(tmp_path: Path, monkeypatch: pytest.
     fake_rumi(monkeypatch, np.ones((1, 2, 2), dtype=np.int16), header=b"asset-header")
     contract = taco.Contract(
         structure=["dem.rumi"],
-        metadata=[taco.Level("children", rumi=taco.extensions.sample.rumi.Rumi())],
+        metadata=[taco.Level("sample", rumi=taco.extensions.sample.rumi.Rumi())],
     )
     sample = taco.Sample(id="u12", assets=taco.Asset(source, path="dem.rumi"))
     with taco.open_writer(collection(contract), tmp_path / "dataset") as writer:
         writer.add(sample)
         writer.run()
-    row = open_view(tmp_path / "dataset").level("children").to_pylist()[0]
+    row = open_view(tmp_path / "dataset").level("sample").to_pylist()[0]
     assert row["rumi:header"] == b"asset-header"
 
 
@@ -421,7 +421,7 @@ def test_rumi_extension_rejects_a_non_rumi_asset_without_importing_rumi(tmp_path
     source.write_bytes(b"not rumi")
     contract = taco.Contract(
         structure=["data.rumi"],
-        metadata=[taco.Level("sample", rumi=taco.extensions.sample.rumi.Rumi())],
+        metadata=[taco.Level("samples", rumi=taco.extensions.sample.rumi.Rumi())],
     )
     with taco.open_writer(collection(contract), tmp_path / "dataset") as writer:
         writer.add(taco.Sample(id="u13", assets=taco.Asset(source, path="data.rumi")))
@@ -444,12 +444,12 @@ def test_rumi_extension_reads_a_real_rumi_file(tmp_path: Path) -> None:
 
     contract = taco.Contract(
         structure=["data.rumi"],
-        metadata=[taco.Level("sample", rumi=taco.extensions.sample.rumi.Rumi(stats=True))],
+        metadata=[taco.Level("samples", rumi=taco.extensions.sample.rumi.Rumi(stats=True))],
     )
     with taco.open_writer(collection(contract), tmp_path / "dataset") as writer:
         writer.add(taco.Sample(id="u14", assets=taco.Asset(source, path="data.rumi")))
         writer.run()
-    row = open_view(tmp_path / "dataset").level("sample").to_pylist()[0]
+    row = open_view(tmp_path / "dataset").level("samples").to_pylist()[0]
     assert row["rumi:header"] == expected_header
     assert row["rumi:mean"] == 7.5
     assert (row["rumi:minimum"], row["rumi:maximum"]) == (0.0, 15.0)
@@ -474,7 +474,7 @@ def test_wide_reads_carry_rumi_headers_and_statistics_next_to_locations(
         structure=["scene/optical.rumi", "scene/img*[1,2].rumi", "scene/plain.rumi", "mask.bin"],
         metadata=[
             taco.Level(
-                "children/scene",
+                "sample/scene",
                 rumi=taco.extensions.sample.rumi.Rumi(
                     stats={
                         "scene/optical.rumi": "mean",
@@ -525,7 +525,7 @@ def test_wide_reads_carry_rumi_headers_and_statistics_next_to_locations(
         assert row["mask.bin::location"].startswith("/vsisubfile/")
         assert not any(name.startswith("mask.bin::") and name != "mask.bin::location" for name in row)
 
-    plain = open_view(output).level("children/scene").to_pylist()[-1]
+    plain = open_view(output).level("sample/scene").to_pylist()[-1]
     assert plain["internal:relative_path"] == "0/scene/plain.rumi"
     assert plain["rumi:mean"] is None
     assert plain["rumi:maximum_b0"] is None
@@ -541,4 +541,4 @@ def test_wide_reads_carry_rumi_headers_and_statistics_next_to_locations(
 def test_contract_rejects_legacy_rumi_stats() -> None:
     stats = {"type": "list<struct<mean: double?>>", "nullable": True, "description": "Per-band statistics"}
     with pytest.raises(ContractError, match="rumi:stats is not a Rumi header or statistic"):
-        taco.Contract(structure=["data.rumi"], metadata={"children": {"rumi:stats": stats}})
+        taco.Contract(structure=["data.rumi"], metadata={"sample": {"rumi:stats": stats}})

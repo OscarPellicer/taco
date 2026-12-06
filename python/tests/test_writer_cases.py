@@ -156,7 +156,7 @@ def test_derived_metadata_is_batch_invariant(tmp_path: Path) -> None:
     for batch_size in (1, 2, 100):
         path = tmp_path / str(batch_size)
         write_case(case, path, batch_size=batch_size)
-        tables.append(open_view(path).level("sample").select(["quality:cloud_cover", "majortom:code"]))
+        tables.append(open_view(path).level("samples").select(["quality:cloud_cover", "majortom:code"]))
 
     assert tables[0].to_pylist() == tables[1].to_pylist() == tables[2].to_pylist()
 
@@ -167,7 +167,7 @@ def test_child_rows_follow_contract_order(tmp_path: Path) -> None:
     write_case(case, path)
     dataset = open_view(path)
 
-    assert dataset.level("children").column("internal:relative_path").to_pylist() == [
+    assert dataset.level("sample").column("internal:relative_path").to_pylist() == [
         "0/before",
         "0/after",
         "0/change_map.tif",
@@ -175,7 +175,7 @@ def test_child_rows_follow_contract_order(tmp_path: Path) -> None:
         "1/after",
         "1/change_map.tif",
     ]
-    assert dataset.level("children/before").column("internal:relative_path").to_pylist() == [
+    assert dataset.level("sample/before").column("internal:relative_path").to_pylist() == [
         "0/before/B02.tif",
         "0/before/B03.tif",
         "0/before/B04.tif",

@@ -38,8 +38,8 @@ SCRIPT = textwrap.dedent(
     assert collection.extensions == ()
     dataset = taco.open_dataset(sys.argv[1])
     assert dataset.read().num_rows == 4
-    assert dataset.sql("SELECT count(*) AS n FROM children").column("n").to_pylist()[0] > 0
-    assert dataset.contract.levels == ("sample", "children")
+    assert dataset.sql("SELECT count(*) AS n FROM sample").column("n").to_pylist()[0] > 0
+    assert dataset.contract.levels == ("samples", "sample")
     location = next(value for name, value in dataset.read().to_pylist()[0].items() if name.endswith("::location"))
     assert taco.read_bytes([location]) == [taco.read_bytes(location)]
     assert dataset._repr_html_()

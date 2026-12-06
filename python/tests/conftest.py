@@ -43,14 +43,14 @@ def contract() -> taco.Contract:
         structure=STRUCTURE,
         metadata=[
             taco.Level(
-                "sample",
+                "samples",
                 stac=taco.extensions.sample.stac.STAC,
                 info=Info,
                 majortom=taco.extensions.sample.majortom.MajorTOM(dist_km=100),
             ),
-            taco.Level("children", node=Kind),
-            taco.Level("children/before", file=AssetInfo),
-            taco.Level("children/after", file=AssetInfo),
+            taco.Level("sample", node=Kind),
+            taco.Level("sample/before", file=AssetInfo),
+            taco.Level("sample/after", file=AssetInfo),
         ],
     )
 

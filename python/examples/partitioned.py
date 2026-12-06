@@ -3,7 +3,7 @@ from taco.extensions.sample.split import Split
 
 contract = taco.Contract(
     structure=["data.bin"],
-    metadata=[taco.Level("sample", split=Split)],
+    metadata=[taco.Level("samples", split=Split)],
 )
 collection = taco.Collection(
     contract=contract,

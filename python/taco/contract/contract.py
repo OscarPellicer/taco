@@ -11,17 +11,17 @@ import pyarrow as pa
 from ..errors import ContractError, SampleError
 from .extension import ExtensionContext
 from .extension_registry import OWNERS, bindings
-from .naming import METADATA_DIR, level_to_filename, rumi_file_field
+from .naming import rumi_file_field
 from .sample import Asset, Folder, Sample, _PreparedAsset, _PreparedNode, _PreparedSample
 from .schema import PROFILE_FIELDS, Field, Group, Level, Metadata, check_level_rules, validate_qualified_field
 from .structure import Leaf, Node, build_tree, parse_leaf
 from .types import coerce_value, parse_type, type_name
 
+# Levels mirror DATA/: samples lists the samples, sample what is inside each
+# one, and sample/<folder> what is inside that folder (SPEC 5.4).
+SAMPLES_LEVEL = "samples"
 SAMPLE_LEVEL = "sample"
-CHILDREN_LEVEL = "children"
 SAMPLE_ID = "id"
-# The longest file name most file systems allow, in bytes.
-_MAX_FILENAME = 255
 
 
 def _raw_field(name: str, spec: Any, *, level: str) -> Field:
@@ -138,13 +138,15 @@ class Contract:
         self,
         structure: Iterable[str],
         metadata: Sequence[Level] | Mapping[str, Mapping[str, Any]] | None,
+        *,
+        legacy: bool = False,
     ) -> None:
         if isinstance(structure, (str, bytes)) or not isinstance(structure, Iterable):
             raise ContractError("structure must be a non-empty list of paths")
         declarations = tuple(structure)
         if not declarations:
             raise ContractError("structure must contain at least one path")
-        leaves = tuple(parse_leaf(item) for item in declarations)
+        leaves = tuple(parse_leaf(item, legacy=legacy) for item in declarations)
 
         children = build_tree(leaves)
         folders = frozenset(folder for folder in children if folder)
@@ -252,7 +254,7 @@ class Contract:
                 wrong_level = [
                     declaration
                     for declaration in spec.files
-                    if "/".join((CHILDREN_LEVEL, *by_declaration[declaration].folder)) != level
+                    if "/".join((SAMPLE_LEVEL, *by_declaration[declaration].folder)) != level
                 ]
                 if wrong_level:
                     raise ContractError(f"field {level}.{name} names files outside that metadata level: {wrong_level}")
@@ -262,22 +264,8 @@ class Contract:
         folders = [folder for folder in children if folder]
         order = {folder: index for index, folder in enumerate(folders)}
         folders.sort(key=lambda item: (len(item), order[item]))
-        levels = (SAMPLE_LEVEL, CHILDREN_LEVEL, *(CHILDREN_LEVEL + "/" + "/".join(folder) for folder in folders))
-        # 'a_/b' and 'a/_b' share a file name, and some file systems ignore case.
-        seen: dict[str, str] = {}
-        for level in levels:
-            filename = level_to_filename(level)
-            other = seen.setdefault(filename.lower(), level)
-            if other != level:
-                note = "" if level_to_filename(other) == filename else " on a case-insensitive file system"
-                raise ContractError(f"levels {other!r} and {level!r} both map to {METADATA_DIR}/{filename}{note}")
-            # Names are ASCII, so characters are bytes.
-            if len(filename) > _MAX_FILENAME:
-                raise ContractError(
-                    f"level {level!r} maps to {METADATA_DIR}/{filename}, "
-                    f"a file name longer than {_MAX_FILENAME} bytes; nest fewer or shorter folders"
-                )
-        return levels
+        # Folder names are unique without case (SPEC 5.2), so every level has its own file.
+        return (SAMPLES_LEVEL, SAMPLE_LEVEL, *(SAMPLE_LEVEL + "/" + "/".join(folder) for folder in folders))
 
     @staticmethod
     def _from_mapping(
@@ -427,7 +415,7 @@ class Contract:
         return (*folder, name) in self.folders
 
     def level_of_folder(self, folder: tuple[str, ...]) -> str:
-        return CHILDREN_LEVEL if not folder else CHILDREN_LEVEL + "/" + "/".join(folder)
+        return SAMPLE_LEVEL if not folder else SAMPLE_LEVEL + "/" + "/".join(folder)
 
     def _resolve_assets(self, assets: Sequence[Asset]) -> tuple[Asset, ...]:
         resolved = []
@@ -501,6 +489,9 @@ class Contract:
         unexpected = sorted(asset.path for asset in assets if asset.path is not None and asset.path not in consumed)
         if unexpected:
             raise SampleError(f"assets do not match the structure: {unexpected}")
+        # Optional sequences may all be empty, but a sample needs a file to exist under DATA/ (SPEC 7.1).
+        if not consumed:
+            raise SampleError("a sample must contain at least one file")
         unused_folders = sorted("/".join(path) for path in set(folder_metadata) if not folder_metadata[path])
         if unused_folders:
             raise SampleError(f"empty folder metadata is unnecessary: {unused_folders}")
@@ -522,7 +513,7 @@ class Contract:
         if not isinstance(sample, Sample):
             raise SampleError(f"expected a Sample, got {type(sample).__name__}")
         tree = self.expand(sample.assets, sample.folders)
-        metadata = self.flatten_metadata(SAMPLE_LEVEL, sample.metadata)
+        metadata = self.flatten_metadata(SAMPLES_LEVEL, sample.metadata)
         rows: dict[str, tuple[_PreparedNode, ...]] = {}
         for folder, nodes in tree.items():
             level = self.level_of_folder(folder)
@@ -672,7 +663,9 @@ class Contract:
         }
 
     @classmethod
-    def from_dict(cls, data: Mapping[str, Any]) -> Contract:
+    def from_dict(cls, data: Mapping[str, Any], *, legacy: bool = False) -> Contract:
+        """Read a serialized contract. ``legacy`` reads the contract of a TACO 3.0.0
+        dataset, whose levels the core has already renamed (SPEC 1.2)."""
         if "taco:structure" not in data or "taco:metadata" not in data:
             raise ContractError("COLLECTION.json must declare taco:structure and taco:metadata")
         # A JSON object would otherwise be read as an iterable of keys.
@@ -694,7 +687,7 @@ class Contract:
                     raise ContractError(f"serialized field {level}.{name} must declare type, nullable, and description")
         # validate reports a stored contract that breaks a built-in's rules, so reading does not.
         contract = object.__new__(cls)
-        contract._initialize(data["taco:structure"], metadata)
+        contract._initialize(data["taco:structure"], metadata, legacy=legacy)
         missing = sorted(set(contract.levels) - set(metadata))
         if missing:
             raise ContractError(f"taco:metadata is missing levels {missing}")
@@ -707,4 +700,4 @@ class Contract:
         return hash(json.dumps(self.to_dict(), sort_keys=True))
 
 
-__all__ = ["CHILDREN_LEVEL", "SAMPLE_LEVEL", "Contract", "Field", "Leaf", "Node"]
+__all__ = ["SAMPLES_LEVEL", "SAMPLE_LEVEL", "Contract", "Field", "Leaf", "Node"]

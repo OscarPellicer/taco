@@ -56,7 +56,7 @@ the same metadata level before using it:
 
 ```python
 taco.Level(
-    "sample",
+    "samples",
     stac=taco.extensions.sample.stac.STAC,
     majortom=taco.extensions.sample.majortom.MajorTOM(dist_km=10),
     geoenrich=taco.extensions.sample.geoenrich.GeoEnrich(

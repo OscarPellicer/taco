@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import warnings
 from collections.abc import Iterator
 from decimal import Decimal
 from os import PathLike, fspath
@@ -11,7 +12,7 @@ from urllib.parse import quote
 import pyarrow as pa
 
 from ..contract.collection import Collection
-from ..contract.contract import SAMPLE_ID, SAMPLE_LEVEL, Contract
+from ..contract.contract import SAMPLE_ID, SAMPLES_LEVEL, Contract
 from ..contract.naming import (
     CURRENT_ID,
     DATA_DIR,
@@ -54,12 +55,15 @@ def export(
         raise ValueError("export keeps the contract and drops taco:sources")
     if not isinstance(source, Dataset) and len(source_list(source)) != 1:
         raise ValueError("export reads one dataset")
-    opened = source if isinstance(source, Dataset) else Dataset(source)
+    # Exporting is how a TACO 3.0.0 dataset is converted, so opening one here needs no warning.
+    with warnings.catch_warnings():
+        warnings.filterwarnings("ignore", message=r".* is a TACO 3\.0\.0 dataset", category=FutureWarning)
+        opened = source if isinstance(source, Dataset) else Dataset(source)
     if len(opened.sources) != 1:
         raise ValueError("export reads one dataset")
     dataset = _Source(opened.sources[0], opened._opened[0])
     selected = dataset.select(sql)
-    sample_rows = dataset.level(SAMPLE_LEVEL, selected)
+    sample_rows = dataset.level(SAMPLES_LEVEL, selected)
     collection = dataset.collection.replace(sources=None, **fields)
 
     with open_writer(collection, output, overwrite=overwrite, progress=True) as writer:
@@ -76,7 +80,7 @@ class _Source:
         self.location = location
         self.opened = native.NativeDataset(location) if opened is None else opened
         self.container = self.opened.container
-        self.collection = Collection.from_dict(json.loads(self.opened.collection))
+        self.collection = Collection.from_dict(json.loads(self.opened.collection), upgraded=True)
         self.levels: dict[str, pa.Table] = {}
         self._sample_origins: dict[tuple[str | None, str], int] | None = None
         self.pending: list[tuple[str, int, int, Path]] = []
@@ -103,7 +107,7 @@ class _Source:
                 keys = pa.table({"sample": pa.array(sorted(selected), pa.uint64())})
                 connection.register("export_keys", keys)
                 try:
-                    if name == SAMPLE_LEVEL:
+                    if name == SAMPLES_LEVEL:
                         join = "export_keys AS keys"
                         condition = f'rows."{CURRENT_ID}" = keys.sample'
                     elif self.container == "tacocat":
@@ -132,7 +136,7 @@ class _Source:
                     ).to_arrow_table()
                 finally:
                     connection.unregister("export_keys")
-                    if name != SAMPLE_LEVEL and self.container == "tacocat":
+                    if name != SAMPLES_LEVEL and self.container == "tacocat":
                         connection.unregister("export_origins")
         return self.levels[name]
 
@@ -170,7 +174,7 @@ class _Source:
     def _selection_level(self, level: str) -> str:
         statement = native.sql([self.opened], idx=None, level=level, pivoted=True, files=None, location=False)
         rows = f"({statement}) AS rows"
-        if level == SAMPLE_LEVEL:
+        if level == SAMPLES_LEVEL:
             return f"SELECT rows.*, rows.{_sql_identifier(CURRENT_ID)} AS {_sql_identifier(SAMPLE_INDEX)} FROM {rows}"
         if self.container != "tacocat":
             path = f"rows.{_sql_identifier(RELATIVE_PATH)}"
@@ -180,7 +184,7 @@ class _Source:
             )
         return (
             f"SELECT rows.*, samples.{_sql_identifier(SAMPLE_INDEX)} FROM {rows} "
-            f"JOIN {_sql_identifier(SAMPLE_LEVEL)} AS samples ON "
+            f"JOIN {_sql_identifier(SAMPLES_LEVEL)} AS samples ON "
             f"rows.{_sql_identifier(SOURCE_FILE)} = samples.{_sql_identifier(SOURCE_FILE)} AND "
             f"split_part(rows.{_sql_identifier(RELATIVE_PATH)}, '/', 1) = "
             f"samples.{_sql_identifier(RELATIVE_PATH)}"
@@ -189,7 +193,7 @@ class _Source:
     def sample_origins(self, selected: set[int] | None = None) -> dict[tuple[str | None, str], int]:
         if self._sample_origins is None:
             origins: dict[tuple[str | None, str], int] = {}
-            for batch in self.level(SAMPLE_LEVEL, selected).to_batches(max_chunksize=_BATCH_ROWS):
+            for batch in self.level(SAMPLES_LEVEL, selected).to_batches(max_chunksize=_BATCH_ROWS):
                 for row in batch.to_pylist():
                     partition = row.get(SOURCE_FILE)
                     if partition is not None:
@@ -203,10 +207,10 @@ class _Source:
         return self._sample_origins
 
     def rows(self, level: str, table: pa.Table) -> Iterator[tuple[int, dict[str, Any]]]:
-        origins = self.sample_origins() if level != SAMPLE_LEVEL and self.container == "tacocat" else None
+        origins = self.sample_origins() if level != SAMPLES_LEVEL and self.container == "tacocat" else None
         for batch in table.to_batches(max_chunksize=_BATCH_ROWS):
             for row in batch.to_pylist():
-                if level == SAMPLE_LEVEL:
+                if level == SAMPLES_LEVEL:
                     sample = row.get(CURRENT_ID)
                 else:
                     relative_path = _metadata_path(row, RELATIVE_PATH)
@@ -297,8 +301,8 @@ def _samples(dataset: _Source, selected: set[int] | None, stage: Path) -> Iterat
         current[level] = next(groups[level], None)
 
     ready: list[_PreparedSample] = []
-    for index, (key, row) in enumerate(dataset.rows(SAMPLE_LEVEL, dataset.level(SAMPLE_LEVEL, selected))):
-        metadata = _metadata(contract, SAMPLE_LEVEL, row)
+    for index, (key, row) in enumerate(dataset.rows(SAMPLES_LEVEL, dataset.level(SAMPLES_LEVEL, selected))):
+        metadata = _metadata(contract, SAMPLES_LEVEL, row)
         logical_id = row.get(SAMPLE_ID)
         if not isinstance(logical_id, str) or not logical_id.strip():
             raise ContainerError("invalid dataset metadata: id must be a non-empty string")

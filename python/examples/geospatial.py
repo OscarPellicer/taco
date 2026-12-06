@@ -6,7 +6,7 @@ contract = taco.Contract(
     structure=["image.bin"],
     metadata=[
         taco.Level(
-            "sample",
+            "samples",
             stac=taco.extensions.sample.stac.STAC,
             majortom=taco.extensions.sample.majortom.MajorTOM(
                 dist_km=100,

@@ -13,7 +13,7 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 
 from ..contract.collection import Collection, parse_collection_json
-from ..contract.contract import SAMPLE_LEVEL, Contract
+from ..contract.contract import SAMPLES_LEVEL, Contract
 from ..contract.naming import (
     COLLECTION_FILENAME,
     DATA_DIR,
@@ -23,6 +23,7 @@ from ..contract.naming import (
     SIZE,
     SOURCE_FILE,
     level_folder,
+    level_to_filename,
 )
 from ..errors import CollectionError, ContainerError, ContractError
 
@@ -63,7 +64,7 @@ class DatasetView:
 
     @property
     def sample_count(self) -> int:
-        return int(self.tables[SAMPLE_LEVEL].num_rows)
+        return int(self.tables[SAMPLES_LEVEL].num_rows)
 
     def level(self, name: str) -> pa.Table:
         try:
@@ -72,14 +73,14 @@ class DatasetView:
             raise KeyError(f"level {name!r} is not part of this dataset; levels: {list(self.tables)}") from exc
 
     def is_leaf_level_row(self, level: str, relative_path: str) -> bool:
-        if level == SAMPLE_LEVEL:
+        if level == SAMPLES_LEVEL:
             return False
         return not self.contract.is_folder(level_folder(level), relative_path.rsplit("/", 1)[-1])
 
     def iter_data_rows(self) -> Iterator[DataRow]:
         for level in self.levels:
             table = self.tables.get(level)
-            if table is None or level == SAMPLE_LEVEL or RELATIVE_PATH not in table.column_names:
+            if table is None or level == SAMPLES_LEVEL or RELATIVE_PATH not in table.column_names:
                 continue
             columns = [RELATIVE_PATH]
             columns += [name for name in (OFFSET, SIZE, SOURCE_FILE) if name in table.column_names]
@@ -136,7 +137,7 @@ def open_view(path: str | PathLike[str]) -> DatasetView:
         tables: dict[str, pa.Table] = {}
         for level in collection.contract.levels:
             try:
-                filename = level.replace("/", "__") + ".parquet"
+                filename = level_to_filename(level)
                 if archive is not None:
                     tables[level] = pq.read_table(io.BytesIO(archive.read(f"{METADATA_DIR}/{filename}")))
                 elif container == "folder":

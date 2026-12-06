@@ -95,8 +95,8 @@ def swap_index_entries(data: bytearray) -> None:
     for length in lengths:
         names.append(bytes(data[position : position + length]).decode())
         position += length
-    first = names.index("METADATA/children__before.parquet")
-    second = names.index("METADATA/children__after.parquet")
+    first = names.index("METADATA/sample/before.parquet")
+    second = names.index("METADATA/sample/after.parquet")
     for start in (position, position + 8 * count):
         values = list(struct.unpack_from(f"<{count}Q", data, start))
         values[first], values[second] = values[second], values[first]
@@ -131,7 +131,7 @@ def test_valid_archive_passes_the_cozip_checks(archive: Path, tmp_path: Path) ->
 @pytest.mark.parametrize(
     ("edit", "code", "message"),
     [
-        pytest.param(swap_index_entries, "cozip", "the CoZIP index gives 'METADATA/children__", id="index-offsets"),
+        pytest.param(swap_index_entries, "cozip", "the CoZIP index gives 'METADATA/sample/", id="index-offsets"),
         pytest.param(set_flag(0), "zip", "bit 0 (encryption)", id="flag-encryption"),
         pytest.param(set_flag(3), "zip", "bit 3 (data descriptor)", id="flag-data-descriptor"),
         pytest.param(set_flag(6), "zip", "bit 6 (strong encryption)", id="flag-strong-encryption"),

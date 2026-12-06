@@ -20,6 +20,9 @@ class Builtin:
     version: str
     namespaces: tuple[str, ...]
     previous_versions: tuple[str, ...] = ()
+    # Previous versions that only a TACO 3.0.0 dataset may declare, because
+    # they name its levels. Rewriting the collection moves them to the current one.
+    legacy_versions: tuple[str, ...] = ()
 
     def identifier_for(self, version: str) -> str:
         return f"{BASE}/{self.name}/v{version}/schema.json"
@@ -44,7 +47,7 @@ BUILTINS = {
         Builtin("rumi", "1.0.0", ("rumi",)),
         Builtin("majortom", "1.0.0", ("majortom",)),
         Builtin("geoenrich", "1.0.0", ("geoenrich",)),
-        Builtin("split", "1.0.0", ("split",)),
+        Builtin("split", "2.0.0", ("split",), ("1.0.0",), ("1.0.0",)),
         Builtin("instrument", "1.0.0", ("instrument",)),
         Builtin("labels", "1.1.0", ("labels",), ("1.0.0",)),
         Builtin("ml", "1.0.0", ("ml",)),
@@ -54,6 +57,17 @@ BUILTINS = {
 OWNERS = {namespace: builtin.identifier for builtin in BUILTINS.values() for namespace in builtin.namespaces}
 SUPPORTED_OWNERS = {namespace: builtin.identifiers for builtin in BUILTINS.values() for namespace in builtin.namespaces}
 _BY_IDENTIFIER = {identifier: builtin for builtin in BUILTINS.values() for identifier in builtin.identifiers}
+# Identifiers valid only in a TACO 3.0.0 dataset, with the one that replaces each.
+LEGACY = {
+    builtin.identifier_for(version): builtin.identifier
+    for builtin in BUILTINS.values()
+    for version in builtin.legacy_versions
+}
+
+
+def upgraded(identifiers: Iterable[str]) -> list[str]:
+    """Replace the identifiers that only a TACO 3.0.0 dataset may declare."""
+    return [LEGACY.get(identifier, identifier) for identifier in identifiers]
 
 
 def unbundled(identifiers: Iterable[str]) -> list[str]:

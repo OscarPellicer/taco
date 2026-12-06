@@ -67,14 +67,14 @@ def test_zip_end_to_end(tmp_path: Path, collection: taco.Collection, make_sample
     assert taco.validate(output).ok
 
     dataset = open_view(output)
-    assert dataset.levels == ("sample", "children", "children/before", "children/after")
+    assert dataset.levels == ("samples", "sample", "sample/before", "sample/after")
     assert dataset.sample_count == 3
     assert dataset.collection.extent == taco.contract.Extent(
         (-76.125, -12.125, -73.875, -11.625),
         ("2024-01-01T00:00:00Z", "2024-01-03T00:00:00Z"),
     )
-    assert dataset.level("sample").column("majortom:code").null_count == 0
-    assert dataset.level("children").num_rows == 13
+    assert dataset.level("samples").column("majortom:code").null_count == 0
+    assert dataset.level("sample").num_rows == 13
 
 
 def test_zip_layout_and_offsets(archive: Path) -> None:
@@ -83,16 +83,16 @@ def test_zip_layout_and_offsets(archive: Path) -> None:
         assert names[0] == "__cozip__"
         assert names[-5:] == [
             "COLLECTION.json",
+            "METADATA/samples.parquet",
             "METADATA/sample.parquet",
-            "METADATA/children.parquet",
-            "METADATA/children__before.parquet",
-            "METADATA/children__after.parquet",
+            "METADATA/sample/before.parquet",
+            "METADATA/sample/after.parquet",
         ]
         collection = json.loads(zipped.read("COLLECTION.json"))
-        schema = pq.read_schema(io.BytesIO(zipped.read("METADATA/sample.parquet")))
-    assert collection["taco:version"] == "3.0.0"
+        schema = pq.read_schema(io.BytesIO(zipped.read("METADATA/samples.parquet")))
+    assert collection["taco:version"] == "4.0.0"
     assert collection["legend:num_classes"] == 2
-    assert schema.metadata == {b"taco:level": b"sample"}
+    assert schema.metadata == {b"taco:level": b"samples"}
     assert schema.field("info:cloud_cover").nullable
     assert schema.field("stac:geometry").type == pa.binary()
     assert schema.field("stac:geometry").nullable
@@ -115,7 +115,7 @@ def test_folder_end_to_end(folder_dataset: Path) -> None:
     dataset = open_view(folder_dataset)
     assert dataset.container == "folder"
     assert dataset.sample_count == 4
-    assert "internal:offset" not in dataset.level("children").column_names
+    assert "internal:offset" not in dataset.level("sample").column_names
     assert (folder_dataset / "DATA/0/before/B02.tif").is_file()
     assert dataset.collection.extent == taco.contract.Extent(
         (-76.125, -12.125, -72.875, -11.5),
@@ -235,7 +235,7 @@ def test_single_file_dataset(tmp_path: Path) -> None:
 
     contract = taco.Contract(
         structure=["data.bin"],
-        metadata=[taco.Level("sample", label=Label)],
+        metadata=[taco.Level("samples", label=Label)],
     )
     collection = taco.Collection(
         contract=contract,
@@ -249,7 +249,7 @@ def test_single_file_dataset(tmp_path: Path) -> None:
     with taco.open_writer(collection, output) as writer:
         writer.add(taco.Sample(id="u27", assets=b"one", metadata=taco.Metadata(label=Label(value=1))))
         writer.run()
-    table = open_view(output).level("sample")
+    table = open_view(output).level("samples")
     assert table.column_names[:3] == [
         "internal:current_id",
         "internal:relative_path",
@@ -260,7 +260,7 @@ def test_single_file_dataset(tmp_path: Path) -> None:
 
 def test_collection_without_tasks_round_trips(tmp_path: Path) -> None:
     collection = taco.Collection(
-        contract=taco.Contract(structure=["data.bin"], metadata=[taco.Level("sample")]),
+        contract=taco.Contract(structure=["data.bin"], metadata=[taco.Level("samples")]),
         id="untasked",
         description="No tasks",
         licenses=["MIT"],
@@ -280,7 +280,7 @@ def test_collection_without_tasks_round_trips(tmp_path: Path) -> None:
 def test_stac_generates_extent(tmp_path: Path) -> None:
     contract = taco.Contract(
         structure=["data.bin"],
-        metadata=[taco.Level("sample", stac=taco.extensions.sample.stac.STAC)],
+        metadata=[taco.Level("samples", stac=taco.extensions.sample.stac.STAC)],
     )
     collection = taco.Collection(
         contract=contract,
@@ -320,7 +320,7 @@ def test_stac_generates_extent(tmp_path: Path) -> None:
 def test_extent_covers_footprints_across_the_antimeridian(tmp_path: Path) -> None:
     contract = taco.Contract(
         structure=["data.bin"],
-        metadata=[taco.Level("sample", stac=taco.extensions.sample.stac.STAC)],
+        metadata=[taco.Level("samples", stac=taco.extensions.sample.stac.STAC)],
     )
     collection = taco.Collection(
         contract=contract,
@@ -346,7 +346,7 @@ def test_extent_covers_footprints_across_the_antimeridian(tmp_path: Path) -> Non
         writer.run()
 
     dataset = open_view(tmp_path / "pacific.zip")
-    assert dataset.level("sample").column("stac:bbox").to_pylist() == [None, None]
+    assert dataset.level("samples").column("stac:bbox").to_pylist() == [None, None]
     assert dataset.collection.extent == taco.contract.Extent((170, -1, -179.5, 2), ("2024-01-01T00:00:00Z",) * 2)
     assert taco.validate(tmp_path / "pacific.zip").ok
 
@@ -354,7 +354,7 @@ def test_extent_covers_footprints_across_the_antimeridian(tmp_path: Path) -> Non
 def test_empty_stac_summary_removes_extent(tmp_path: Path) -> None:
     contract = taco.Contract(
         structure=["data.bin"],
-        metadata=[taco.Level("sample", stac=taco.extensions.sample.stac.STAC | None)],
+        metadata=[taco.Level("samples", stac=taco.extensions.sample.stac.STAC | None)],
     )
     collection = taco.Collection(
         contract=contract,
@@ -417,7 +417,7 @@ def test_partition_by_derived_metadata(tmp_path: Path, collection: taco.Collecti
         writer.extend(make_sample(index) for index in range(3))
         result = writer.run()
     assert len(result.parts) == 3
-    assert all(open_view(path).level("sample").column("majortom:code").null_count == 0 for path in result.parts)
+    assert all(open_view(path).level("samples").column("majortom:code").null_count == 0 for path in result.parts)
     assert taco.validate(result.path).ok
 
 
@@ -442,7 +442,7 @@ def test_partition_by_metadata_and_size(tmp_path: Path, collection: taco.Collect
         "parts_val_part0001.zip",
         "parts_val_part0002.zip",
     ]
-    assert [open_view(path).level("sample").column("id").to_pylist() for path in result.parts] == [
+    assert [open_view(path).level("samples").column("id").to_pylist() for path in result.parts] == [
         ["s0"],
         ["s2"],
         ["s1"],
@@ -472,8 +472,9 @@ def test_partition_workers_match_a_serial_build(tmp_path: Path, collection: taco
             return [(info.filename, archive.read(info)) for info in archive.infolist()]
 
     assert [entries(path) for path in parallel.parts] == [entries(path) for path in serial.parts]
-    catalog = sorted(path.name for path in serial.path.iterdir())
-    assert catalog == sorted(path.name for path in parallel.path.iterdir())
+    # Folder levels sit in subdirectories, such as sample/a.parquet.
+    catalog = sorted(path.relative_to(serial.path) for path in serial.path.rglob("*") if path.is_file())
+    assert catalog == sorted(path.relative_to(parallel.path) for path in parallel.path.rglob("*") if path.is_file())
     assert all((serial.path / name).read_bytes() == (parallel.path / name).read_bytes() for name in catalog)
     assert taco.validate(parallel.path).ok
 
@@ -482,7 +483,7 @@ def test_partition_workers_need_a_picklable_collection(tmp_path: Path) -> None:
     class Local(BaseModel):
         value: int
 
-    contract = taco.Contract(structure=["a.bin"], metadata=[taco.Level("sample", local=Local)])
+    contract = taco.Contract(structure=["a.bin"], metadata=[taco.Level("samples", local=Local)])
     collection = taco.Collection(contract=contract, id="local", description="d", licenses=["MIT"], providers=["p"])
     with pytest.raises(ValueError, match="picklable collection"):
         taco.open_writer(collection, tmp_path / "parts.zip", partition_size=1, workers=2)
@@ -499,7 +500,7 @@ def test_partition_workers_terminate_after_an_error(tmp_path: Path) -> None:
     marker = tmp_path / "slow-started"
     contract = taco.Contract(
         structure=["a.bin"],
-        metadata=[taco.Level("sample", worker=FailOrBlock(str(marker)))],
+        metadata=[taco.Level("samples", worker=FailOrBlock(str(marker)))],
     )
     collection = taco.Collection(contract=contract, id="abort", description="d", licenses=["MIT"], providers=["p"])
     samples = []

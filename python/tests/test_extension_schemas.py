@@ -119,16 +119,16 @@ def test_example_validates(name: str) -> None:
 
 E = taco.extensions.sample
 WRITER_CONTRACTS: dict[str, tuple[list[str], dict[str, dict[str, Any]], list[str]]] = {
-    "temporal": (["a.tif"], {"sample": {"temporal": taco.extensions.sample.stac.Temporal}}, ["stac"]),
-    "spatial": (["a.tif"], {"sample": {"spatial": E.stac.Spatial}}, ["stac"]),
-    "optional stac": (["a.tif"], {"sample": {"stac": taco.extensions.sample.stac.STAC | None}}, ["stac"]),
-    "folder stac": (["x/a.tif"], {"children": {"stac": taco.extensions.sample.stac.STAC}}, ["stac"]),
-    "rumi header": (["a.rumi"], {"sample": {"rumi": E.rumi.Rumi()}}, ["rumi"]),
-    "rumi stats": (["x/a.rumi"], {"children/x": {"rumi": E.rumi.Rumi(stats=True)}}, ["rumi"]),
+    "temporal": (["a.tif"], {"samples": {"temporal": taco.extensions.sample.stac.Temporal}}, ["stac"]),
+    "spatial": (["a.tif"], {"samples": {"spatial": E.stac.Spatial}}, ["stac"]),
+    "optional stac": (["a.tif"], {"samples": {"stac": taco.extensions.sample.stac.STAC | None}}, ["stac"]),
+    "folder stac": (["x/a.tif"], {"sample": {"stac": taco.extensions.sample.stac.STAC}}, ["stac"]),
+    "rumi header": (["a.rumi"], {"samples": {"rumi": E.rumi.Rumi()}}, ["rumi"]),
+    "rumi stats": (["x/a.rumi"], {"sample/x": {"rumi": E.rumi.Rumi(stats=True)}}, ["rumi"]),
     "rumi per file": (
         ["x/a.rumi", "x/b*[1,3].rumi"],
         {
-            "children/x": {
+            "sample/x": {
                 "rumi": E.rumi.Rumi(header=False, stats={"x/a.rumi": "mean_b2", "x/b*[1,3].rumi": ["p2_t0_b10"]})
             }
         },
@@ -137,7 +137,7 @@ WRITER_CONTRACTS: dict[str, tuple[list[str], dict[str, dict[str, Any]], list[str
     "majortom": (
         ["a.tif"],
         {
-            "sample": {
+            "samples": {
                 "stac": E.stac.STAC,
                 "majortom": E.majortom.MajorTOM(dist_km=50, extra={"fine": 1, "wide": 1000}, sep="-"),
             }
@@ -146,13 +146,13 @@ WRITER_CONTRACTS: dict[str, tuple[list[str], dict[str, dict[str, Any]], list[str
     ),
     "majortom on spatial": (
         ["a.tif"],
-        {"sample": {"spatial": E.stac.Spatial, "majortom": E.majortom.MajorTOM(centroid="spatial:centroid")}},
+        {"samples": {"spatial": E.stac.Spatial, "majortom": E.majortom.MajorTOM(centroid="spatial:centroid")}},
         ["stac", "majortom"],
     ),
     "geoenrich index": (
         ["a.tif"],
         {
-            "sample": {
+            "samples": {
                 "stac": E.stac.STAC,
                 "majortom": E.majortom.MajorTOM(dist_km=10),
                 "geoenrich": E.geoenrich.GeoEnrich(),
@@ -162,11 +162,11 @@ WRITER_CONTRACTS: dict[str, tuple[list[str], dict[str, dict[str, Any]], list[str
     ),
     "geoenrich earthengine": (
         ["a.tif"],
-        {"sample": {"stac": E.stac.STAC, "geoenrich": E.geoenrich.GeoEnrich(["elevation"], backend="earthengine")}},
+        {"samples": {"stac": E.stac.STAC, "geoenrich": E.geoenrich.GeoEnrich(["elevation"], backend="earthengine")}},
         ["stac", "geoenrich"],
     ),
-    "split": (["a.tif"], {"sample": {"split": E.split.Split}}, ["split"]),
-    "split with stac": (["a.tif"], {"sample": {"stac": E.stac.STAC, "split": E.split.Split}}, ["split", "stac"]),
+    "split": (["a.tif"], {"samples": {"split": E.split.Split}}, ["split"]),
+    "split with stac": (["a.tif"], {"samples": {"stac": E.stac.STAC, "split": E.split.Split}}, ["split", "stac"]),
 }
 
 
@@ -176,11 +176,11 @@ def test_writer_contracts_validate(case: str) -> None:
 
 
 def sample(doc: dict[str, Any]) -> dict[str, Any]:
-    return doc["taco:metadata"]["sample"]
+    return doc["taco:metadata"]["samples"]
 
 
 def rumi_level(doc: dict[str, Any]) -> dict[str, Any]:
-    return doc["taco:metadata"]["children/rumi"]
+    return doc["taco:metadata"]["sample/rumi"]
 
 
 def without_extension(name: str) -> Callable[[dict[str, Any]], None]:
@@ -253,7 +253,7 @@ INVALID: dict[str, tuple[str, Callable[[dict[str, Any]], Any]]] = {
     "integer split": ("split", lambda d: sample(d)["split:split"].update(type="int64")),
     "split below the sample": (
         "split",
-        lambda d: d["taco:metadata"]["children"].update({"split:split": sample(d)["split:split"]}),
+        lambda d: d["taco:metadata"]["sample"].update({"split:split": sample(d)["split:split"]}),
     ),
     "split missing": ("split", lambda d: sample(d).pop("split:split")),
     "counts missing": ("split", drop("split:counts")),

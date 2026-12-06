@@ -58,7 +58,7 @@ class MajorTOM(Extension):
 
     __taco_scopes__: ClassVar[frozenset[str]] = frozenset({"sample"})
     # A code names the cell of a sample, and validation reads it there.
-    __taco_levels__: ClassVar[frozenset[str]] = frozenset({"sample"})
+    __taco_levels__: ClassVar[frozenset[str]] = frozenset({"samples"})
     __taco_nullable__: ClassVar[bool] = False
     __taco_namespace__: ClassVar[str | None] = "majortom"
     __taco_row_local__: ClassVar[bool] = True

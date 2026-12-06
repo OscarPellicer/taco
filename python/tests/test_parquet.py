@@ -97,7 +97,7 @@ class Place(BaseModel):
 
 
 def test_written_encodings_follow_hints_and_stay_readable(tmp_path: Path) -> None:
-    contract = taco.Contract(structure=["a.bin"], metadata=[taco.Level("sample", place=Place)])
+    contract = taco.Contract(structure=["a.bin"], metadata=[taco.Level("samples", place=Place)])
     collection = taco.Collection(
         contract=contract,
         id="places",
@@ -117,7 +117,7 @@ def test_written_encodings_follow_hints_and_stay_readable(tmp_path: Path) -> Non
         )
         writer.run()
 
-    path = tmp_path / "places" / "METADATA" / "sample.parquet"
+    path = tmp_path / "places" / "METADATA" / "samples.parquet"
     assert "RLE_DICTIONARY" in chunk_encodings(path, "place:name")
     assert b"taco:encoding" not in (pq.read_schema(path).field("place:name").metadata or {})
     for column in pq.read_schema(path).names:
@@ -140,7 +140,7 @@ def test_zstd_gets_the_default_level_unless_one_is_given() -> None:
 
 def test_trials_do_not_reach_the_metadata_collector(tmp_path: Path) -> None:
     collected: list[object] = []
-    contract = taco.Contract(structure=["a.bin"], metadata=[taco.Level("sample", place=Place)])
+    contract = taco.Contract(structure=["a.bin"], metadata=[taco.Level("samples", place=Place)])
     collection = taco.Collection(
         contract=contract, id="collector", description="Collector", licenses=["MIT"], providers=["TACO tests"]
     )
@@ -177,11 +177,11 @@ def test_batches_fill_whole_row_groups(tmp_path: Path) -> None:
 
     metadata = tmp_path / "groups" / "METADATA"
     write(0, 25)
-    assert row_group_rows(metadata / "sample.parquet") == [10, 10, 5]
-    assert row_group_rows(metadata / "children.parquet") == [10] * 5
-    assert row_group_rows(metadata / "children__a.parquet") == [10, 10, 5]
+    assert row_group_rows(metadata / "samples.parquet") == [10, 10, 5]
+    assert row_group_rows(metadata / "sample.parquet") == [10] * 5
+    assert row_group_rows(metadata / "sample/a.parquet") == [10, 10, 5]
 
     # An append gathers the existing rows and the new ones in the same way.
     write(25, 12, append=True)
-    assert row_group_rows(metadata / "sample.parquet") == [10, 10, 10, 7]
-    assert pq.read_table(metadata / "sample.parquet").column("id").to_pylist() == [f"s{index}" for index in range(37)]
+    assert row_group_rows(metadata / "samples.parquet") == [10, 10, 10, 7]
+    assert pq.read_table(metadata / "samples.parquet").column("id").to_pylist() == [f"s{index}" for index in range(37)]

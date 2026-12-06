@@ -10,7 +10,7 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 
 from ..container.parquet import encoding_hints, parquet_writer_options
-from ..contract.contract import SAMPLE_ID, SAMPLE_LEVEL, Contract
+from ..contract.contract import SAMPLE_ID, SAMPLES_LEVEL, Contract
 from ..contract.extension import CollectionSummary
 from ..contract.extension_registry import namespace_summaries
 from ..contract.naming import (
@@ -94,10 +94,10 @@ def collection_summaries(contract: Contract) -> list[_SummaryAccumulator]:
 
 def internal_columns_for(contract: Contract, level: str, *, with_offsets: bool) -> list[str]:
     columns = [CURRENT_ID]
-    if level != SAMPLE_LEVEL:
+    if level != SAMPLES_LEVEL:
         columns.append(PARENT_ID)
     columns.append(RELATIVE_PATH)
-    if with_offsets and level != SAMPLE_LEVEL:
+    if with_offsets and level != SAMPLES_LEVEL:
         columns.extend((OFFSET, SIZE))
     return columns
 
@@ -111,7 +111,7 @@ def table_schema(contract: Contract, level: str, *, with_offsets: bool) -> pa.Sc
             fields.append(pa.field(name, pa.string(), nullable=False))
         else:
             fields.append(pa.field(name, ID_TYPE, nullable=False))
-    if level == SAMPLE_LEVEL:
+    if level == SAMPLES_LEVEL:
         fields.append(
             pa.field(
                 SAMPLE_ID,
@@ -170,7 +170,9 @@ class MetadataTableWriter:
         }
         self._summaries = collection_summaries(contract)
         self.paths = {level: directory / level_to_filename(level) for level in contract.levels}
-        directory.mkdir(parents=True, exist_ok=True)
+        # Folder levels live in subdirectories, such as sample/before.parquet.
+        for path in self.paths.values():
+            path.parent.mkdir(parents=True, exist_ok=True)
 
     def write_existing(self, level: str, table: pa.Table) -> None:
         # Once new ids have been assigned, prepending old rows would invalidate
@@ -205,7 +207,7 @@ class MetadataTableWriter:
         single_fixed_file = len(self.contract.leaves) == 1 and not self.contract.leaves[0].variable
         sample_asset = sample.assets[0].source if single_fixed_file else None
         assert sample_asset is None or isinstance(sample_asset, Path)
-        self._append_row(SAMPLE_LEVEL, sample_row, sample_asset)
+        self._append_row(SAMPLES_LEVEL, sample_row, sample_asset)
 
         # Folder ids are local to a metadata level. Remember them by path while
         # this sample is expanded so child rows can point at the right parent.

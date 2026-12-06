@@ -104,19 +104,19 @@ def test_a_profile_class_computes_its_centroid() -> None:
         pass
 
     for model in (taco.extensions.sample.stac.STAC, Checked, taco.extensions.sample.stac.STAC | None):
-        contract = taco.Contract(structure=["a.tif"], metadata=[taco.Level("sample", stac=model)])
-        assert contract.operations["sample"]["stac"]["produces"] == ["stac:centroid"]
+        contract = taco.Contract(structure=["a.tif"], metadata=[taco.Level("samples", stac=model)])
+        assert contract.operations["samples"]["stac"]["produces"] == ["stac:centroid"]
     temporal = taco.Contract(
-        structure=["a.tif"], metadata=[taco.Level("sample", temporal=taco.extensions.sample.stac.Temporal)]
+        structure=["a.tif"], metadata=[taco.Level("samples", temporal=taco.extensions.sample.stac.Temporal)]
     )
     assert temporal.operations == {}
 
 
 def test_spatial_models_require_canonical_namespaces() -> None:
     with pytest.raises(ContractError, match="must use metadata namespace 'stac'"):
-        taco.Level("sample", location=taco.extensions.sample.stac.STAC)
+        taco.Level("samples", location=taco.extensions.sample.stac.STAC)
     with pytest.raises(ContractError, match="must use metadata namespace 'spatial'"):
-        taco.Level("sample", stac=taco.extensions.sample.stac.Spatial)
+        taco.Level("samples", stac=taco.extensions.sample.stac.Spatial)
 
 
 def test_contract_checks_profile_columns() -> None:
@@ -125,31 +125,33 @@ def test_contract_checks_profile_columns() -> None:
             structure=["data.bin"],
             metadata=[
                 taco.Level(
-                    "sample", spatial=taco.extensions.sample.stac.Spatial, temporal=taco.extensions.sample.stac.Temporal
+                    "samples",
+                    spatial=taco.extensions.sample.stac.Spatial,
+                    temporal=taco.extensions.sample.stac.Temporal,
                 )
             ],
         )
     with pytest.raises(ContractError, match=r"STAC metadata.*missing fields"):
-        taco.Contract(structure=["data.bin"], metadata={"sample": {"stac:geometry": "binary"}})
+        taco.Contract(structure=["data.bin"], metadata={"samples": {"stac:geometry": "binary"}})
     with pytest.raises(ContractError, match=r"SPATIAL metadata.*missing fields"):
-        taco.Contract(structure=["data.bin"], metadata={"sample": {"spatial:geometry": "binary"}})
+        taco.Contract(structure=["data.bin"], metadata={"samples": {"spatial:geometry": "binary"}})
     with pytest.raises(ContractError, match=r"TEMPORAL metadata.*missing fields"):
         taco.Contract(
             structure=["data.bin"],
-            metadata={"sample": {"temporal:datetime": {"type": "timestamp[us, UTC]", "nullable": True}}},
+            metadata={"samples": {"temporal:datetime": {"type": "timestamp[us, UTC]", "nullable": True}}},
         )
 
     serialized = taco.Contract(
         structure=["data.bin"],
-        metadata=[taco.Level("sample", stac=taco.extensions.sample.stac.STAC)],
+        metadata=[taco.Level("samples", stac=taco.extensions.sample.stac.STAC)],
     ).to_dict()
     assert taco.Contract.from_dict(serialized).to_dict() == serialized
     changed = copy.deepcopy(serialized)
-    changed["taco:metadata"]["sample"]["stac:bbox"]["type"] = "fixed_size_list<double, 4>"
+    changed["taco:metadata"]["samples"]["stac:bbox"]["type"] = "fixed_size_list<double, 4>"
     with pytest.raises(ContractError, match="stac:bbox must have type list<double>"):
         taco.Contract.from_dict(changed)
     changed = copy.deepcopy(serialized)
-    del changed["taco:metadata"]["sample"]["stac:end_datetime"]
+    del changed["taco:metadata"]["samples"]["stac:end_datetime"]
     with pytest.raises(ContractError, match=r"STAC metadata.*missing fields \['end_datetime'\]"):
         taco.Contract.from_dict(changed)
 
@@ -492,9 +494,9 @@ def test_arrow_type_inference() -> None:
 
     contract = taco.Contract(
         structure=["data.bin"],
-        metadata=[taco.Level("sample", types=Types)],
+        metadata=[taco.Level("samples", types=Types)],
     )
-    fields = contract.metadata["sample"]
+    fields = contract.metadata["samples"]
     assert fields["types:flag"].type == "bool"
     assert fields["types:fixed"].type == "fixed_size_list<int64, 2>"
     assert fields["types:nested"].type == "struct<name: string, score: double?>"
@@ -508,7 +510,7 @@ def test_invalid_namespaces(namespace: str) -> None:
         value: int
 
     with pytest.raises(ContractError):
-        taco.Level("sample", **{namespace: Value})
+        taco.Level("samples", **{namespace: Value})
 
 
 def test_runtime_model_must_match_contract() -> None:
@@ -520,7 +522,7 @@ def test_runtime_model_must_match_contract() -> None:
 
     contract = taco.Contract(
         structure=["data.bin"],
-        metadata=[taco.Level("sample", value=First)],
+        metadata=[taco.Level("samples", value=First)],
     )
     with pytest.raises(SampleError, match="must be First"):
         contract.validate_sample(taco.Sample(id="u21", assets=b"x", metadata=taco.Metadata(value=Second(value=1))))
@@ -537,7 +539,7 @@ def test_computed_fields_are_not_stored_implicitly() -> None:
 
     contract = taco.Contract(
         structure=["data.bin"],
-        metadata=[taco.Level("sample", value=Value)],
+        metadata=[taco.Level("samples", value=Value)],
     )
     sample = contract.prepare_sample(taco.Sample(id="u22", assets=b"x", metadata=taco.Metadata(value=Value(value=2))))
     assert sample.id == "u22"
@@ -567,9 +569,9 @@ def test_custom_derived_group(tmp_path) -> None:
 
     contract = taco.Contract(
         structure=["data.bin"],
-        metadata=[taco.Level("sample", base=Base, next=PlusOne())],
+        metadata=[taco.Level("samples", base=Base, next=PlusOne())],
     )
-    assert contract.operations["sample"]["next"]["configuration"] == {"values": [1, 2]}
+    assert contract.operations["samples"]["next"]["configuration"] == {"values": [1, 2]}
     collection = taco.Collection(
         contract=contract,
         id="derived",
@@ -584,7 +586,7 @@ def test_custom_derived_group(tmp_path) -> None:
     from taco.container.view import open_view
 
     dataset = open_view(tmp_path / "derived")
-    assert dataset.level("sample").column("next:value").to_pylist() == [3]
+    assert dataset.level("samples").column("next:value").to_pylist() == [3]
     assert "taco:derived" not in dataset.collection_json
 
 
@@ -621,7 +623,7 @@ def test_row_local_extensions_skip_the_batch_check(tmp_path) -> None:
     RowLocalPlusOne.calls = 0
     contract = taco.Contract(
         structure=["data.bin"],
-        metadata=[taco.Level("sample", base=Base, next=RowLocalPlusOne())],
+        metadata=[taco.Level("samples", base=Base, next=RowLocalPlusOne())],
     )
     collection = taco.Collection(
         contract=contract,
@@ -644,7 +646,7 @@ def test_derived_group_may_not_read_across_its_batch(tmp_path) -> None:
 
     contract = taco.Contract(
         structure=["data.bin"],
-        metadata=[taco.Level("sample", base=Base, batch=BatchSize())],
+        metadata=[taco.Level("samples", base=Base, batch=BatchSize())],
     )
     collection = taco.Collection(
         contract=contract,
@@ -688,7 +690,7 @@ class BandMeans(taco.Extension):
 
 
 def test_nan_inside_nested_values_is_not_a_batch_dependency(tmp_path) -> None:
-    contract = taco.Contract(structure=["data.bin"], metadata=[taco.Level("sample", band=BandMeans())])
+    contract = taco.Contract(structure=["data.bin"], metadata=[taco.Level("samples", band=BandMeans())])
     collection = taco.Collection(
         contract=contract,
         id="means",
@@ -699,6 +701,6 @@ def test_nan_inside_nested_values_is_not_a_batch_dependency(tmp_path) -> None:
     with taco.open_writer(collection, tmp_path / "means", batch_size=4) as writer:
         writer.extend(taco.Sample(id=f"u26-{index}", assets=b"x") for index in range(3))
         writer.run()
-    means = pq.read_table(tmp_path / "means" / "METADATA" / "sample.parquet").column("band:means").to_pylist()
+    means = pq.read_table(tmp_path / "means" / "METADATA" / "samples.parquet").column("band:means").to_pylist()
     assert [value[0] for value in means] == [0.5] * 3
     assert all(value[1] != value[1] for value in means)

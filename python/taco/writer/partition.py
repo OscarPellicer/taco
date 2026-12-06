@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, cast
 
 from ..container.publish import publish_many
-from ..contract.contract import SAMPLE_LEVEL
+from ..contract.contract import SAMPLES_LEVEL
 from ..contract.naming import partition_filename, sanitize_filename
 from ..contract.sample import _PreparedSample
 from ..errors import WriterError
@@ -101,7 +101,7 @@ def _samples_with_partition_metadata(writer: ArchiveWriter) -> Iterator[tuple[_P
     assert writer.partition_by is not None
     derived = any(
         writer.partition_by in descriptor["produces"]
-        for descriptor in writer.contract.operations.get(SAMPLE_LEVEL, {}).values()
+        for descriptor in writer.contract.operations.get(SAMPLES_LEVEL, {}).values()
     )
     if not derived:
         for _, sample, size in writer._staged_samples():
@@ -127,7 +127,7 @@ def _apply_partition_metadata(
         source = sample.assets[0].source if single_fixed_file else None
         assert source is None or isinstance(source, Path)
         assets.append(source)
-    writer.contract.apply_extensions(SAMPLE_LEVEL, rows, assets=assets)
+    writer.contract.apply_extensions(SAMPLES_LEVEL, rows, assets=assets)
     for (sample, size), metadata in zip(batch, rows, strict=True):
         yield sample.replace_metadata(metadata), size
 

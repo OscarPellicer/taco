@@ -66,24 +66,24 @@ contract = taco.Contract(
     ],
     metadata=[
         taco.Level(
-            "sample",
+            "samples",
             stac=taco.extensions.sample.stac.STAC,
             ocean=OceanWindow,
             split=Split,
         ),
         taco.Level(
-            "children",
+            "sample",
             group=AssetGroup | None,
             variables=OceanVariables | None,
             array=ArrayLayout | None,
         ),
         taco.Level(
-            "children/satellite",
+            "sample/satellite",
             variables=OceanVariables,
             array=ArrayLayout,
         ),
         taco.Level(
-            "children/in_situ",
+            "sample/in_situ",
             variables=OceanVariables,
             array=ArrayLayout,
         ),

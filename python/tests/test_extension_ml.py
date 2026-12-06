@@ -18,7 +18,7 @@ class Scene(BaseModel):
 
 
 def contract() -> taco.Contract:
-    return taco.Contract(structure=["s2.tif", "mask.tif"], metadata=[taco.Level("sample", scene=Scene)])
+    return taco.Contract(structure=["s2.tif", "mask.tif"], metadata=[taco.Level("samples", scene=Scene)])
 
 
 def collection(**ml: Any) -> taco.Collection:
@@ -95,7 +95,7 @@ def test_entries_must_exist_in_the_contract(ml: dict[str, Any], message: str) ->
 def test_metadata_fields_must_identify_one_level() -> None:
     ambiguous = taco.Contract(
         structure=["s2.tif", "mask.tif"],
-        metadata=[taco.Level("sample", scene=Scene), taco.Level("children", scene=Scene)],
+        metadata=[taco.Level("samples", scene=Scene), taco.Level("sample", scene=Scene)],
     )
     with pytest.raises(CollectionError, match="appears at more than one level"):
         taco.Collection(
@@ -134,7 +134,7 @@ def test_validate_handles_malformed_entries(tmp_path: Path, value: Any) -> None:
 def test_export_keeps_ml(tmp_path: Path) -> None:
     path = write(tmp_path, collection(inputs=["s2.tif"], targets=["mask.tif"]))
     exported = tmp_path / "subset"
-    taco.export(path, exported, sql="SELECT * FROM sample")
+    taco.export(path, exported, sql="SELECT * FROM samples")
     assert stored(exported) == stored(path)
     assert taco.validate(exported).ok
 

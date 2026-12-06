@@ -69,7 +69,7 @@ def test_undeclared_folder_file_is_an_error(folder_dataset: Path) -> None:
 
 
 def test_bad_current_ids_are_reported(folder_dataset: Path) -> None:
-    path = folder_dataset / "METADATA/sample.parquet"
+    path = folder_dataset / "METADATA/samples.parquet"
     table = pq.read_table(path)
     table = table.set_column(0, table.schema.field(0), pa.array([4, 1, 2, 3], type=pa.uint64()))
     pq.write_table(table, path)
@@ -79,7 +79,7 @@ def test_bad_current_ids_are_reported(folder_dataset: Path) -> None:
 
 
 def test_invalid_sample_ids_are_reported(folder_dataset: Path) -> None:
-    path = folder_dataset / "METADATA/sample.parquet"
+    path = folder_dataset / "METADATA/samples.parquet"
     table = pq.read_table(path)
     index = table.schema.get_field_index("id")
     field = table.schema.field(index).with_nullable(True)
@@ -93,7 +93,7 @@ def test_invalid_sample_ids_are_reported(folder_dataset: Path) -> None:
 
 
 def test_bad_parent_is_reported(folder_dataset: Path) -> None:
-    path = folder_dataset / "METADATA/children.parquet"
+    path = folder_dataset / "METADATA/sample.parquet"
     table = pq.read_table(path)
     parents = table.column("internal:parent_id").to_pylist()
     parents[0] = 999
@@ -110,7 +110,7 @@ def test_bad_parent_is_reported(folder_dataset: Path) -> None:
 
 @pytest.mark.parametrize("sample", ["²", "00"])
 def test_bad_sample_index_is_reported(folder_dataset: Path, sample: str) -> None:
-    path = folder_dataset / "METADATA/children.parquet"
+    path = folder_dataset / "METADATA/sample.parquet"
     table = pq.read_table(path)
     values = table.column("internal:relative_path").to_pylist()
     values[0] = f"{sample}/before"
@@ -126,7 +126,7 @@ def test_bad_sample_index_is_reported(folder_dataset: Path, sample: str) -> None
 
 
 def test_schema_metadata_is_checked(folder_dataset: Path) -> None:
-    path = folder_dataset / "METADATA/sample.parquet"
+    path = folder_dataset / "METADATA/samples.parquet"
     table = pq.read_table(path)
     fields = list(table.schema)
     index = table.schema.get_field_index("info:split")
@@ -151,7 +151,7 @@ def test_missing_data_directory_is_reported(folder_dataset: Path) -> None:
 
 def test_extra_metadata_file_is_reported(folder_dataset: Path) -> None:
     shutil.copyfile(
-        folder_dataset / "METADATA/sample.parquet",
+        folder_dataset / "METADATA/samples.parquet",
         folder_dataset / "METADATA/extra.parquet",
     )
     report = taco.validate(folder_dataset)
@@ -186,7 +186,7 @@ def test_validation_report_can_raise(folder_dataset: Path) -> None:
     ],
 )
 def test_invalid_stored_spatial_fields_are_reported(folder_dataset: Path, column: str, value: object) -> None:
-    path = folder_dataset / "METADATA/sample.parquet"
+    path = folder_dataset / "METADATA/samples.parquet"
     table = pq.read_table(path)
     field = table.schema.field(column)
     values = table.column(column).to_pylist()
@@ -216,7 +216,7 @@ def edit_sources(catalog: Path, edit: Callable[[dict[str, Any]], object]) -> Non
 
 
 def bump(catalog: Path, column: str) -> None:
-    path = catalog / "children.parquet"
+    path = catalog / "sample.parquet"
     table = pq.read_table(path)
     values = table.column(column).to_pylist()
     values[next(row for row, value in enumerate(values) if value is not None)] += 1
@@ -299,7 +299,7 @@ class Reading(BaseModel):
 
 def test_catalog_with_nan_values_is_valid(tmp_path: Path) -> None:
     collection = taco.Collection(
-        contract=taco.Contract(structure=["a.bin"], metadata=[taco.Level("sample", reading=Reading)]),
+        contract=taco.Contract(structure=["a.bin"], metadata=[taco.Level("samples", reading=Reading)]),
         id="readings",
         description="Readings",
         licenses=["MIT"],
@@ -391,7 +391,7 @@ def test_null_collection_keys_are_reported(folder_dataset: Path, key: str, code:
 
 @pytest.mark.parametrize(
     ("level", "column"),
-    [("sample", "internal:current_id"), ("children", "internal:current_id"), ("children", "internal:relative_path")],
+    [("samples", "internal:current_id"), ("sample", "internal:current_id"), ("sample", "internal:relative_path")],
 )
 def test_parent_levels_without_internal_columns_are_reported(folder_dataset: Path, level: str, column: str) -> None:
     path = folder_dataset / "METADATA" / f"{level}.parquet"
@@ -402,7 +402,7 @@ def test_parent_levels_without_internal_columns_are_reported(folder_dataset: Pat
 
 def test_null_relative_path_in_an_archive_is_reported(archive: Path, tmp_path: Path) -> None:
     def edit(stage: Path) -> None:
-        path = stage / "METADATA" / "children.parquet"
+        path = stage / "METADATA" / "sample.parquet"
         table = pq.read_table(path)
         index = table.schema.get_field_index("internal:relative_path")
         values = [None, *table.column(index).to_pylist()[1:]]
@@ -482,7 +482,7 @@ NOON = datetime(2024, 1, 1, 12, tzinfo=timezone.utc)
 
 def write_boxes(path: Path, *boxes: tuple[float, float, float, float]) -> Path:
     """One sample per footprint, named after its bounds so that partitions never share an id."""
-    contract = taco.Contract(structure=["a.bin"], metadata=[taco.Level("sample", stac=STAC)])
+    contract = taco.Contract(structure=["a.bin"], metadata=[taco.Level("samples", stac=STAC)])
     collection = taco.Collection(contract=contract, id="boxes", description="Boxes", licenses=["MIT"], providers=["me"])
     with taco.open_writer(collection, path) as writer:
         for box in boxes:
@@ -510,7 +510,7 @@ def test_catalog_extent_breaks_ties_like_one_archive(tmp_path: Path) -> None:
 
 def swap_rows(dataset: Path, level: str, first: str, second: str) -> None:
     """Swap two rows of a level, found by relative path, and number the rows again."""
-    path = dataset / "METADATA" / f"{level.replace('/', '__')}.parquet"
+    path = dataset / "METADATA" / f"{level}.parquet"
     table = pq.read_table(path)
     rows = table.to_pylist()
     paths = [row["internal:relative_path"] for row in rows]
@@ -527,13 +527,13 @@ STRUCTURE_ORDER = "the rows of 1 parent(s) do not follow the structure order"
 @pytest.mark.parametrize(
     ("level", "first", "second", "expected"),
     [
-        pytest.param("children", "0/mask.tif", "0/extra0.png", [("structure", STRUCTURE_ORDER)], id="fixed"),
-        pytest.param("children", "2/extra0.png", "2/extra1.png", [("structure", STRUCTURE_ORDER)], id="sequence"),
+        pytest.param("sample", "0/mask.tif", "0/extra0.png", [("structure", STRUCTURE_ORDER)], id="fixed"),
+        pytest.param("sample", "2/extra0.png", "2/extra1.png", [("structure", STRUCTURE_ORDER)], id="sequence"),
         pytest.param(
-            "children/before", "0/before/B02.tif", "0/before/B03.tif", [("structure", STRUCTURE_ORDER)], id="nested"
+            "sample/before", "0/before/B02.tif", "0/before/B03.tif", [("structure", STRUCTURE_ORDER)], id="nested"
         ),
         pytest.param(
-            "children",
+            "sample",
             "0/extra0.png",
             "1/mask.tif",
             [("parent_id", "grouped by parent in parent order (first row 6)"), ("structure", STRUCTURE_ORDER)],
@@ -559,7 +559,7 @@ class Statistic(BaseModel):
 
 def restricted_dataset(path: Path, means: dict[str, float | None]) -> Path:
     """A level with rumi:mean restricted to a.rumi; it is written as x:mean, since writing Rumi needs rumi."""
-    contract = taco.Contract(structure=["a.rumi", "b.rumi"], metadata=[taco.Level("children", x=Statistic)])
+    contract = taco.Contract(structure=["a.rumi", "b.rumi"], metadata=[taco.Level("sample", x=Statistic)])
     collection = taco.Collection(contract=contract, id="stats", description="Stats", licenses=["MIT"], providers=["me"])
     with taco.open_writer(collection, path) as writer:
         assets = [
@@ -570,12 +570,12 @@ def restricted_dataset(path: Path, means: dict[str, float | None]) -> Path:
         writer.run()
 
     def restrict(data: dict[str, Any]) -> None:
-        level = data["taco:metadata"]["children"]
+        level = data["taco:metadata"]["sample"]
         level["rumi:mean"] = {**level.pop("x:mean"), "files": ["a.rumi"]}
         data["taco:extensions"].append("https://asterisk.coop/taco/spec/extensions/rumi/v1.0.0/schema.json")
 
     patch_collection(path, restrict)
-    parquet = path / "METADATA" / "children.parquet"
+    parquet = path / "METADATA" / "sample.parquet"
     table = pq.read_table(parquet)
     renamed = table.rename_columns(["rumi:mean" if name == "x:mean" else name for name in table.column_names])
     pq.write_table(renamed.replace_schema_metadata(table.schema.metadata), parquet)
@@ -588,6 +588,6 @@ def test_a_field_restricted_to_files_is_null_on_other_rows(tmp_path: Path) -> No
     assert [(issue.code, issue.message) for issue in report.errors] == [
         (
             "schema",
-            "children: column 'rumi:mean' has values on 1 rows outside its files ['a.rumi'] (first row 1: '0/b.rumi')",
+            "sample: column 'rumi:mean' has values on 1 rows outside its files ['a.rumi'] (first row 1: '0/b.rumi')",
         )
     ], report

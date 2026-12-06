@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://asterisk.coop/taco/spec/extensions/split/v1.0.0/schema.json",
+  "$id": "https://asterisk.coop/taco/spec/extensions/split/v2.0.0/schema.json",
   "title": "Split",
   "description": "The partition of each sample.",
   "type": "object",
@@ -16,17 +16,17 @@
         "type": "string"
       },
       "contains": {
-        "const": "https://asterisk.coop/taco/spec/extensions/split/v1.0.0/schema.json"
+        "const": "https://asterisk.coop/taco/spec/extensions/split/v2.0.0/schema.json"
       }
     },
     "taco:metadata": {
       "type": "object",
       "required": [
-        "sample"
+        "samples"
       ],
       "properties": {
-        "sample": {
-          "$ref": "#/$defs/sample"
+        "samples": {
+          "$ref": "#/$defs/samples"
         }
       },
       "additionalProperties": {
@@ -75,7 +75,7 @@
     ]
   },
   "$defs": {
-    "sample": {
+    "samples": {
       "type": "object",
       "required": [
         "split:split"
