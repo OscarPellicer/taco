@@ -55,7 +55,7 @@ The writer stores the backend that produced the values. With the `majortom-index
 
 ```python
 taco.Level(
-    "sample",
+    "samples",
     stac=taco.extensions.sample.stac.STAC,
     majortom=taco.extensions.sample.majortom.MajorTOM(dist_km=10),
     geoenrich=taco.extensions.sample.geoenrich.GeoEnrich(["elevation", "population"]),

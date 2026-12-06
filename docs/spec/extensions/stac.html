@@ -227,7 +227,7 @@ y = d * column + e * row + f
 <p><code>taco.extensions.sample.stac</code> provides <code>Temporal</code>, <code>Spatial</code>, and <code>STAC</code>. Bind the
 class to a level and pass instances in row metadata. The writer fills a missing
 <code>centroid</code>.</p>
-<pre><code class="language-python">taco.Level(&quot;sample&quot;, stac=taco.extensions.sample.stac.STAC)
+<pre><code class="language-python">taco.Level(&quot;samples&quot;, stac=taco.extensions.sample.stac.STAC)
 taco.Metadata(stac=taco.extensions.sample.stac.STAC(proj_code=&quot;EPSG:32718&quot;, proj_shape=(256, 256), proj_transform=..., datetime=...))
 </code></pre>
 

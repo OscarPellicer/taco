@@ -1,13 +1,13 @@
 # Split Extension
 
 - **Title:** Split
-- **Identifier:** `https://asterisk.coop/taco/spec/extensions/split/v1.0.0/schema.json`
+- **Identifier:** `https://asterisk.coop/taco/spec/extensions/split/v2.0.0/schema.json`
 - **Namespace:** `split`
 - **Scope:** Sample
 - **Maturity:** Pilot
 - **Owner:** Asterisk Labs
 
-[JSON Schema](split/v1.0.0/schema.json) · [Example](split/examples/COLLECTION.json)
+[JSON Schema](split/v2.0.0/schema.json) · [Example](split/examples/COLLECTION.json)
 
 This extension records the partition of each sample, so every tool reads the same training, validation, and test sets.
 
@@ -17,7 +17,7 @@ This extension records the partition of each sample, so every tool reads the sam
 | --- | --- | --- | --- |
 | `split:split` | `string` | No | `train`, `validation`, `test`, or `excluded` |
 
-`split:split` MUST appear at the `sample` level and nowhere else. Every sample MUST have one of the four values, and `split:counts` MUST match the stored rows. An `excluded` sample stays in the dataset but belongs to no partition, for example because it is a duplicate or overlaps another benchmark.
+`split:split` MUST appear at the `samples` level and nowhere else. Every sample MUST have one of the four values, and `split:counts` MUST match the stored rows. An `excluded` sample stays in the dataset but belongs to no partition, for example because it is a duplicate or overlaps another benchmark.
 
 ## Collection fields
 
@@ -36,8 +36,12 @@ The writer computes `split:counts` from the rows it writes; a producer does not 
 ```python
 from taco.extensions.sample.split import Split
 
-taco.Level("sample", split=Split)
+taco.Level("samples", split=Split)
 taco.Metadata(split=Split(split="train"))
 ```
 
 `taco.open_writer(..., partition_by="split:split")` writes one ZIP per partition.
+
+## Versions
+
+Version 2.0.0 follows TACO 4.0.0, where the level of one row per sample is `samples`. [Version 1.0.0](split/v1.0.0/schema.json) is the same extension at the `sample` level of TACO 3.0.0 and is valid only in a 3.0.0 dataset.

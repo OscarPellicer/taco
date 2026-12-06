@@ -93,7 +93,7 @@ A Rumi variable sequence has a `LIST(BLOB)` column named after its prefix, such 
 ## Writer
 
 ```python
-taco.Level("sample", rumi=taco.extensions.sample.rumi.Rumi(stats=True))
+taco.Level("samples", rumi=taco.extensions.sample.rumi.Rumi(stats=True))
 ```
 
 `taco.extensions.sample.rumi.Rumi` requires a local `.rumi` asset and the `taco-eo[rumi]` extra.

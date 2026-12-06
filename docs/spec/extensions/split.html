@@ -70,13 +70,13 @@
       <h1>Split Extension</h1>
 <ul class="list">
 <li><strong>Title:</strong> Split</li>
-<li><strong>Identifier:</strong> <code>https://asterisk.coop/taco/spec/extensions/split/v1.0.0/schema.json</code></li>
+<li><strong>Identifier:</strong> <code>https://asterisk.coop/taco/spec/extensions/split/v2.0.0/schema.json</code></li>
 <li><strong>Namespace:</strong> <code>split</code></li>
 <li><strong>Scope:</strong> Sample</li>
 <li><strong>Maturity:</strong> Pilot</li>
 <li><strong>Owner:</strong> Asterisk Labs</li>
 </ul>
-<p><a href="split/v1.0.0/schema.json">JSON Schema</a> · <a href="split/examples/COLLECTION.json">Example</a></p>
+<p><a href="split/v2.0.0/schema.json">JSON Schema</a> · <a href="split/examples/COLLECTION.json">Example</a></p>
 <p>This extension records the partition of each sample, so every tool reads the same training, validation, and test sets.</p>
 <h2 class="part" id="level-fields">Level fields</h2>
 <table class="spec">
@@ -97,7 +97,7 @@
 </tr>
 </tbody>
 </table>
-<p><code>split:split</code> MUST appear at the <code>sample</code> level and nowhere else. Every sample MUST have one of the four values, and <code>split:counts</code> MUST match the stored rows. An <code>excluded</code> sample stays in the dataset but belongs to no partition, for example because it is a duplicate or overlaps another benchmark.</p>
+<p><code>split:split</code> MUST appear at the <code>samples</code> level and nowhere else. Every sample MUST have one of the four values, and <code>split:counts</code> MUST match the stored rows. An <code>excluded</code> sample stays in the dataset but belongs to no partition, for example because it is a duplicate or overlaps another benchmark.</p>
 <h2 class="part" id="collection-fields">Collection fields</h2>
 <table class="spec">
 <thead>
@@ -121,10 +121,12 @@
 <h2 class="part" id="writer">Writer</h2>
 <pre><code class="language-python">from taco.extensions.sample.split import Split
 
-taco.Level(&quot;sample&quot;, split=Split)
+taco.Level(&quot;samples&quot;, split=Split)
 taco.Metadata(split=Split(split=&quot;train&quot;))
 </code></pre>
 <p><code>taco.open_writer(..., partition_by=&quot;split:split&quot;)</code> writes one ZIP per partition.</p>
+<h2 class="part" id="versions">Versions</h2>
+<p>Version 2.0.0 follows TACO 4.0.0, where the level of one row per sample is <code>samples</code>. <a href="split/v1.0.0/schema.json">Version 1.0.0</a> is the same extension at the <code>sample</code> level of TACO 3.0.0 and is valid only in a 3.0.0 dataset.</p>
 
     </article>
 
@@ -134,6 +136,7 @@ taco.Metadata(split=Split(split=&quot;train&quot;))
         <li><a href="#level-fields">Level fields</a></li>
         <li><a href="#collection-fields">Collection fields</a></li>
         <li><a href="#writer">Writer</a></li>
+        <li><a href="#versions">Versions</a></li>
       </ol>
     </nav>
   </main>

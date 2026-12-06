@@ -1,5 +1,5 @@
 {
-  "taco:version": "3.0.0",
+  "taco:version": "4.0.0",
   "id": "majortom-example",
   "description": "Example collection using the majortom extension",
   "licenses": [
@@ -17,7 +17,7 @@
     "image.tif"
   ],
   "taco:metadata": {
-    "sample": {
+    "samples": {
       "stac:geometry": {
         "type": "binary",
         "nullable": true,
@@ -74,7 +74,7 @@
         "description": "MajorTOM spherical grid cell identifier at 10 km"
       }
     },
-    "children": {}
+    "sample": {}
   },
   "taco:extensions": [
     "https://asterisk.coop/taco/spec/extensions/majortom/v1.0.0/schema.json",

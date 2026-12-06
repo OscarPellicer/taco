@@ -1,5 +1,5 @@
 {
-  "taco:version": "3.0.0",
+  "taco:version": "4.0.0",
   "id": "rumi-example",
   "description": "Example collection using the rumi extension",
   "licenses": [
@@ -18,9 +18,9 @@
     "rumi/cube.rumi"
   ],
   "taco:metadata": {
+    "samples": {},
     "sample": {},
-    "children": {},
-    "children/rumi": {
+    "sample/rumi": {
       "rumi:header": {
         "type": "binary",
         "nullable": false,

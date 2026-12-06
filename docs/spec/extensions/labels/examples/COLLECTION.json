@@ -1,5 +1,5 @@
 {
-  "taco:version": "3.0.0",
+  "taco:version": "4.0.0",
   "id": "labels-example",
   "description": "Example collection using the labels extension",
   "licenses": [
@@ -18,14 +18,14 @@
     "mask.tif"
   ],
   "taco:metadata": {
-    "sample": {
+    "samples": {
       "scene:category": {
         "type": "uint8",
         "nullable": false,
         "description": "Scene class code"
       }
     },
-    "children": {}
+    "sample": {}
   },
   "taco:extensions": [
     "https://asterisk.coop/taco/spec/extensions/labels/v1.1.0/schema.json"

@@ -1,5 +1,5 @@
 {
-  "taco:version": "3.0.0",
+  "taco:version": "4.0.0",
   "id": "stac-example",
   "description": "Example collection using the stac extension",
   "licenses": [
@@ -18,7 +18,7 @@
     "label.tif"
   ],
   "taco:metadata": {
-    "sample": {
+    "samples": {
       "stac:geometry": {
         "type": "binary",
         "nullable": true,
@@ -65,7 +65,7 @@
         "description": "Affine transform [a, b, c, d, e, f]: x = a*column + b*row + c, y = d*column + e*row + f"
       }
     },
-    "children": {}
+    "sample": {}
   },
   "taco:extensions": [
     "https://asterisk.coop/taco/spec/extensions/stac/v1.0.0/schema.json"

@@ -1,5 +1,5 @@
 {
-  "taco:version": "3.0.0",
+  "taco:version": "4.0.0",
   "id": "geoenrich-example",
   "description": "Example collection using the geoenrich extension",
   "licenses": [
@@ -17,7 +17,7 @@
     "image.tif"
   ],
   "taco:metadata": {
-    "sample": {
+    "samples": {
       "stac:geometry": {
         "type": "binary",
         "nullable": true,
@@ -84,7 +84,7 @@
         "description": "Country name at the centroid, or Ocean/Sea/Lakes"
       }
     },
-    "children": {}
+    "sample": {}
   },
   "taco:extensions": [
     "https://asterisk.coop/taco/spec/extensions/geoenrich/v1.0.0/schema.json",

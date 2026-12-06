@@ -22,7 +22,7 @@ A centroid from the [STAC extension](stac.md), normally `stac:centroid` or `spat
 | `majortom:code` | `string` | No | Cell at `dist_km` kilometres |
 | `majortom:<name>` | `string` | No | Cell of one extra grid |
 
-These fields MUST appear only at the `sample` level and MUST have a value in every row.
+These fields MUST appear only at the `samples` level and MUST have a value in every row.
 
 A code joins the grid size, the row, and the column with `sep`, such as `MT100km_0012U_0034R`. The row counts up (`U`) or down (`D`) from the equator, and the column counts right (`R`) or left (`L`) from the prime meridian. Each has four digits.
 
@@ -47,7 +47,7 @@ An append whose parameters differ from the stored ones MUST fail. For example, `
 
 ```python
 taco.Level(
-    "sample",
+    "samples",
     stac=taco.extensions.sample.stac.STAC,
     majortom=taco.extensions.sample.majortom.MajorTOM(dist_km=100, extra={"code_10km": 10}),
 )

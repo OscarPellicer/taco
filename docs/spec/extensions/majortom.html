@@ -105,7 +105,7 @@
 </tr>
 </tbody>
 </table>
-<p>These fields MUST appear only at the <code>sample</code> level and MUST have a value in every row.</p>
+<p>These fields MUST appear only at the <code>samples</code> level and MUST have a value in every row.</p>
 <p>A code joins the grid size, the row, and the column with <code>sep</code>, such as <code>MT100km_0012U_0034R</code>. The row counts up (<code>U</code>) or down (<code>D</code>) from the equator, and the column counts right (<code>R</code>) or left (<code>L</code>) from the prime meridian. Each has four digits.</p>
 <h2 class="part" id="collection-fields">Collection fields</h2>
 <p>Every parameter changes what a code means, so the writer stores all of them.</p>
@@ -154,7 +154,7 @@
 <p>An append whose parameters differ from the stored ones MUST fail. For example, <code>MajorTOM(dist_km=50)</code> cannot extend a dataset built with <code>dist_km=100</code>, because one column would hold codes from two grid sizes.</p>
 <h2 class="part" id="writer">Writer</h2>
 <pre><code class="language-python">taco.Level(
-    &quot;sample&quot;,
+    &quot;samples&quot;,
     stac=taco.extensions.sample.stac.STAC,
     majortom=taco.extensions.sample.majortom.MajorTOM(dist_km=100, extra={&quot;code_10km&quot;: 10}),
 )

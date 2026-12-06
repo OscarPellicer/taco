@@ -1,5 +1,5 @@
 {
-  "taco:version": "3.0.0",
+  "taco:version": "4.0.0",
   "id": "scientific-example",
   "description": "Example collection using the scientific extension",
   "licenses": [
@@ -17,7 +17,7 @@
     "image.tif"
   ],
   "taco:metadata": {
-    "sample": {}
+    "samples": {}
   },
   "taco:extensions": [
     "https://asterisk.coop/taco/spec/extensions/scientific/v1.0.0/schema.json"

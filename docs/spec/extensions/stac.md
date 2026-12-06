@@ -97,6 +97,6 @@ class to a level and pass instances in row metadata. The writer fills a missing
 `centroid`.
 
 ```python
-taco.Level("sample", stac=taco.extensions.sample.stac.STAC)
+taco.Level("samples", stac=taco.extensions.sample.stac.STAC)
 taco.Metadata(stac=taco.extensions.sample.stac.STAC(proj_code="EPSG:32718", proj_shape=(256, 256), proj_transform=..., datetime=...))
 ```

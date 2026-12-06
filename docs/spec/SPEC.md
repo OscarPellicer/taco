@@ -1,18 +1,32 @@
 # The TACO Specification
 
-**Version:** 3.0.0
+**Version:** 4.0.0
 
 **Status:** Draft
 
 ## 1. Version
 
-This document defines version 3.0.0 of the TACO specification. The specification follows Semantic Versioning. Implementations are versioned separately and declare which version of the specification they support.
+This document defines version 4.0.0 of the TACO specification. The specification follows Semantic Versioning. Implementations are versioned separately and declare which version of the specification they support.
 
 Every dataset MUST store this version in `COLLECTION.json` as `taco:version`. A reader MUST reject a version it does not support.
 
 ### 1.1. Terminology
 
 The words "MUST", "MUST NOT", "SHOULD", "SHOULD NOT", and "MAY" have the meanings defined by RFC 2119 and RFC 8174 when written in uppercase. All other text is explanatory.
+
+### 1.2. Earlier Versions
+
+Version 4.0.0 renames the metadata levels and stores each level at a path that mirrors `DATA/` (Section 5.4). It also allows a variable sequence to hold no file (Section 5.2). A writer MUST produce 4.0.0.
+
+A reader MAY also open a 3.0.0 dataset. It then MUST rename the levels as follows and keep the 3.0.0 Parquet filenames, so that queries use the same names for both versions.
+
+| 3.0.0 level | 4.0.0 level | 3.0.0 Parquet file |
+| --- | --- | --- |
+| `sample` | `samples` | `sample.parquet` |
+| `children` | `sample` | `children.parquet` |
+| `children/<folder-path>` | `sample/<folder-path>` | `children__<folder-path with / as __>.parquet` |
+
+A reader that opens a 3.0.0 dataset SHOULD warn that the version will stop being read. The reference readers read 3.0.0 until `taco` 1.0.0. `taco.export()` converts a 3.0.0 dataset to 4.0.0.
 
 ## 2. Overview
 
@@ -130,9 +144,11 @@ Every data file in a sample MUST match exactly one declaration in `taco:structur
 
 A **fixed file** appears exactly once in every sample. Its name is written directly in the structure, such as `B02.tif`.
 
-A **variable sequence** allows the number of files to differ between samples. It uses the form `prefix*[a,b].ext`, where `a` is the minimum number of files and `b` is the maximum. The prefix is required. `a` and `b` are decimal integers without a sign, spaces, or leading zeros, and `1 <= a <= b <= 9007199254740991` (2^53 - 1), so every reader holds `b` exactly. The prefix is not a file name of its own: every name the sequence produces, from `prefix0.ext` on, MUST be a valid file name (Section 5.3), so `img.*[1,3].tif` is valid and `img*[ 1,3].tif` is not.
+A **variable sequence** allows the number of files to differ between samples. It uses the form `prefix*[a,b].ext`, where `a` is the minimum number of files and `b` is the maximum. The prefix is required. `a` and `b` are decimal integers without a sign, spaces, or leading zeros, and `0 <= a <= b`, `1 <= b <= 9007199254740991` (2^53 - 1), so every reader holds `b` exactly. The prefix is not a file name of its own: every name the sequence produces, from `prefix0.ext` on, MUST be a valid file name (Section 5.3), so `img.*[1,3].tif` is valid and `img*[ 1,3].tif` is not.
 
 The `*` represents a zero-based index, not a file system glob. If a sample contains `k` files, their names MUST run from `prefix0.ext` to `prefix{k-1}.ext` without gaps, where `a <= k <= b`. An index MUST NOT contain leading zeros.
+
+A sequence with `a = 0` is optional: a sample may hold none of its files. A folder that holds no file in a sample still has its row in the metadata, but has no directory under `DATA/` (Section 7.1). Every sample MUST still contain at least one file.
 
 Entries in the same folder MUST have unique identifiers. The identifier is the folder name, the complete fixed filename, or the prefix of a variable sequence.
 
@@ -201,21 +217,26 @@ Each sample contains 4 to 16 files named `img0.tif`, `img1.tif`, and so on, with
 
 The identifiers inside `before/` are `B02.tif`, `B03.tif`, `B04.tif`, and `mask`. Each is unique.
 
+**Optional file.** Some samples come with an alpha band and others do not.
+
+```
+{ "taco:structure": ["image.tif", "alpha/a*[0,1].tif"] }
+```
+
+A sample without the band stores only `image.tif`. Its `alpha` folder still has a row, and the reader returns an empty list for `alpha/a::location`.
+
 ### 5.3. Reserved Characters
 
-TACO reserves three tokens so that paths, levels, and metadata fields can be mapped without ambiguity.
+TACO reserves two tokens so that paths, levels, and metadata fields can be mapped without ambiguity.
 
 | Token | Purpose | Rule |
 | --- | --- | --- |
 | `:` | Separates a namespace from a field name | Every user field MUST contain exactly one. It MUST NOT appear in folder names, file names, or level keys. |
 | `/` | Separates path and level segments | It MAY appear in complete structure paths and level keys. It MUST NOT appear inside a folder or file name. |
-| `__` | Replaces `/` in Parquet filenames | It MUST NOT appear in folder names, file names, namespaces, or metadata field names. |
-
-For example, the level `children/before` is stored in `children__before.parquet`. A level's Parquet filename MUST NOT exceed 255 bytes, the limit of common file systems.
-
-The mapping cannot be reversed, because a folder name may start or end with `_`: the levels `children/a_/b` and `children/a/_b` both map to `children__a___b.parquet`. Two levels MUST NOT map to the same filename, ignoring letter case. Readers MUST take the levels from `taco:metadata` and MUST NOT derive them from Parquet filenames.
 
 Folder and file names MUST NOT contain `<`, `>`, `:`, `"`, `\`, `|`, or `?`, and MUST NOT end with a space or period. The characters `*`, `[`, and `]` are reserved for variable sequence declarations.
+
+A folder name MUST NOT end with `.parquet`, ignoring letter case. The table of a folder named `x` is the file `x.parquet` (Section 7.1), which would otherwise collide with the directory of a sibling folder named `x.parquet`. A folder name MUST NOT exceed 247 bytes, so that its Parquet filename stays within the 255-byte limit of common file systems.
 
 ### 5.4. Metadata
 
@@ -259,15 +280,15 @@ This type allows a null struct inside the list. A non-null struct still requires
 
 A level identifies what each row describes.
 
-| Level | Rows |
-| --- | --- |
-| `sample` | One row per sample |
-| `children` | One row per direct folder or file below a sample |
-| `children/<folder-path>` | One row per direct folder or file below that folder in every sample |
+| Level | Rows | Mirrors |
+| --- | --- | --- |
+| `samples` | One row per sample | `DATA/` |
+| `sample` | One row per direct folder or file below a sample | `DATA/<idx>/` |
+| `sample/<folder-path>` | One row per direct folder or file below that folder in every sample | `DATA/<idx>/<folder-path>/` |
 
-The text after `children/` is the complete folder path from `taco:structure`. For example, `children/before` contains one row for every file directly inside each `before/` folder. Every contract has the `sample` and `children` levels; additional child levels are derived from folders in the structure.
+A level is named after the directory whose entries it lists, with the sample index replaced by `sample`. The text after `sample/` is the complete folder path from `taco:structure`. For example, `sample/before` contains one row for every file directly inside each `before/` folder, and `sample/before/rgb` one row for every entry of `before/rgb/`. Every contract has the `samples` and `sample` levels; additional levels are derived from folders in the structure.
 
-`taco:metadata` MUST include `sample` and every child level implied by the structure. A level with no user fields is stored as an empty object.
+`taco:metadata` MUST include `samples` and every level implied by the structure. A level with no user fields is stored as an empty object.
 
 Each level becomes one Parquet table. Rows from all samples are stored together and linked to their parents with `internal:parent_id`.
 
@@ -275,7 +296,7 @@ Every user column MUST follow the type and nullability declared in the contract.
 
 #### Namespaces
 
-Every user field MUST use the form `namespace:field`. Namespaces MUST match `[a-z][a-z0-9_]*`. Field names MUST be non-empty and MUST NOT contain `:`, `/`, or `__`. The qualified name MUST be unique within its level, ignoring letter case, because SQL does not distinguish `quality:score` from `quality:Score`.
+Every user field MUST use the form `namespace:field`. Namespaces MUST match `[a-z][a-z0-9_]*`. Field names MUST be non-empty and MUST NOT contain `:` or `/`. The qualified name MUST be unique within its level, ignoring letter case, because SQL does not distinguish `quality:score` from `quality:Score`.
 
 The same namespace MAY appear at multiple levels and MAY use a different schema at each level. The `internal`, `taco`, and `cozip` namespaces are reserved. Producers MUST NOT create fields in these namespaces. Other namespaces may belong to an extension (Section 5.7).
 
@@ -294,7 +315,7 @@ Both examples use the `stac` profile of the [STAC extension](extensions/stac.md)
 ```
 {
   "taco:metadata": {
-    "sample": {
+    "samples": {
       "stac:geometry": {"type": "binary", "nullable": true, "description": "Footprint in EPSG:4326 as WKB"},
       "stac:bbox": {"type": "list<double>", "nullable": true, "description": "Footprint bounds [west, south, east, north]"},
       "stac:centroid": {"type": "struct<lon: float, lat: float>", "nullable": false, "description": "Center point in EPSG:4326"},
@@ -307,19 +328,19 @@ Both examples use the `stac` profile of the [STAC extension](extensions/stac.md)
       "quality:cloud_cover": {"type": "double", "nullable": true, "description": "Cloud cover percentage (0-100)"},
       "split:split": {"type": "string", "nullable": false, "description": "Partition of the sample"}
     },
-    "children": {}
+    "sample": {}
   }
 }
 ```
 
-`sample` contains one row per sample. `children` contains one row for each of its three files.
+`samples` contains one row per sample. `sample` contains one row for each of its three files.
 
 **Change detection.**
 
 ```
 {
   "taco:metadata": {
-    "sample": {
+    "samples": {
       "stac:geometry": {"type": "binary", "nullable": true, "description": "Sample footprint (WKB)"},
       "stac:bbox": {"type": "list<double>", "nullable": true, "description": "Sample footprint bounds"},
       "stac:centroid": {"type": "struct<lon: float, lat: float>", "nullable": false, "description": "Sample center point"},
@@ -332,18 +353,18 @@ Both examples use the `stac` profile of the [STAC extension](extensions/stac.md)
       "split:split": {"type": "string", "nullable": false, "description": "Partition of the sample"},
       "change:ratio": {"type": "double", "nullable": false, "description": "Percentage of changed pixels"}
     },
-    "children": {
+    "sample": {
       "acquisition:time": {"type": "timestamp[us, UTC]", "nullable": true, "description": "Acquisition timestamp"},
       "quality:cloud_cover": {"type": "double", "nullable": true, "description": "Cloud cover percentage"},
       "eo:sensor": {"type": "string", "nullable": true, "description": "Sensor name"}
     },
-    "children/before": {},
-    "children/after": {}
+    "sample/before": {},
+    "sample/after": {}
   }
 }
 ```
 
-`sample` contains one row per sample. `children` contains rows for `before`, `after`, and `change_map.tif`. Acquisition fields are null for `change_map.tif`. The two folder levels contain one row for each band file.
+`samples` contains one row per sample. `sample` contains rows for `before`, `after`, and `change_map.tif`. Acquisition fields are null for `change_map.tif`. The two folder levels contain one row for each band file.
 
 ### 5.5. Collection
 
@@ -351,7 +372,7 @@ Both examples use the `stac` profile of the [STAC extension](extensions/stac.md)
 
 `COLLECTION.json` MUST be UTF-8 JSON conforming to RFC 8259. It MUST NOT repeat a key within an object, contain non-finite numbers such as NaN or Infinity or a number beyond the finite double range such as `1e400`, or nest beyond 256 levels.
 
-For this specification, `taco:version` MUST equal `3.0.0`. The `id` and `description` MUST be non-empty. The `licenses` and `providers` lists MUST each contain at least one entry. `tasks` MAY be omitted; when present it MUST contain at least one entry.
+For this specification, `taco:version` MUST equal `4.0.0`. The `id` and `description` MUST be non-empty. The `licenses` and `providers` lists MUST each contain at least one entry. `tasks` MAY be omitted; when present it MUST contain at least one entry.
 
 A task SHOULD be one of `change-captioning`, `change-detection`, `classification`, `colorization`, `counting`, `deblurring`, `dehazing`, `denoising`, `detection`, `foundation-model`, `generative`, `image-captioning`, `inpainting`, `instance-segmentation`, `object-detection`, `oriented-object-detection`, `other`, `panoptic-segmentation`, `referring-segmentation`, `regression`, `scene-classification`, `segmentation`, `semantic-segmentation`, `similarity-search`, `style-transfer`, `super-resolution`, `visual-grounding`, `visual-question-answering`. `taco.validate()` warns about any other value.
 
@@ -437,7 +458,7 @@ Fields have sample or collection scope. One extension MAY define both.
 | Sample | A column of any metadata level in `taco:metadata` | The sample, or a folder or file inside it |
 | Collection | A qualified key at the root of `COLLECTION.json` | The dataset |
 
-An extension MAY restrict its sample fields to specific levels or require non-null values in every row. MajorTOM and Split fields occur only at the `sample` level and are never null.
+An extension MAY restrict its sample fields to specific levels or require non-null values in every row. MajorTOM and Split fields occur only at the `samples` level and are never null.
 
 File-dependent extensions MUST reject rows without files.
 
@@ -525,10 +546,11 @@ dataset/
 │   │   └── ...
 │   └── ...
 ├── METADATA/
+│   ├── samples.parquet
 │   ├── sample.parquet
-│   ├── children.parquet
-│   ├── children__before.parquet
-│   └── children__after.parquet
+│   └── sample/
+│       ├── before.parquet
+│       └── after.parquet
 └── COLLECTION.json
 ```
 
@@ -536,9 +558,13 @@ dataset/
 
 Every dataset MUST contain at least one sample, and every sample MUST contain at least one file declared by its structure. No other files are allowed under `DATA/`. These rules guarantee that `DATA/` is represented by at least one stored path in both FOLDER and ZIP containers.
 
+A folder that holds no file in a sample, because its variable sequences are empty, MUST NOT be stored. A FOLDER container has no directory for it, just as a ZIP has no entry.
+
 Every stored data file MUST contain at least one byte. This rule applies to both FOLDER and ZIP containers.
 
-`METADATA/` contains one Parquet file for each key in `taco:metadata`. The filename replaces every `/` in the level name with `__`. Each Parquet schema MUST store its original level name as `taco:level` metadata.
+`METADATA/` contains one Parquet file for each key in `taco:metadata`, stored at `METADATA/<level>.parquet`. A level with `/` is stored in subdirectories, so `sample/before/rgb` is `METADATA/sample/before/rgb.parquet`. Each Parquet schema MUST store its level name as `taco:level` metadata.
+
+The table of a folder is therefore its `DATA/` path with the sample index replaced by `sample`: `DATA/42/before/rgb/` maps to `METADATA/sample/before/rgb.parquet`. Every folder table lies below `METADATA/sample/`, so no folder name can collide with `samples.parquet` or `sample.parquet`. Readers MUST take the levels from `taco:metadata` and MUST NOT derive them from Parquet filenames.
 
 `COLLECTION.json` contains the dataset description and contract defined in Section 5.5.
 
@@ -550,12 +576,12 @@ TACO adds columns for identity, row relationships, and data access. `id` is unqu
 
 | Column | Type | Nullable | Present in |
 | --- | --- | --- | --- |
-| `id` | `string` | No | `sample.parquet` only |
+| `id` | `string` | No | `samples.parquet` only |
 | `internal:current_id` | `uint64` | No | Every level |
-| `internal:parent_id` | `uint64` | No | Every level except `sample` |
+| `internal:parent_id` | `uint64` | No | Every level except `samples` |
 | `internal:relative_path` | `string` | No | Every level |
-| `internal:offset` | `uint64` | Yes | Every ZIP and TACOCAT level except `sample` |
-| `internal:size` | `uint64` | Yes | Every ZIP and TACOCAT level except `sample` |
+| `internal:offset` | `uint64` | Yes | Every ZIP and TACOCAT level except `samples` |
+| `internal:size` | `uint64` | Yes | Every ZIP and TACOCAT level except `samples` |
 | `internal:source_file` | `string` | No | TACOCAT only |
 
 `id` is the logical identity supplied by the producer. It MUST be non-empty and unique across the dataset, including every TACOCAT partition. Consolidation and subsetting MUST preserve it. Use `id` to cite a sample or join datasets that describe the same samples.
@@ -566,7 +592,7 @@ In every container, `internal:current_id` MUST equal the zero-based row position
 
 `internal:relative_path` is relative to `DATA/` in the file containing the payload. A FOLDER or ZIP sample row uses `<idx>`, and a child row uses `<idx>/<structure-path>`. TACOCAT retains these source-relative values after reindexing.
 
-ZIP and TACOCAT metadata MUST include `internal:offset` and `internal:size` at every child level, including one that holds only folders. These values are null for folder rows. `sample.parquet` MUST NOT contain these columns because its rows represent sample roots rather than files.
+ZIP and TACOCAT metadata MUST include `internal:offset` and `internal:size` at every level below `samples`, including one that holds only folders. These values are null for folder rows. `samples.parquet` MUST NOT contain these columns because its rows represent sample roots rather than files.
 
 `internal:offset` is the payload offset measured from byte 0 of the source ZIP. `internal:size` is the payload length in bytes.
 
@@ -574,7 +600,7 @@ TACOCAT reassigns `internal:current_id` after combining its source partitions. T
 
 Parent joins use only `internal:parent_id` and `internal:current_id`. The values of `internal:source_file` and `id` do not change.
 
-Readers expose a generated `taco:sample_index` column for public queries. For one FOLDER, ZIP, or TACOCAT container, its value matches `internal:current_id` in `sample.parquet`. For a source list, the reader assigns it across all sources in source order and then row order. The level relations of a source list count `internal:current_id` and `internal:parent_id` across the sources in the same order, as TACOCAT stores them, so a parent join stays within one source. `taco:sample_index` is not stored and MUST NOT be used as a persistent sample identity. Use `id` for stable identity.
+Readers expose a generated `taco:sample_index` column for public queries. For one FOLDER, ZIP, or TACOCAT container, its value matches `internal:current_id` in `samples.parquet`. For a source list, the reader assigns it across all sources in source order and then row order. The level relations of a source list count `internal:current_id` and `internal:parent_id` across the sources in the same order, as TACOCAT stores them, so a parent join stays within one source. `taco:sample_index` is not stored and MUST NOT be used as a persistent sample identity. Use `id` for stable identity.
 
 Readers use these columns to build VSI paths. ZIP paths use the form `/vsisubfile/{offset}_{size},{zip_path}`. FOLDER files use `DATA/{idx}/{structure_path}` and do not require a Parquet lookup for the data path.
 
@@ -604,16 +630,17 @@ TACOCAT makes several ZIP partitions queryable as one collection. It contains co
 
 ```
 .tacocat/
+├── samples.parquet
 ├── sample.parquet
-├── children.parquet
-├── children__before.parquet
-├── children__after.parquet
+├── sample/
+│   ├── before.parquet
+│   └── after.parquet
 └── COLLECTION.json
 ```
 
 A reader MUST accept either the `.tacocat/` directory or its parent dataset directory. For example, when `/datasets/clouds/` has no `COLLECTION.json`, the reader tries `/datasets/clouds/.tacocat/COLLECTION.json`.
 
-Each Parquet file combines the corresponding tables from the source ZIPs. Partitions follow their order in `taco:sources.partitions`. Rows within a partition keep their original order.
+Each level is stored at `<level>.parquet` below `.tacocat/`, with the same paths as under `METADATA/`. Each Parquet file combines the corresponding tables from the source ZIPs. Partitions follow their order in `taco:sources.partitions`. Rows within a partition keep their original order.
 
 The consolidator MUST assign `internal:current_id` again from zero in every combined table. It MUST also rewrite `internal:parent_id` using the combined parent table. `internal:source_file` identifies the source ZIP of each row.
 
@@ -701,9 +728,9 @@ Complete validation MUST check the following conditions.
 
 4. `internal:current_id` equals the row position, every `internal:parent_id` resolves to a row in the parent level, and every `internal:relative_path` matches the sample structure. Child rows are grouped by parent in parent order and follow the structure order (Section 7.2).
 
-5. Every sample `id` is non-empty and unique. Every sample contains all required fixed files and a valid number of contiguous files for every variable sequence.
+5. Every sample `id` is non-empty and unique. Every sample contains all required fixed files, a valid number of contiguous files for every variable sequence, and at least one file.
 
-6. `DATA/` contains every declared file and no undeclared file. Every stored data file contains at least one byte.
+6. `DATA/` contains every declared file and no undeclared file, and no directory for a folder without files. Every stored data file contains at least one byte.
 
 7. ZIP entries satisfy the CoZIP TACO profile. Every `internal:offset` and `internal:size` pair matches the payload boundary and size of its declared file.
 
@@ -772,7 +799,7 @@ contract = taco.Contract(
     structure=["image.tif", "label.tif"],
     metadata=[
         taco.Level(
-            "sample",
+            "samples",
             stac=taco.extensions.sample.stac.STAC,
             split=taco.extensions.sample.split.Split,
             quality=Quality,
@@ -887,20 +914,20 @@ FOLDER containers may use `append=True`. ZIP containers may be partitioned. The 
 
 #### Export
 
-`taco.export()` writes a subset of an existing dataset through the same writer. Its required `sql` argument may query `dataset`, `sample`, or any declared metadata level. Every relation carries `taco:sample_index` while this query runs, and the result MUST retain that column.
+`taco.export()` writes a subset of an existing dataset through the same writer. Its required `sql` argument may query `dataset` or any declared metadata level, such as `samples` or `"sample/after"`. Every relation carries `taco:sample_index` while this query runs, and the result MUST retain that column.
 
 The query selects samples, not individual files. If any returned row belongs to a sample, the export includes that sample's complete structure and metadata. Duplicate rows select the sample once. Values of `taco:sample_index` that do not belong to the source, such as NULL, negative values, and indices past the last sample, are ignored. A value that is not an integer is an error.
 
-The output keeps the source contract, identity, licenses, providers, tasks, and collection metadata unless the caller replaces collection fields. Selected samples keep their `id` and receive new indices from zero in source order. The writer recalculates `extent` and removes `taco:sources`.
+The output is always a 4.0.0 dataset, so exporting converts a 3.0.0 source. It keeps the source contract, identity, licenses, providers, tasks, and collection metadata unless the caller replaces collection fields. Selected samples keep their `id` and receive new indices from zero in source order. The writer recalculates `extent` and removes `taco:sources`.
 
-For example, this query examines only the `after` level. Every matching sample is still exported with its `before`, `after`, and any other files required by the structure.
+For example, this query examines only the `sample/after` level. Every matching sample is still exported with its `before`, `after`, and any other files required by the structure.
 
 ```
 source = "change-detection.zip"
 taco.export(
     source,
     "clear-after.zip",
-    sql='SELECT * FROM "children/after" WHERE "quality:cloud_cover" < 10',
+    sql='SELECT * FROM "sample/after" WHERE "quality:cloud_cover" < 10',
 )
 ```
 
@@ -924,7 +951,7 @@ contract = taco.Contract(
     structure=["image.tif", "label.tif"],
     metadata=[
         taco.Level(
-            "sample",
+            "samples",
             stac=taco.extensions.sample.stac.STAC,
             split=taco.extensions.sample.split.Split,
             quality=Quality,
@@ -1015,7 +1042,7 @@ The `dataset` relation and `read()` use the following column order. `source_file
 
 | Result | Column order |
 | --- | --- |
-| `dataset` | `source_file` when present, `taco:sample_index`, `id`, sample metadata in `sample.parquet` schema order, then generated file columns |
+| `dataset` | `source_file` when present, `taco:sample_index`, `id`, sample metadata in `samples.parquet` schema order, then generated file columns |
 | `read()` | The same columns as `dataset`, limited to the requested structure declarations when `files` is provided |
 
 Generated file columns follow the selected declarations in structure order. Each `{file}::location` column is immediately followed by the file's extension columns, in `taco:metadata` order. A variable sequence occupies one list column in the position of its declaration.
@@ -1041,7 +1068,7 @@ read("multitemporal_s2.zip")
 # 1                 | lima-002 | validation  | [/vsisubfile/..., /vsisubfile/..., ...]
 ```
 
-The list is ordered by the numeric sequence index and contains between the declared minimum and maximum number of locations.
+The list is ordered by the numeric sequence index and contains between the declared minimum and maximum number of locations. A sample with no file of an optional sequence has an empty list, not null.
 
 `read()` MUST order rows by `taco:sample_index`. SQL results have no implicit order unless the query contains `ORDER BY`.
 
@@ -1050,14 +1077,14 @@ The list is ordered by the numeric sequence index and contains between the decla
 Every reader MUST expose `Dataset.sql(query)`. It accepts one SQL query and exposes the following relations.
 
 - `dataset` has one row per sample. It contains the sample metadata and all generated file columns returned by `read()`.
-- Each metadata level has one raw relation with the same name, so the levels `sample`, `children`, and `children/before` are the relations `sample`, `children`, and `"children/before"`. A name containing `/` is written with double quotes in SQL.
+- Each metadata level has one raw relation with the same name, so the levels `samples`, `sample`, and `sample/before` are the relations `samples`, `sample`, and `"sample/before"`. A name containing `/` is written with double quotes in SQL. A 3.0.0 dataset uses the same names (Section 1.2).
 
 Raw level relations keep their internal identity columns. Repeated field names remain unambiguous because SQL aliases identify the relation:
 
 ```sql
 SELECT s."quality:score", c."quality:score"
-FROM sample AS s
-JOIN children AS c
+FROM samples AS s
+JOIN sample AS c
   ON c."internal:parent_id" = s."internal:current_id"
 ```
 
@@ -1067,7 +1094,7 @@ Partial reads use SQL.
 dataset = open_dataset("cloudsen12.zip")
 rows = dataset.sql('SELECT * FROM dataset WHERE "taco:sample_index" < 100')
 targets = dataset.sql('SELECT id, "target.tif::location" FROM dataset')
-before = dataset.sql('SELECT * FROM "children/before"')
+before = dataset.sql('SELECT * FROM "sample/before"')
 ```
 
 `read()` and `sql()` MUST execute through the same DuckDB context. `read()` returns `dataset` ordered by `taco:sample_index`. When `files` is provided, it returns an ordered projection containing only the selected generated file columns.

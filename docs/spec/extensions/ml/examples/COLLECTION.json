@@ -1,5 +1,5 @@
 {
-  "taco:version": "3.0.0",
+  "taco:version": "4.0.0",
   "id": "ml-example",
   "description": "Example collection using the ml extension",
   "licenses": [
@@ -18,8 +18,8 @@
     "mask.tif"
   ],
   "taco:metadata": {
-    "sample": {},
-    "children": {}
+    "samples": {},
+    "sample": {}
   },
   "taco:extensions": [
     "https://asterisk.coop/taco/spec/extensions/ml/v1.0.0/schema.json"
