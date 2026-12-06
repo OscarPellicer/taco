@@ -2,6 +2,6 @@
 #define TACO_R_VERSIONS_H
 
 #define TACO_VERSION_STRING "0.16.1"
-#define KARU_VERSION_STRING "0.5.1"
+#define KARU_VERSION_STRING "0.6.1"
 
 #endif

@@ -42,6 +42,9 @@ JavaScript reader are documented here. The format follows
   the writer leaves out a list with no entries.
 - Datasets that declare labels 1.1.0 or 1.0.0, or ml 1.0.0, still validate
   and export under the version they declare.
+- The core builds with Karu 0.6.1 instead of 0.5.1. Karu rejects bucket and
+  account names that could change a request URL, and reloads credentials once
+  per burst of rejected requests.
 
 ### Deprecated
 

@@ -76,9 +76,9 @@ std::shared_ptr<karu_client> client() {
 }
 
 Locator resolve(const std::string& uri) {
-    // karu reads a file:// URI as written. Read the path it names, which is
-    // what a location built from it holds.
-    const std::string target = uri.starts_with("file://") ? "file://" + file_uri_path(uri) : uri;
+    // Hand karu the path a file:// URI names, decoded once here as for the
+    // locations built from it, so karu does not decode it again.
+    const std::string target = uri.starts_with("file://") ? file_uri_path(uri) : uri;
     karu_locator* raw = nullptr;
     const karu_status status = karu_resolve(target.c_str(), &raw);
     if (status != KARU_OK)
