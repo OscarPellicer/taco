@@ -194,7 +194,13 @@ def test_split_1_0_0_belongs_to_3_0_0() -> None:
     legacy = taco.Collection.from_dict(old, upgraded=True)
     assert legacy.version == "3.0.0"
     assert legacy.extensions == (f"{SPLIT}/v1.0.0/schema.json",)
+    # Its document keeps 3.0.0 with the 4.0.0 levels, which only the reader takes.
+    assert legacy.to_dict()["taco:version"] == "3.0.0"
+    assert set(legacy.to_dict()["taco:metadata"]) == {"samples", "sample"}
+    with pytest.raises(CollectionError, match=r"TACO 3\.0\.0 datasets can be read until taco 1\.0\.0"):
+        taco.Collection.from_dict(legacy.to_dict())
     current = legacy.replace()
+    assert taco.Collection.from_dict(current.to_dict()) == current
     assert current.version == "4.0.0"
     assert current.extensions == (f"{SPLIT}/v2.0.0/schema.json",)
     assert current.to_dict()["taco:version"] == "4.0.0"

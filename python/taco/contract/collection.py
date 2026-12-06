@@ -608,7 +608,11 @@ class Collection:
         return result
 
     def to_dict(self) -> dict[str, Any]:
-        """Return an independent copy of the collection as JSON values."""
+        """Return an independent copy of the collection as JSON values.
+
+        A collection read from a TACO 3.0.0 dataset keeps that version with the
+        4.0.0 level names; ``from_dict`` refuses it until ``replace()`` converts it.
+        """
         data: dict[str, Any] = {
             "taco:version": self.version,
             "id": self.id,
