@@ -21,6 +21,9 @@ struct Contract {
     };
 
     std::vector<std::string> structure;
+    // A TACO 3.0.0 dataset: its levels carry 4.0.0 names but keep their
+    // 3.0.0 files (SPEC 1.2).
+    bool legacy = false;
     // Every level with the user fields it declares, in COLLECTION.json order.
     std::vector<std::pair<std::string, std::vector<std::string>>> fields;
     std::vector<FileScope> file_scopes;
@@ -36,6 +39,8 @@ struct Dataset {
     // Where file locations start: the archive of a ZIP, the directory of a
     // FOLDER and the directory holding the partitions of a TACOCAT.
     std::string location_base;
+    // COLLECTION.json, with the 4.0.0 level names in taco:metadata when the
+    // dataset is 3.0.0. taco:version keeps the stored version.
     std::string collection;
     // Parents before children, each with a local Parquet file.
     std::vector<std::string> level_names;

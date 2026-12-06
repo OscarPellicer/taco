@@ -45,10 +45,20 @@ std::vector<std::string> source_labels(const std::vector<std::string>& sources);
 // without an empty, '.' or '..' component or a backslash (SPEC 7.5).
 bool is_partition_path(std::string_view path);
 
-// The METADATA file of a level. There is no inverse: children/a_/b and
-// children/a/_b share a file, so levels come from the contract.
+// Levels mirror DATA/: samples lists the samples, sample what is inside
+// each one, and sample/<folder> what is inside that folder (SPEC 5.4).
+inline constexpr std::string_view samples_level = "samples";
+inline constexpr std::string_view sample_level = "sample";
+
+// The METADATA file of a level: sample/before is sample/before.parquet.
 std::string level_to_file(std::string_view level);
-// sample for children, children for children/before, and so on.
+// The TACO 3.0.0 file of a level, named sample, children and children/<folder>
+// in that version: sample/before is children__before.parquet (SPEC 1.2).
+std::string legacy_level_file(std::string_view level);
+// The level that holds the rows of a structure path: sample for image.tif,
+// sample/before for before/B02.tif.
+std::string path_level(std::string_view path);
+// samples for sample, sample for sample/before, and so on.
 std::string parent_level(std::string_view level);
 std::string last_segment(std::string_view level);
 

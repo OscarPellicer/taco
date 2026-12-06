@@ -1,0 +1,70 @@
+{
+  "taco:version": "3.0.0",
+  "id": "taco-cat",
+  "description": "taco-cat",
+  "licenses": [
+    "CC-BY-4.0"
+  ],
+  "providers": [
+    {
+      "name": "Asterisk Labs",
+      "roles": [
+        "producer"
+      ]
+    }
+  ],
+  "taco:structure": [
+    "image.bin"
+  ],
+  "taco:metadata": {
+    "sample": {
+      "geo:centroid": {
+        "type": "binary",
+        "nullable": false,
+        "description": ""
+      },
+      "geo:time_start": {
+        "type": "timestamp[us, UTC]",
+        "nullable": false,
+        "description": ""
+      },
+      "split:split": {
+        "type": "string",
+        "nullable": false,
+        "description": "Partition of the sample; excluded keeps it out of every partition"
+      },
+      "info:cloud_cover": {
+        "type": "double",
+        "nullable": false,
+        "description": ""
+      }
+    },
+    "children": {}
+  },
+  "taco:extensions": [
+    "https://asterisk.coop/taco/spec/extensions/split/v1.0.0/schema.json"
+  ],
+  "tasks": [
+    "segmentation"
+  ],
+  "title": "taco-cat",
+  "split:counts": {
+    "train": 3,
+    "validation": 3,
+    "test": 0,
+    "excluded": 0
+  },
+  "taco:sources": {
+    "samples": 6,
+    "partitions": [
+      {
+        "file": "part_train.zip",
+        "samples": 3
+      },
+      {
+        "file": "part_validation.zip",
+        "samples": 3
+      }
+    ]
+  }
+}

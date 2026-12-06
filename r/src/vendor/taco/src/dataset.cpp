@@ -39,7 +39,9 @@ namespace {
 constexpr std::string_view collection_name = "COLLECTION.json";
 constexpr std::string_view metadata_prefix = "METADATA/";
 constexpr std::string_view parquet_suffix = ".parquet";
-constexpr std::string_view supported_version = "3.0.0";
+constexpr std::string_view supported_version = "4.0.0";
+// Read until taco 1.0.0, renaming its levels to those of 4.0.0 (SPEC 1.2).
+constexpr std::string_view legacy_version = "3.0.0";
 constexpr std::uint64_t collection_limit = 64ULL * 1024 * 1024;
 constexpr std::uint64_t max_sequence_bound = (1ULL << 53) - 1;
 
@@ -54,10 +56,42 @@ std::string utf8(const fs::path& path) {
 }
 
 std::size_t level_depth(std::string_view level) {
-    return level == "sample" ? 0 : 1 + static_cast<std::size_t>(std::count(level.begin(), level.end(), '/'));
+    return level == samples_level ? 0 : 1 + static_cast<std::size_t>(std::count(level.begin(), level.end(), '/'));
 }
 
-void validate_structure_leaf(const std::string& declaration, const std::string& source) {
+// The 4.0.0 name of a 3.0.0 level, or nothing when 3.0.0 had no such level.
+std::optional<std::string> upgraded_level(std::string_view level) {
+    if (level == "sample")
+        return std::string(samples_level);
+    if (level == "children")
+        return std::string(sample_level);
+    if (level.starts_with("children/") && level.size() > 9)
+        return std::string(sample_level) + std::string(level.substr(8));
+    return std::nullopt;
+}
+
+bool ends_with_parquet(std::string_view name) {
+    constexpr std::string_view suffix = ".parquet";
+    if (name.size() < suffix.size())
+        return false;
+    for (std::size_t i = 0; i < suffix.size(); ++i) {
+        const char c = name[name.size() - suffix.size() + i];
+        if ((c >= 'A' && c <= 'Z' ? static_cast<char>(c - 'A' + 'a') : c) != suffix[i])
+            return false;
+    }
+    return true;
+}
+
+// The table of folder x is x.parquet, so a sibling folder named x.parquet
+// would need a directory where that file is (SPEC 5.3).
+void validate_structure_folders(const std::string& declaration, const std::string& source) {
+    for (std::size_t start = 0, slash; (slash = declaration.find('/', start)) != std::string::npos; start = slash + 1) {
+        if (ends_with_parquet(std::string_view(declaration).substr(start, slash - start)))
+            fail("COLLECTION.json: folder in '" + declaration + "' must not end with .parquet: " + source);
+    }
+}
+
+void validate_structure_leaf(const std::string& declaration, bool legacy, const std::string& source) {
     const auto star = declaration.find('*');
     if (star == std::string::npos) {
         if (declaration.find_first_of("[]") != std::string::npos)
@@ -89,8 +123,8 @@ void validate_structure_leaf(const std::string& declaration, const std::string& 
 
     const auto minimum = parse_bound(std::string_view(declaration).substr(open + 1, comma - open - 1));
     const auto maximum = parse_bound(std::string_view(declaration).substr(comma + 1, close - comma - 1));
-    if (minimum < 1)
-        fail("COLLECTION.json: variable leaf '" + declaration + "' must require at least one file: " + source);
+    if (maximum < 1 || (legacy && minimum < 1))
+        fail("COLLECTION.json: variable leaf '" + declaration + "' must allow at least one file: " + source);
     if (minimum > maximum)
         fail("COLLECTION.json: variable leaf '" + declaration + "' has min > max: " + source);
 }
@@ -104,26 +138,26 @@ void sort_and_validate(std::vector<Level>& levels, const std::string& source) {
         const auto db = level_depth(b.name);
         return da != db ? da < db : a.name < b.name;
     });
-    if (levels[0].name != "sample")
-        fail("TACO dataset has no sample.parquet: " + source);
+    if (levels[0].name != samples_level)
+        fail("TACO dataset has no samples metadata level: " + source);
     for (std::size_t i = 1; i < levels.size(); ++i) {
         const auto& name = levels[i].name;
-        if (name != "children" && !name.starts_with("children/"))
-            fail("METADATA level '" + name + "' is not 'children' or below it: " + source);
+        if (name != sample_level && !(name.starts_with("sample/") && name.size() > 7))
+            fail("METADATA level '" + name + "' is not 'sample' or below it: " + source);
         const auto parent = parent_level(name);
         const auto found = std::find_if(levels.begin(), levels.begin() + static_cast<std::ptrdiff_t>(i),
                                         [&](const Level& level) { return level.name == parent; });
         if (found == levels.begin() + static_cast<std::ptrdiff_t>(i))
             fail("METADATA level '" + name + "' has no parent level '" + parent + "': " + source);
     }
-    if (levels.size() > 1 && levels[1].name != "children")
-        fail("TACO dataset has child levels but no children.parquet: " + source);
+    if (levels.size() > 1 && levels[1].name != sample_level)
+        fail("TACO dataset has folder levels but no sample metadata level: " + source);
 }
 
 Contract read_contract(const std::string& collection, const std::string& source);
+std::string upgraded_collection(const std::string& collection, const std::string& source);
 
-// The levels COLLECTION.json declares, parents first. A file name cannot be
-// read back as a level: children/a_/b and children/a/_b share one.
+// The levels COLLECTION.json declares, parents first, with their files.
 std::vector<Level> declared_levels(const Contract& contract, const std::string& source) {
     const auto folded = [](std::string text) {
         for (char& c : text)
@@ -132,7 +166,7 @@ std::vector<Level> declared_levels(const Contract& contract, const std::string& 
     };
     std::vector<Level> levels;
     for (const auto& [name, fields] : contract.fields) {
-        Level level{name, level_to_file(name)};
+        Level level{name, contract.legacy ? legacy_level_file(name) : level_to_file(name)};
         // Names that differ only in case would share a file on most file systems.
         for (const auto& other : levels) {
             if (folded(other.file) == folded(level.file))
@@ -143,7 +177,7 @@ std::vector<Level> declared_levels(const Contract& contract, const std::string& 
     }
     sort_and_validate(levels, source);
     if (levels.size() < 2)
-        fail("COLLECTION.json structure requires sample and children metadata levels: " + source);
+        fail("COLLECTION.json structure requires samples and sample metadata levels: " + source);
     return levels;
 }
 
@@ -168,6 +202,8 @@ void read_levels(Dataset& dataset, const fs::path& directory, const std::vector<
     dataset.contract = read_contract(dataset.collection, dataset.source);
     const auto levels = declared_levels(dataset.contract, dataset.source);
     match_files(levels, files, dataset.source);
+    if (dataset.contract.legacy)
+        dataset.collection = upgraded_collection(dataset.collection, dataset.source);
     for (const auto& level : levels) {
         dataset.level_names.push_back(level.name);
         dataset.level_paths.push_back(utf8(directory / local_path(level.file)));
@@ -176,12 +212,16 @@ void read_levels(Dataset& dataset, const fs::path& directory, const std::vector<
         dataset.partitions = read_partitions(dataset.collection, dataset.source);
 }
 
+// Every Parquet file below directory, as a relative path with '/'. Folder
+// levels live in subdirectories, such as sample/before.parquet.
 std::vector<std::string> parquet_names(const fs::path& directory) {
     std::vector<std::string> names;
     std::error_code error;
-    for (const auto& entry : fs::directory_iterator(directory, error)) {
-        const std::string name = utf8(entry.path().filename());
-        if (entry.is_regular_file(error) && name.ends_with(parquet_suffix))
+    fs::recursive_directory_iterator entry(directory, error);
+    for (; !error && entry != fs::recursive_directory_iterator(); entry.increment(error)) {
+        const std::string name = utf8(entry->path().lexically_relative(directory));
+        std::error_code type_error;
+        if (entry->is_regular_file(type_error) && name.ends_with(parquet_suffix))
             names.push_back(name);
     }
     if (error)
@@ -644,10 +684,7 @@ std::optional<Dataset> cached_uri_dataset(const std::string& source, const std::
             if (!container)
                 continue;
             const std::string collection = read_local(local_path(entry.path(collection_name)));
-            const json::Value root = parse_collection(collection, directory);
-            const json::Value* metadata = root.find("taco:metadata");
-            if (!metadata || !metadata->is_object())
-                continue;
+            const auto levels = declared_levels(read_contract(collection, directory), directory);
             std::vector<std::string> files = {std::string(collection_name)};
             std::vector<std::string> validation_sources;
             if (*container == Container::zip) {
@@ -657,18 +694,10 @@ std::optional<Dataset> cached_uri_dataset(const std::string& source, const std::
             }
             const std::string parquet_directory =
                 *container == Container::tacocat ? directory : child_path(directory, "METADATA");
-            std::vector<std::string> levels;
-            for (const auto& [name, value] : metadata->members)
-                levels.push_back(name);
-            std::sort(levels.begin(), levels.end(), [](const auto& left, const auto& right) {
-                const auto left_depth = level_depth(left);
-                const auto right_depth = level_depth(right);
-                return left_depth != right_depth ? left_depth < right_depth : left < right;
-            });
             for (const auto& level : levels) {
-                files.push_back(std::string(metadata_prefix) + level_to_file(level));
+                files.push_back(std::string(metadata_prefix) + level.file);
                 if (*container != Container::zip)
-                    validation_sources.push_back(remote_child(parquet_directory, level_to_file(level)));
+                    validation_sources.push_back(remote_child(parquet_directory, level.file));
             }
             const std::string key = *container == Container::zip ? expected_key(source)
                                                                   : remote_sizes_key(validation_sources);
@@ -711,9 +740,10 @@ Contract read_contract(const std::string& collection, const std::string& source)
     const json::Value* version = root.find("taco:version");
     if (!version || !version->is_string())
         fail("COLLECTION.json has no valid taco:version: " + source);
-    if (version->string != supported_version)
+    if (version->string != supported_version && version->string != legacy_version)
         fail("unsupported TACO version '" + version->string + "' in " + source + "; expected " +
-             std::string(supported_version));
+             std::string(supported_version) + " or " + std::string(legacy_version));
+    contract.legacy = version->string == legacy_version;
 
     const json::Value* structure = root.find("taco:structure");
     if (!structure)
@@ -723,7 +753,9 @@ Contract read_contract(const std::string& collection, const std::string& source)
     for (const auto& item : structure->items) {
         if (!item.is_string())
             fail("COLLECTION.json: taco:structure must contain strings: " + source);
-        validate_structure_leaf(item.string, source);
+        validate_structure_leaf(item.string, contract.legacy, source);
+        if (!contract.legacy)
+            validate_structure_folders(item.string, source);
         contract.structure.push_back(item.string);
     }
 
@@ -732,9 +764,16 @@ Contract read_contract(const std::string& collection, const std::string& source)
     const json::Value* metadata = root.find("taco:metadata");
     if (!metadata || !metadata->is_object())
         fail("COLLECTION.json has no valid taco:metadata object: " + source);
-    for (const auto& [level, value] : metadata->members) {
+    for (const auto& [stored, value] : metadata->members) {
         if (!value.is_object())
             fail("COLLECTION.json: metadata level must be an object: " + source);
+        std::string level = stored;
+        if (contract.legacy) {
+            const auto upgraded = upgraded_level(stored);
+            if (!upgraded)
+                fail("METADATA level '" + stored + "' is not 'sample', 'children' or below it: " + source);
+            level = *upgraded;
+        }
         std::vector<std::string> names;
         for (const auto& member : value.members) {
             const auto suffix = rumi_file_suffix(member.first);
@@ -763,10 +802,7 @@ Contract read_contract(const std::string& collection, const std::string& source)
                             contract.structure.end())
                             fail("COLLECTION.json: field '" + member.first +
                                  "' names an unknown structure declaration: " + source);
-                        const auto slash = file.string.rfind('/');
-                        const std::string file_level =
-                            slash == std::string::npos ? "children" : "children/" + file.string.substr(0, slash);
-                        if (file_level != level)
+                        if (path_level(file.string) != level)
                             fail("COLLECTION.json: file for field '" + member.first +
                                  "' belongs to another level: " + source);
                         if (std::find(scope.files.begin(), scope.files.end(), file.string) != scope.files.end())
@@ -781,6 +817,30 @@ Contract read_contract(const std::string& collection, const std::string& source)
         contract.fields.emplace_back(level, std::move(names));
     }
     return contract;
+}
+
+// COLLECTION.json of a 3.0.0 dataset with the 4.0.0 level names, so that
+// every binding sees one naming. Other members keep their stored text.
+std::string upgraded_collection(const std::string& collection, const std::string& source) {
+    const json::Value root = parse_collection(collection, source);
+    std::string out = "{";
+    bool first = true;
+    for (const auto& [key, value] : root.members) {
+        out += (first ? "" : ", ") + json::quote(key) + ": ";
+        first = false;
+        if (key != "taco:metadata") {
+            out += value.raw;
+            continue;
+        }
+        out += "{";
+        bool first_level = true;
+        for (const auto& [level, fields] : value.members) {
+            out += (first_level ? "" : ", ") + json::quote(*upgraded_level(level)) + ": " + std::string(fields.raw);
+            first_level = false;
+        }
+        out += "}";
+    }
+    return out + "}";
 }
 
 } // namespace

@@ -495,7 +495,16 @@ std::string merge_collections(const std::vector<const Dataset*>& datasets) {
         if (const json::Value* catalog = documents.back().find("taco:sources"); catalog && !catalog->is_null())
             fail("a source list cannot contain TACOCAT datasets");
     }
+    const auto version = [](const json::Value& document) {
+        const json::Value* value = document.find("taco:version");
+        return value && value->is_string() ? value->string : std::string();
+    };
     for (std::size_t i = 1; i < documents.size(); ++i) {
+        // A 3.0.0 and a 4.0.0 partition share their level names once opened,
+        // but not their version: export the old one first.
+        if (version(documents[i]) != version(documents.front()))
+            fail("source list mixes TACO " + version(documents.front()) + " and " + version(documents[i]) +
+                 "; export the 3.0.0 sources to 4.0.0 first: " + datasets[i]->source);
         if (!same_collection(documents.front(), documents[i]))
             fail("source does not belong to the same collection: " + datasets[i]->source);
     }

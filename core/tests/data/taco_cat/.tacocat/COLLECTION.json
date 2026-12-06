@@ -1,5 +1,5 @@
 {
-  "taco:version": "3.0.0",
+  "taco:version": "4.0.0",
   "id": "taco-cat",
   "description": "taco-cat",
   "licenses": [
@@ -17,7 +17,7 @@
     "image.bin"
   ],
   "taco:metadata": {
-    "sample": {
+    "samples": {
       "geo:centroid": {
         "type": "binary",
         "nullable": false,
@@ -39,10 +39,10 @@
         "description": ""
       }
     },
-    "children": {}
+    "sample": {}
   },
   "taco:extensions": [
-    "https://asterisk.coop/taco/spec/extensions/split/v1.0.0/schema.json"
+    "https://asterisk.coop/taco/spec/extensions/split/v2.0.0/schema.json"
   ],
   "tasks": [
     "segmentation"

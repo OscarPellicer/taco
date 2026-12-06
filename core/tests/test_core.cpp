@@ -231,11 +231,20 @@ void test_paths() {
         CHECK(!taco::is_partition_path(invalid));
     CHECK(!taco::is_partition_path(std::string("a\0b.zip", 7)));
 
-    CHECK(taco::level_to_file("children/before") == "children__before.parquet");
-    CHECK(taco::level_to_file("children/a_/b") == taco::level_to_file("children/a/_b"));
-    CHECK(taco::parent_level("children") == "sample");
-    CHECK(taco::parent_level("children/before/red") == "children/before");
-    CHECK(taco::last_segment("children/before") == "before");
+    CHECK(taco::level_to_file("samples") == "samples.parquet");
+    CHECK(taco::level_to_file("sample") == "sample.parquet");
+    CHECK(taco::level_to_file("sample/before/red") == "sample/before/red.parquet");
+    CHECK(taco::level_to_file("sample/a_/b") != taco::level_to_file("sample/a/_b"));
+    // A TACO 3.0.0 dataset keeps its own file names (SPEC 1.2).
+    CHECK(taco::legacy_level_file("samples") == "sample.parquet");
+    CHECK(taco::legacy_level_file("sample") == "children.parquet");
+    CHECK(taco::legacy_level_file("sample/before/red") == "children__before__red.parquet");
+    CHECK(taco::legacy_level_file("sample/a_/b") == taco::legacy_level_file("sample/a/_b"));
+    CHECK(taco::path_level("x.tif") == "sample");
+    CHECK(taco::path_level("a/b/x.tif") == "sample/a/b");
+    CHECK(taco::parent_level("sample") == "samples");
+    CHECK(taco::parent_level("sample/before/red") == "sample/before");
+    CHECK(taco::last_segment("sample/before") == "before");
     CHECK(taco::sql_literal("it's") == "'it''s'");
     CHECK(taco::sql_identifier("a\"b") == "\"a\"\"b\"");
     CHECK(taco::glob_escape("/d/run[1]/a?b*c.parquet") == "/d/run[[]1[]]/a[?]b[*]c.parquet");
@@ -252,8 +261,8 @@ void test_cozip_index() {
     const auto index = taco::read_cozip_index(data("taco_flat.zip"));
     CHECK(index.profile == taco::cozip_profile_taco);
     CHECK(index.find("COLLECTION.json") != nullptr);
+    CHECK(index.find("METADATA/samples.parquet") != nullptr);
     CHECK(index.find("METADATA/sample.parquet") != nullptr);
-    CHECK(index.find("METADATA/children.parquet") != nullptr);
     CHECK(index.find("DATA/0/image.bin") == nullptr);
     CHECK(index.integrity != 0);
     CHECK(taco::read_cozip_integrity(data("taco_flat.zip")) == index.integrity);
@@ -283,13 +292,19 @@ void test_open_archives() {
     CHECK(flat.container == taco::Container::zip);
     CHECK(flat.source == data("taco_flat.zip"));
     CHECK(flat.location_base == data("taco_flat.zip"));
-    CHECK((flat.level_names == Strings{"sample", "children"}));
+    CHECK((flat.level_names == Strings{"samples", "sample"}));
     CHECK((flat.contract.structure == Strings{"image.bin", "label.bin"}));
     CHECK(contains(flat.collection, "\"taco-flat\""));
     // Local archives are extracted to a temporary directory, never to the cache.
     for (const auto& path : flat.level_paths)
         CHECK(!path.starts_with(cache) && fs::is_regular_file(path));
     CHECK(!fs::exists(cache) || fs::is_empty(cache));
+
+    // An optional folder has its own table even when no sample holds it.
+    const auto optional = taco::open_dataset(data("taco_optional.zip"), cache);
+    CHECK((optional.level_names == Strings{"samples", "sample", "sample/alpha"}));
+    CHECK((optional.contract.structure == Strings{"image.bin", "alpha/a*[0,1].bin"}));
+    CHECK(optional.level_paths[2].ends_with("/METADATA/sample/alpha.parquet"));
 
     // Open handles for the same archive share one extraction.
     const auto again = taco::open_dataset(data("taco_flat.zip"), cache);
@@ -314,13 +329,13 @@ void test_open_archives() {
     fs::last_write_time(moving, fs::file_time_type::clock::now() + std::chrono::seconds(5));
     const auto second = taco::open_dataset(moving.string(), cache);
     CHECK(first.level_paths[0] != second.level_paths[0]);
-    CHECK((second.level_names == Strings{"sample", "children", "children/after", "children/before"}));
+    CHECK((second.level_names == Strings{"samples", "sample", "sample/after", "sample/before"}));
 
     const auto nested = taco::open_dataset(data("taco_nested.zip"), cache);
-    CHECK((nested.level_names == Strings{"sample", "children", "children/after", "children/before"}));
+    CHECK((nested.level_names == Strings{"samples", "sample", "sample/after", "sample/before"}));
     CHECK(nested.contract.structure.size() == 4);
-    CHECK(nested.contract.fields_of("children/before") &&
-          *nested.contract.fields_of("children/before") == Strings{"raster:resolution"});
+    CHECK(nested.contract.fields_of("sample/before") &&
+          *nested.contract.fields_of("sample/before") == Strings{"raster:resolution"});
 
     const fs::path process_directory = fs::path(flat.level_paths[0]).parent_path().parent_path();
     CHECK(fs::is_directory(process_directory));
@@ -376,7 +391,7 @@ void test_open_archives() {
     fs::copy_file(data("taco_flat.zip"), unnamed);
     const auto unnamed_uri = taco::open_dataset("file://" + unnamed.string(), cache);
     CHECK(unnamed_uri.container == taco::Container::zip);
-    CHECK((unnamed_uri.level_names == Strings{"sample", "children"}));
+    CHECK((unnamed_uri.level_names == Strings{"samples", "sample"}));
 
     const fs::path unnamed_flat = scratch("unnamed-flat") / "dataset";
     fs::copy_file(data("flat_simple.zip"), unnamed_flat);
@@ -389,13 +404,13 @@ void test_open_directories() {
     const auto folder = taco::open_dataset(data("taco_folder"), cache);
     CHECK(folder.container == taco::Container::folder);
     CHECK(folder.location_base == data("taco_folder"));
-    CHECK(folder.level_paths[0] == data("taco_folder") + "/METADATA/sample.parquet");
+    CHECK(folder.level_paths[0] == data("taco_folder") + "/METADATA/samples.parquet");
     CHECK(taco::open_dataset(data("taco_folder") + "/", cache).source == data("taco_folder"));
 
     const auto catalog = taco::open_dataset(data("taco_cat/.tacocat"), cache);
     CHECK(catalog.container == taco::Container::tacocat);
     CHECK(catalog.location_base == data("taco_cat"));
-    CHECK((catalog.level_names == Strings{"sample", "children"}));
+    CHECK((catalog.level_names == Strings{"samples", "sample"}));
 
     const auto catalog_root = taco::open_dataset(data("taco_cat"), cache);
     CHECK(catalog_root.container == taco::Container::tacocat);
@@ -410,7 +425,7 @@ void test_open_directories() {
     const std::string root = "file://" + fs::absolute(TACO_TEST_DATA).generic_string();
     const auto uri_folder = taco::open_dataset(root + "/taco_folder", cache);
     CHECK(uri_folder.container == taco::Container::folder);
-    CHECK((uri_folder.level_names == Strings{"sample", "children"}));
+    CHECK((uri_folder.level_names == Strings{"samples", "sample"}));
     CHECK(uri_folder.level_paths[0].starts_with(cache));
     const auto uri_catalog = taco::open_dataset(root + "/taco_cat/.tacocat/", cache);
     CHECK(uri_catalog.container == taco::Container::tacocat);
@@ -446,7 +461,7 @@ void test_sql() {
     // A level that declares rumi:header carries it next to every location.
     auto rumi = nested;
     for (auto& [name, fields] : rumi.contract.fields) {
-        if (name == "children/before")
+        if (name == "sample/before")
             fields.push_back("rumi:header");
     }
     const auto rumi_wide = taco::build_sql(rumi, taco::ReadOptions{});
@@ -460,7 +475,7 @@ void test_sql() {
     // Rumi statistics follow the header.
     const Strings statistics = {"mean", "p98_t0_b3", "minimum_t12", "stddev_b0"};
     for (auto& [name, fields] : rumi.contract.fields) {
-        if (name != "children/before")
+        if (name != "sample/before")
             continue;
         for (const auto& field : statistics)
             fields.push_back("rumi:" + field);
@@ -487,7 +502,7 @@ void test_sql() {
     CHECK(contains(taco::build_sql(nested, long_quiet), "\"taco:location\""));
 
     taco::ReadOptions level;
-    level.level = "children/before";
+    level.level = "sample/before";
     CHECK(taco::build_sql(nested, level) ==
           "SELECT COLUMNS(lambda c: c != 'cozip:location' AND c != 'taco:location' AND c != "
           "'taco:sample_index') FROM read_parquet(" +
@@ -510,7 +525,7 @@ void test_sql() {
                  }),
                  "unknown structure leaf: nope.bin");
     CHECK_THROWS(error([](auto& o) {
-                     o.level = "children";
+                     o.level = "sample";
                      o.files = {"change.bin"};
                      o.has_files = true;
                  }),
@@ -536,11 +551,11 @@ void test_sql() {
     const auto bracket = taco::open_dataset((globs / "run[1]").generic_string(), cache);
     const std::string scan = "read_parquet(" + taco::sql_literal(taco::glob_escape(bracket.level_paths[0])) +
                              ", hive_partitioning = false)";
-    CHECK(contains(scan, "/run[[]1[]]/METADATA/sample.parquet'"));
+    CHECK(contains(scan, "/run[[]1[]]/METADATA/samples.parquet'"));
     taco::ReadOptions long_form;
     long_form.pivot = false;
     taco::ReadOptions sample_level;
-    sample_level.level = "sample";
+    sample_level.level = "samples";
     for (const auto& options : {taco::ReadOptions{}, long_form, rumi_quiet, sample_level}) {
         const auto sql = taco::build_sql(bracket, options);
         CHECK(contains(sql, scan));
@@ -553,7 +568,7 @@ void test_sql() {
     CHECK(contains(parts, "'taco_folder' AS source_file"));
     CHECK(contains(parts, "UNION ALL BY NAME"));
     taco::ReadOptions raw;
-    raw.level = "sample";
+    raw.level = "samples";
     const auto raw_samples = taco::build_union_sql({&flat, &folder}, raw);
     CHECK(contains(raw_samples, "SELECT 'taco_flat.zip' AS source_file, taco.*"));
 
@@ -568,7 +583,7 @@ void test_sql() {
                                 "\"internal:current_id\") FROM ("));
     CHECK(contains(raw_samples, "JOIN taco_offsets AS o ON o.taco_source = 1"));
     CHECK(!contains(raw_samples, "internal:parent_id"));
-    raw.level = "children";
+    raw.level = "sample";
     const auto raw_children = taco::build_union_sql({&flat, &folder}, raw);
     CHECK(contains(raw_children, "SELECT 1 AS taco_source, " + count(folder.level_paths[1]) + " AS taco_rows, " +
                                      count(folder.level_paths[0]) + " AS taco_parent_rows"));
@@ -579,10 +594,10 @@ void test_sql() {
     taco::Dataset cased;
     cased.source = "/data/cased.zip";
     cased.location_base = cased.source;
-    cased.level_names = {"sample", "children"};
+    cased.level_names = {"samples", "sample"};
     cased.level_paths = {"/data/sample.parquet", "/data/children.parquet"};
     cased.contract.structure = {"a.tif"};
-    cased.contract.fields = {{"sample", {"q:Score", "q:keep"}}, {"children", {"q:score"}}};
+    cased.contract.fields = {{"samples", {"q:Score", "q:keep"}}, {"sample", {"q:score"}}};
     taco::ReadOptions long_cased;
     long_cased.pivot = false;
     const auto cased_sql = taco::build_sql(cased, long_cased);
@@ -594,7 +609,7 @@ void test_sql() {
     // it is declared as, in both views.
     taco::Dataset bounded = cased;
     bounded.contract.structure = {"img*[1,3].tif", "img10.tif"};
-    bounded.contract.fields = {{"sample", {}}, {"children", {}}};
+    bounded.contract.fields = {{"samples", {}}, {"sample", {}}};
     const std::string pattern = R"('^img(0|[1-9][0-9]*)\.tif$')";
     const std::string index = "TRY_CAST(regexp_extract(path, " + pattern + ", 1) AS UBIGINT)";
     const auto bounded_wide = taco::build_sql(bounded, taco::ReadOptions{});
@@ -618,7 +633,7 @@ void test_sql() {
     web.level_names = cased.level_names;
     web.level_paths = cased.level_paths;
     web.contract.structure = {"with space.tif"};
-    web.contract.fields = {{"sample", {}}, {"children", {}}};
+    web.contract.fields = {{"samples", {}}, {"sample", {}}};
     const auto web_sql = taco::build_sql(web, taco::ReadOptions{});
     CHECK(contains(web_sql, "'/vsicurl/http://host/my%20data/folder/DATA/' || replace(replace(replace(replace(replace("
                             "replace(url_encode(l1.\"internal:relative_path\"), '%2F', '/'), '%21', '!'), '%2A', '*'), "
@@ -679,13 +694,13 @@ void test_cache() {
     CHECK(snapshot_of(first).parent_path() == fs::path(cache));
     CHECK(snapshot_of(first).filename().string().starts_with(".open-"));
     CHECK(snapshot_of(again) == snapshot_of(first));
-    CHECK((again.level_names == Strings{"sample", "children"}));
+    CHECK((again.level_names == Strings{"samples", "sample"}));
     CHECK(again.collection == first.collection);
     fs::remove(archive);
     CHECK_THROWS(taco::open_dataset(uri, cache), "could not");
     fs::copy_file(data("taco_flat.zip"), archive);
     set_environment("TACO_CACHE_REFRESH", "1");
-    CHECK((taco::open_dataset(uri, cache).level_names == Strings{"sample", "children"}));
+    CHECK((taco::open_dataset(uri, cache).level_names == Strings{"samples", "sample"}));
     set_environment("TACO_CACHE_REFRESH", "");
 
     fs::copy_options overwrite = fs::copy_options::overwrite_existing;
@@ -695,7 +710,7 @@ void test_cache() {
     const auto cached_folder = taco::open_dataset(folder, cache);
     const auto cached_sample_size = fs::file_size(cached_folder.level_paths[0]);
     {
-        std::ofstream stream(copies / "folder" / "METADATA" / "sample.parquet", std::ios::app | std::ios::binary);
+        std::ofstream stream(copies / "folder" / "METADATA" / "samples.parquet", std::ios::app | std::ios::binary);
         stream.put('\0');
     }
     const auto refreshed_folder = taco::open_dataset(folder, cache);
@@ -731,11 +746,11 @@ void test_cache() {
     // A local archive is checked against its size and modification time.
     const fs::path local = copies / "local.zip";
     fs::copy_file(data("taco_flat.zip"), local);
-    CHECK((taco::open_dataset(local.string(), cache).level_names == Strings{"sample", "children"}));
+    CHECK((taco::open_dataset(local.string(), cache).level_names == Strings{"samples", "sample"}));
     fs::copy_file(data("taco_nested.zip"), local, overwrite);
     fs::last_write_time(local, fs::file_time_type::clock::now() + std::chrono::seconds(5));
     CHECK((taco::open_dataset(local.string(), cache).level_names ==
-           Strings{"sample", "children", "children/after", "children/before"}));
+           Strings{"samples", "sample", "sample/after", "sample/before"}));
 }
 
 using Files = std::vector<std::pair<std::string, std::string>>;
@@ -793,8 +808,9 @@ std::string cozip_archive(const Files& entries) {
 constexpr const char* one_partition = R"({"samples": 1, "partitions": [{"file": "part.zip", "samples": 1}]})";
 
 // sources, when given, is the taco:sources of a catalog.
-std::string collection_json(const Strings& structure, const Strings& levels, const std::string& sources = "") {
-    std::string out = "{\"taco:version\": \"3.0.0\", \"id\": \"levels\", \"taco:structure\": [";
+std::string collection_json(const Strings& structure, const Strings& levels, const std::string& sources = "",
+                            const std::string& version = "4.0.0") {
+    std::string out = "{\"taco:version\": \"" + version + "\", \"id\": \"levels\", \"taco:structure\": [";
     for (std::size_t i = 0; i < structure.size(); ++i)
         out += (i ? ", " : "") + taco::json::quote(structure[i]);
     out += "], \"taco:metadata\": {";
@@ -806,11 +822,20 @@ std::string collection_json(const Strings& structure, const Strings& levels, con
     return out + "}";
 }
 
-// COLLECTION.json and a placeholder Parquet file for every level.
-Files dataset_files(const Strings& structure, const Strings& levels) {
-    Files files = {{"COLLECTION.json", collection_json(structure, levels)}};
+// The file of a level as TACO 3.0.0 names both: sample, children, children/a/b.
+std::string v3_file(const std::string& level) {
+    std::string out;
+    for (const char c : level)
+        out += c == '/' ? std::string("__") : std::string(1, c);
+    return out + ".parquet";
+}
+
+// COLLECTION.json and a placeholder Parquet file for every level. Levels of a
+// 3.0.0 dataset carry their 3.0.0 names.
+Files dataset_files(const Strings& structure, const Strings& levels, const std::string& version = "4.0.0") {
+    Files files = {{"COLLECTION.json", collection_json(structure, levels, "", version)}};
     for (const auto& level : levels)
-        files.emplace_back("METADATA/" + taco::level_to_file(level), "PAR1");
+        files.emplace_back("METADATA/" + (version == "3.0.0" ? v3_file(level) : taco::level_to_file(level)), "PAR1");
     return files;
 }
 
@@ -823,11 +848,12 @@ void test_level_names() {
     const std::string cache = scratch("levels-cache").generic_string();
     const fs::path root = scratch("levels");
 
-    // children__a___b.parquet is the file of children/a_/b and of children/a/_b,
-    // so only COLLECTION.json can tell which level it holds.
+    // Every level has its own file under METADATA/, at the path of its folder.
     const std::vector<std::pair<Strings, Strings>> contracts = {
-        {{"a_/b/x.tif"}, {"sample", "children", "children/a_", "children/a_/b"}},
-        {{"a/b_/c/x.tif"}, {"sample", "children", "children/a", "children/a/b_", "children/a/b_/c"}},
+        {{"a_/b/x.tif", "a/_b/y.tif"},
+         {"samples", "sample", "sample/a", "sample/a_", "sample/a/_b", "sample/a_/b"}},
+        {{"a/b_/c/x.tif"}, {"samples", "sample", "sample/a", "sample/a/b_", "sample/a/b_/c"}},
+        {{"a__b/x.tif", "x.parquetx", "y.parquet"}, {"samples", "sample", "sample/a__b"}},
     };
     for (std::size_t i = 0; i < contracts.size(); ++i) {
         const auto& [structure, levels] = contracts[i];
@@ -845,47 +871,163 @@ void test_level_names() {
             for (const auto& source : {path.generic_string(), "file://" + path.generic_string()}) {
                 const auto dataset = taco::open_dataset(source, cache);
                 CHECK(dataset.level_names == levels);
-                CHECK(dataset.level_paths.back().ends_with("/" + taco::level_to_file(levels.back())));
-                CHECK(fs::is_regular_file(dataset.level_paths.back()));
+                for (std::size_t j = 0; j < levels.size(); ++j) {
+                    CHECK(dataset.level_paths[j].ends_with("/" + taco::level_to_file(levels[j])));
+                    CHECK(fs::is_regular_file(dataset.level_paths[j]));
+                }
             }
         }
     }
 
-    // Levels that would share a file are refused, whatever the case of their names.
-    const fs::path shared = root / "shared";
-    write_folder(shared, dataset_files({"a_/b/x.tif", "a/_b/y.tif"},
-                                       {"sample", "children", "children/a_", "children/a", "children/a_/b",
-                                        "children/a/_b"}));
-    CHECK_THROWS(taco::open_dataset(shared.generic_string(), cache),
-                 "levels 'children/a_/b' and 'children/a/_b' would share the Parquet file children__a___b.parquet");
+    // Folders whose names differ only in case would share a file on most file systems.
     const fs::path cased = root / "cased";
-    write_folder(cased, dataset_files({"A/x.tif", "a/y.tif"}, {"sample", "children", "children/A", "children/a"}));
-    CHECK_THROWS(taco::open_dataset(cased.generic_string(), cache), "would share the Parquet file");
+    write_folder(cased, dataset_files({"A/x.tif", "a/y.tif"}, {"samples", "sample", "sample/A", "sample/a"}));
+    CHECK_THROWS(taco::open_dataset(cased.generic_string(), cache),
+                 "levels 'sample/A' and 'sample/a' would share the Parquet file sample/a.parquet");
     const fs::path shared_archive = root / "shared.zip";
-    Files colliding = dataset_files({"A/x.tif"}, {"sample", "children", "children/A"});
-    colliding[0].second = collection_json({"A/x.tif", "a/y.tif"}, {"sample", "children", "children/A", "children/a"});
+    Files colliding = dataset_files({"A/x.tif"}, {"samples", "sample", "sample/A"});
+    colliding[0].second = collection_json({"A/x.tif", "a/y.tif"}, {"samples", "sample", "sample/A", "sample/a"});
     std::ofstream(shared_archive, std::ios::binary) << cozip_archive(colliding);
     CHECK_THROWS(taco::open_dataset(shared_archive.generic_string(), cache), "would share the Parquet file");
 
+    // The table of folder x is x.parquet, so no folder may end in .parquet.
+    for (const char* leaf : {"x.parquet/y.tif", "a/X.PARQUET/y.tif", "a/.parquet/y.tif"}) {
+        const fs::path bad = root / ("parquet-folder" + std::to_string(fs::hash_value(leaf)));
+        write_folder(bad, dataset_files({leaf}, {"samples", "sample"}));
+        CHECK_THROWS(taco::open_dataset(bad.generic_string(), cache), "must not end with .parquet");
+    }
+
+    // A 3.0.0 name is no 4.0.0 level.
+    const fs::path old_name = root / "old-name";
+    write_folder(old_name, dataset_files({"x.tif"}, {"samples", "children"}));
+    CHECK_THROWS(taco::open_dataset(old_name.generic_string(), cache),
+                 "METADATA level 'children' is not 'sample' or below it");
+    const fs::path no_samples = root / "no-samples";
+    write_folder(no_samples, dataset_files({"x.tif"}, {"sample"}));
+    CHECK_THROWS(taco::open_dataset(no_samples.generic_string(), cache), "has no samples metadata level");
+    const fs::path no_parent = root / "no-parent";
+    write_folder(no_parent, dataset_files({"a/b/x.tif"}, {"samples", "sample", "sample/a/b"}));
+    CHECK_THROWS(taco::open_dataset(no_parent.generic_string(), cache),
+                 "METADATA level 'sample/a/b' has no parent level 'sample/a'");
+
     // The Parquet files must be exactly those of the levels.
-    const Strings simple = {"sample", "children"};
+    const Strings simple = {"samples", "sample"};
     const fs::path missing = root / "missing";
     write_folder(missing, dataset_files({"x.tif"}, simple));
-    fs::remove(missing / "METADATA" / "children.parquet");
+    fs::remove(missing / "METADATA" / "sample.parquet");
     CHECK_THROWS(taco::open_dataset(missing.generic_string(), cache),
-                 "has no children.parquet for metadata level 'children'");
+                 "has no sample.parquet for metadata level 'sample'");
+    const fs::path missing_nested = root / "missing-nested";
+    write_folder(missing_nested, dataset_files({"a/x.tif"}, {"samples", "sample", "sample/a"}));
+    fs::remove(missing_nested / "METADATA" / "sample" / "a.parquet");
+    CHECK_THROWS(taco::open_dataset(missing_nested.generic_string(), cache),
+                 "has no sample/a.parquet for metadata level 'sample/a'");
     const fs::path extra = root / "extra";
     write_folder(extra, dataset_files({"x.tif"}, simple));
-    write_file(extra / "METADATA" / "children__x.parquet", "PAR1");
-    CHECK_THROWS(taco::open_dataset(extra.generic_string(), cache), "children__x.parquet matches no metadata level");
+    write_file(extra / "METADATA" / "children.parquet", "PAR1");
+    CHECK_THROWS(taco::open_dataset(extra.generic_string(), cache), "children.parquet matches no metadata level");
+    const fs::path extra_nested = root / "extra-nested";
+    write_folder(extra_nested, dataset_files({"x.tif"}, simple));
+    write_file(extra_nested / "METADATA" / "sample" / "x.parquet", "PAR1");
+    CHECK_THROWS(taco::open_dataset(extra_nested.generic_string(), cache),
+                 "sample/x.parquet matches no metadata level");
     Files nested_entry = dataset_files({"x.tif"}, simple);
-    nested_entry.emplace_back("METADATA/children/x.parquet", "PAR1");
+    nested_entry.emplace_back("METADATA/sample/x.parquet", "PAR1");
     const fs::path nested_archive = root / "nested.zip";
     std::ofstream(nested_archive, std::ios::binary) << cozip_archive(nested_entry);
     CHECK_THROWS(taco::open_dataset(nested_archive.generic_string(), cache),
-                 "children/x.parquet matches no metadata level");
+                 "sample/x.parquet matches no metadata level");
     CHECK_THROWS(taco::open_dataset("file://" + nested_archive.generic_string(), cache),
-                 "children/x.parquet matches no metadata level");
+                 "sample/x.parquet matches no metadata level");
+}
+
+std::string part(const std::string& extent, const std::string& counts = "", const std::string& id = "lima");
+std::string merged(const std::vector<std::string>& collections);
+
+// A TACO 3.0.0 dataset opens with the levels of 4.0.0 and keeps its own files
+// (SPEC 1.2).
+void test_legacy_datasets() {
+    const std::string cache = scratch("legacy-cache").generic_string();
+    const fs::path root = scratch("legacy");
+
+    for (const char* name : {"v3/taco_flat.zip", "v3/taco_folder", "v3/taco_cat"}) {
+        for (const auto& source : {data(name), "file://" + data(name)}) {
+            const auto dataset = taco::open_dataset(source, cache);
+            CHECK(dataset.contract.legacy);
+            CHECK(dataset.level_names == (Strings{"samples", "sample"}));
+            CHECK(dataset.level_paths[0].ends_with("/sample.parquet"));
+            CHECK(dataset.level_paths[1].ends_with("/children.parquet"));
+            const auto collection = taco::json::parse(dataset.collection);
+            CHECK(collection.find("taco:version")->string == "3.0.0");
+            const auto* metadata = collection.find("taco:metadata");
+            CHECK(metadata->members.size() == 2);
+            CHECK(metadata->find("samples") != nullptr);
+            CHECK(metadata->find("sample") != nullptr);
+            CHECK(metadata->find("children") == nullptr);
+        }
+    }
+    const auto nested = taco::open_dataset(data("v3/taco_nested.zip"), cache);
+    CHECK(nested.contract.legacy);
+    CHECK(nested.level_names.size() > 2);
+    for (std::size_t i = 2; i < nested.level_names.size(); ++i) {
+        CHECK(nested.level_names[i].starts_with("sample/"));
+        CHECK(nested.level_paths[i].ends_with("/" + taco::legacy_level_file(nested.level_names[i])));
+    }
+    CHECK(!taco::open_dataset(data("taco_flat.zip"), cache).contract.legacy);
+
+    // children__a___b.parquet is the file of children/a_/b and of children/a/_b,
+    // so only COLLECTION.json can tell which level it holds.
+    const std::vector<std::pair<Strings, Strings>> contracts = {
+        {{"a_/b/x.tif"}, {"sample", "children", "children/a_", "children/a_/b"}},
+        {{"a/_b/x.tif"}, {"sample", "children", "children/a", "children/a/_b"}},
+    };
+    for (std::size_t i = 0; i < contracts.size(); ++i) {
+        const auto& [structure, levels] = contracts[i];
+        const fs::path folder = root / ("folder" + std::to_string(i));
+        write_folder(folder, dataset_files(structure, levels, "3.0.0"));
+        const auto dataset = taco::open_dataset(folder.generic_string(), cache);
+        CHECK(dataset.level_names.back() == "sample" + levels.back().substr(8));
+        CHECK(dataset.level_paths.back().ends_with("/children__a___b.parquet"));
+    }
+    const fs::path shared = root / "shared";
+    write_folder(shared, dataset_files({"a_/b/x.tif", "a/_b/y.tif"},
+                                       {"sample", "children", "children/a_", "children/a", "children/a_/b",
+                                        "children/a/_b"},
+                                       "3.0.0"));
+    CHECK_THROWS(taco::open_dataset(shared.generic_string(), cache),
+                 "levels 'sample/a_/b' and 'sample/a/_b' would share the Parquet file children__a___b.parquet");
+
+    // 3.0.0 has its own level names, its own bounds and no .parquet rule.
+    const fs::path unknown = root / "unknown";
+    write_folder(unknown, dataset_files({"x.tif"}, {"sample", "samples"}, "3.0.0"));
+    CHECK_THROWS(taco::open_dataset(unknown.generic_string(), cache),
+                 "METADATA level 'samples' is not 'sample', 'children' or below it");
+    const fs::path empty = root / "empty";
+    write_folder(empty, dataset_files({"img*[0,3].tif"}, {"sample", "children"}, "3.0.0"));
+    CHECK_THROWS(taco::open_dataset(empty.generic_string(), cache), "must allow at least one file");
+    const fs::path parquet = root / "parquet";
+    write_folder(parquet, dataset_files({"x.PARQUET/y.tif"}, {"sample", "children", "children/x.PARQUET"}, "3.0.0"));
+    CHECK(taco::open_dataset(parquet.generic_string(), cache).level_names.back() == "sample/x.PARQUET");
+
+    // The files must be the 3.0.0 ones.
+    const fs::path renamed = root / "renamed";
+    write_folder(renamed, dataset_files({"x.tif"}, {"samples", "sample"}));
+    write_file(renamed / "COLLECTION.json", collection_json({"x.tif"}, {"sample", "children"}, "", "3.0.0"));
+    CHECK_THROWS(taco::open_dataset(renamed.generic_string(), cache),
+                 "has no children.parquet for metadata level 'sample'");
+
+    // A source list holds one version.
+    std::string v3_part = part(R"({"spatial": [0, 0, 1, 1], "temporal": null})");
+    v3_part.replace(v3_part.find("4.0.0"), 5, "3.0.0");
+    CHECK_THROWS(merged({part(R"({"spatial": [0, 0, 1, 1], "temporal": null})"), v3_part}),
+                 "source list mixes TACO 4.0.0 and 3.0.0; export the 3.0.0 sources to 4.0.0 first: part1.zip");
+    CHECK_THROWS(merged({v3_part, part(R"({"spatial": [0, 0, 1, 1], "temporal": null})")}),
+                 "source list mixes TACO 3.0.0 and 4.0.0");
+
+    // Only these two versions are read.
+    const fs::path future = root / "future";
+    write_folder(future, dataset_files({"x.tif"}, {"samples", "sample"}, "5.0.0"));
+    CHECK_THROWS(taco::open_dataset(future.generic_string(), cache), "expected 4.0.0 or 3.0.0");
 }
 
 std::string stamp_key(const std::string& entry) {
@@ -895,7 +1037,7 @@ std::string stamp_key(const std::string& entry) {
 void test_cache_entries() {
     const fs::path root = scratch("cache-entries");
     const auto files = [](const std::string& content) {
-        return Files{{"COLLECTION.json", "{}"}, {"METADATA/sample.parquet", content}};
+        return Files{{"COLLECTION.json", "{}"}, {"METADATA/samples.parquet", content}};
     };
     taco::CacheStamp stamp;
     stamp.source = "file:///dataset.zip";
@@ -912,14 +1054,14 @@ void test_cache_entries() {
     second.store("label", files("second"), stamp);
     CHECK(second.path("marker") == first.path("marker"));
     CHECK(fs::exists(first.path("marker")));
-    CHECK(read_file(second.path("METADATA/sample.parquet")) == "first");
+    CHECK(read_file(second.path("METADATA/samples.parquet")) == "first");
 
     // An entry with another key is outdated and replaced.
     stamp.key = "remote size 2";
     taco::CacheEntry changed(root.generic_string(), "identity");
     changed.store("label", files("changed"), stamp);
     CHECK(!fs::exists(first.path("marker")));
-    CHECK(read_file(changed.path("METADATA/sample.parquet")) == "changed");
+    CHECK(read_file(changed.path("METADATA/samples.parquet")) == "changed");
     CHECK(stamp_key(entry) == "remote size 2");
 
     // A refresh rebuilds an entry even when its key still matches.
@@ -929,7 +1071,7 @@ void test_cache_entries() {
     refreshed.store("label", files("refreshed"), stamp);
     set_environment("TACO_CACHE_REFRESH", "");
     CHECK(!fs::exists(changed.path("marker")));
-    CHECK(read_file(refreshed.path("METADATA/sample.parquet")) == "refreshed");
+    CHECK(read_file(refreshed.path("METADATA/samples.parquet")) == "refreshed");
 
     // Older entries of the source go, a current one under another label stays.
     taco::CacheEntry relabelled(root.generic_string(), "identity");
@@ -1086,8 +1228,8 @@ void test_snapshots() {
     other_host[0] = other_host[0] == '0' ? '1' : '0';
     const fs::path abandoned = cache / (".open-" + host + "-" + std::to_string(child) + "-0");
     const fs::path foreign = cache / (".open-" + other_host + "-" + std::to_string(child) + "-0");
-    write_file(abandoned / "METADATA" / "sample.parquet", "PAR1");
-    write_file(foreign / "METADATA" / "sample.parquet", "PAR1");
+    write_file(abandoned / "METADATA" / "samples.parquet", "PAR1");
+    write_file(foreign / "METADATA" / "samples.parquet", "PAR1");
     fs::copy_file(data("taco_flat.zip"), sources / "fourth.zip");
     taco::open_dataset("file://" + (sources / "fourth.zip").generic_string(), root);
     CHECK(!fs::exists(abandoned));
@@ -1112,12 +1254,12 @@ void test_republished_archive() {
     const std::string cache = scratch("republish-cache").generic_string();
     const fs::path archive = scratch("republish") / "dataset.zip";
     const std::string uri = "file://" + archive.generic_string();
-    std::ofstream(archive, std::ios::binary) << cozip_archive(dataset_files({"x.tif"}, {"sample", "children"}));
+    std::ofstream(archive, std::ios::binary) << cozip_archive(dataset_files({"x.tif"}, {"samples", "sample"}));
     const auto size = fs::file_size(archive);
     CHECK((taco::open_dataset(uri, cache).contract.structure == Strings{"x.tif"}));
 
     std::ofstream(archive, std::ios::binary | std::ios::trunc)
-        << cozip_archive(dataset_files({"y.tif"}, {"sample", "children"}));
+        << cozip_archive(dataset_files({"y.tif"}, {"samples", "sample"}));
     CHECK(fs::file_size(archive) == size);
     CHECK((taco::open_dataset(uri, cache).contract.structure == Strings{"y.tif"}));
     CHECK(stored(cache).size() == 2);
@@ -1127,7 +1269,7 @@ void test_republished_archive() {
 void test_partitions() {
     const std::string cache = scratch("partitions-cache").generic_string();
     const fs::path root = scratch("partitions");
-    const Strings levels = {"sample", "children"};
+    const Strings levels = {"samples", "sample"};
     const auto catalog = [&](const std::string& name, const std::string& sources) {
         const fs::path directory = root / name;
         write_file(directory / ".tacocat" / "COLLECTION.json", collection_json({"x.tif"}, levels, sources));
@@ -1169,7 +1311,7 @@ void test_file_uris() {
     fs::copy(data("taco_folder"), root / "folder", fs::copy_options::recursive);
     fs::copy(data("taco_cat"), root / "cat", fs::copy_options::recursive);
     // The URI of a level file escapes the '%' a folder name may hold.
-    write_folder(root / "percent", dataset_files({"x%41/y.tif"}, {"sample", "children", "children/x%41"}));
+    write_folder(root / "percent", dataset_files({"x%41/y.tif"}, {"samples", "sample", "sample/x%41"}));
 
     const std::string uri = "file://" + taco::encode_uri_path(root.generic_string());
     CHECK(uri.ends_with("/a%20b%2541%23c"));
@@ -1186,25 +1328,26 @@ void test_file_uris() {
     CHECK(taco::open_dataset(uri + "/flat.zip", cache).location_base == (root / "flat.zip").generic_string());
 }
 
-// Sequence bounds are decimal integers from 1 to 2^53 - 1, without a sign,
-// spaces or leading zeros (SPEC 5.2).
+// Sequence bounds are decimal integers from 0 to 2^53 - 1, without a sign,
+// spaces or leading zeros, and the maximum is at least 1 (SPEC 5.2).
 void test_sequence_bounds() {
     const std::string cache = scratch("sequence-cache").generic_string();
     const fs::path root = scratch("sequences");
     int count = 0;
     const auto open = [&](const std::string& leaf) {
         const fs::path folder = root / std::to_string(count++);
-        write_folder(folder, dataset_files({leaf}, {"sample", "children"}));
+        write_folder(folder, dataset_files({leaf}, {"samples", "sample"}));
         return taco::open_dataset(folder.generic_string(), cache);
     };
     for (const std::string leaf : {"img*[1,3].tif", "img.*[1,3].tif", "img *[1,3].tif", "img*[10,10]",
-                                   "img*[1,9007199254740991].tif"})
+                                   "img*[1,9007199254740991].tif", "img*[0,3].tif", "img*[0,1].tif",
+                                   "a/img*[0,9007199254740991].tif"})
         CHECK(open(leaf).contract.structure == Strings{leaf});
     for (const char* leaf : {"img*[ 1,3].tif", "img*[1 ,3].tif", "img*[1, 3].tif", "img*[1,3 ].tif", "img*[01,3].tif",
                              "img*[1,03].tif", "img*[+1,3].tif", "img*[1,-3].tif", "img*[1,3e2].tif", "img*[,3].tif",
                              "img*[1,9007199254740992].tif", "img*[1,18446744073709551616].tif"})
         CHECK_THROWS(open(leaf), std::string("malformed variable leaf '") + leaf + "'");
-    CHECK_THROWS(open("img*[0,3].tif"), "must require at least one file");
+    CHECK_THROWS(open("img*[0,0].tif"), "must allow at least one file");
     CHECK_THROWS(open("img*[4,3].tif"), "has min > max");
 }
 
@@ -1213,7 +1356,7 @@ void test_sequence_bounds() {
 void test_collection_json() {
     const std::string cache = scratch("collection-json-cache").generic_string();
     const fs::path root = scratch("collection-json");
-    const std::string valid = collection_json({"x.tif"}, {"sample", "children"});
+    const std::string valid = collection_json({"x.tif"}, {"samples", "sample"});
     const std::vector<std::pair<std::string, std::string>> invalid = {
         {"{\"id\": \"first\", " + valid.substr(1), "(duplicate key \"id\" at byte "},
         {valid.substr(0, valid.size() - 1) + ", \"taco:metadata\": {}}", "(duplicate key \"taco:metadata\" at byte "},
@@ -1221,7 +1364,7 @@ void test_collection_json() {
     };
     for (std::size_t i = 0; i < invalid.size(); ++i) {
         const fs::path folder = root / std::to_string(i);
-        write_folder(folder, dataset_files({"x.tif"}, {"sample", "children"}));
+        write_folder(folder, dataset_files({"x.tif"}, {"samples", "sample"}));
         write_file(folder / "COLLECTION.json", invalid[i].first);
         for (const auto& source : {folder.generic_string(), "file://" + folder.generic_string()})
             CHECK_THROWS(taco::open_dataset(source, cache), "COLLECTION.json is not valid JSON " + invalid[i].second);
@@ -1283,7 +1426,7 @@ void test_fork_while_opening() {
     pause.released = true;
     busy.join();
     taco_set_progress(nullptr, nullptr);
-    CHECK((taco::open_dataset(busy_zip, cache).level_names == Strings{"sample", "children"}));
+    CHECK((taco::open_dataset(busy_zip, cache).level_names == Strings{"samples", "sample"}));
 #endif
 }
 
@@ -1341,8 +1484,8 @@ taco::Dataset with_collection(const std::string& source, const std::string& coll
     return dataset;
 }
 
-std::string part(const std::string& extent, const std::string& counts = "", const std::string& id = "lima") {
-    std::string out = R"({"taco:version": "3.0.0", "id": ")" + id + R"(", "taco:metadata": {"sample": {}})";
+std::string part(const std::string& extent, const std::string& counts, const std::string& id) {
+    std::string out = R"({"taco:version": "4.0.0", "id": ")" + id + R"(", "taco:metadata": {"samples": {}})";
     if (!extent.empty())
         out += R"(, "extent": )" + extent;
     if (!counts.empty())
@@ -1632,7 +1775,7 @@ void test_c_api() {
     CHECK(std::string(taco_dataset_container(dataset)) == "zip");
     CHECK(std::string(taco_dataset_source(dataset)) == data("taco_nested.zip"));
     CHECK(taco_dataset_level_count(dataset) == 4);
-    CHECK(std::string(taco_dataset_level(dataset, 3)) == "children/before");
+    CHECK(std::string(taco_dataset_level(dataset, 3)) == "sample/before");
     CHECK(taco_dataset_level(dataset, 4) == nullptr);
     CHECK(taco_dataset_structure_count(dataset) == 4);
     CHECK(std::string(taco_dataset_structure(dataset, 0)) == "before/B02.bin");
@@ -1746,6 +1889,7 @@ int main() {
     test_sql();
     test_cache();
     test_level_names();
+    test_legacy_datasets();
     test_cache_entries();
     test_cache_races();
     test_snapshots();

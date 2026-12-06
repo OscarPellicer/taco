@@ -97,12 +97,8 @@ Leaf parse_leaf(const std::string& declaration) {
     return leaf;
 }
 
-// The metadata level that holds the rows of a leaf: its folder under children.
-std::string leaf_level(const Leaf& leaf) {
-    const auto& path = leaf.variable ? leaf.prefix : leaf.declaration;
-    const auto slash = path.rfind('/');
-    return slash == std::string::npos ? "children" : "children/" + path.substr(0, slash);
-}
+// The metadata level that holds the rows of a leaf: its folder under sample.
+std::string leaf_level(const Leaf& leaf) { return path_level(leaf.variable ? leaf.prefix : leaf.declaration); }
 
 // Generated columns keep the structure path, or the prefix of a variable sequence.
 std::string output_name(const Leaf& leaf) { return leaf.variable ? leaf.prefix : leaf.declaration; }
@@ -203,7 +199,7 @@ class QueryBuilder {
 
     [[nodiscard]] std::string pivot_query() const {
         const auto leaves = selected_leaves();
-        // Metadata-only reads stop at sample.parquet. Placeholder columns keep
+        // Metadata-only reads stop at the samples level. Placeholder columns keep
         // the wide schema stable without touching any child level.
         if (!options_.location) {
             std::string out = "SELECT ";
@@ -485,7 +481,7 @@ class QueryBuilder {
         return out;
     }
 
-    // Child rows for the outer sample, without joining sample.parquet again.
+    // Child rows for the outer sample, without joining the samples level again.
     [[nodiscard]] std::string pivot_branches(const std::vector<Leaf>* selected) const {
         std::string out;
         for (std::size_t level = 1; level < dataset_.level_names.size(); ++level) {
@@ -556,7 +552,7 @@ class QueryBuilder {
 // Number source-list rows across sources so parent joins cannot mix them.
 std::string level_union(const std::vector<const Dataset*>& datasets, const std::vector<std::string>& labels,
                         const ReadOptions& options) {
-    const bool child = options.level != "sample";
+    const bool child = options.level != samples_level;
     const auto rows = [](const Dataset& dataset, const std::string& level) {
         return "(SELECT count(*) FROM " + parquet_scan(dataset.level_paths[dataset.level_index(level)]) + ")";
     };

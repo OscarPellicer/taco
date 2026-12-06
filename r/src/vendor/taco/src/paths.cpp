@@ -215,14 +215,27 @@ bool is_partition_path(std::string_view path) {
 }
 
 std::string level_to_file(std::string_view level) {
-    return replace_all(level, "/", "__") + std::string(parquet_suffix);
+    return std::string(level) + std::string(parquet_suffix);
+}
+
+std::string legacy_level_file(std::string_view level) {
+    if (level == samples_level)
+        return "sample" + std::string(parquet_suffix);
+    const std::string folder = level.size() > sample_level.size() ? std::string(level.substr(sample_level.size()))
+                                                                  : std::string();
+    return "children" + replace_all(folder, "/", "__") + std::string(parquet_suffix);
+}
+
+std::string path_level(std::string_view path) {
+    const auto slash = path.rfind('/');
+    if (slash == std::string_view::npos)
+        return std::string(sample_level);
+    return std::string(sample_level) + "/" + std::string(path.substr(0, slash));
 }
 
 std::string parent_level(std::string_view level) {
-    if (level == "children")
-        return "sample";
     const auto slash = level.rfind('/');
-    return slash == std::string_view::npos ? "sample" : std::string(level.substr(0, slash));
+    return slash == std::string_view::npos ? std::string(samples_level) : std::string(level.substr(0, slash));
 }
 
 std::string last_segment(std::string_view level) {

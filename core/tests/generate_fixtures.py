@@ -1,6 +1,9 @@
 """Regenerate the datasets the core tests read.
 
 python core/tests/generate_fixtures.py
+
+data/v3/ holds TACO 3.0.0 copies of these datasets for the compatibility
+tests. No writer produces that version, so they are kept as they are.
 """
 
 from __future__ import annotations
@@ -83,8 +86,8 @@ def write_flat(output: Path) -> None:
     contract = taco.Contract(
         structure=["image.bin", "label.bin"],
         metadata=[
-            taco.Level("sample", geo=Geo, split=Split, info=Info),
-            taco.Level("children", file=File),
+            taco.Level("samples", geo=Geo, split=Split, info=Info),
+            taco.Level("sample", file=File),
         ],
     )
     with taco.open_writer(collection(contract, "taco-flat"), output, overwrite=True) as writer:
@@ -114,10 +117,10 @@ def write_nested(output: Path) -> None:
     contract = taco.Contract(
         structure=["before/B02.bin", "before/B03.bin", "after/B02.bin", "change.bin"],
         metadata=[
-            taco.Level("sample", geo=Geo, split=Split, info=Info),
-            taco.Level("children", node=Kind),
-            taco.Level("children/before", raster=Raster),
-            taco.Level("children/after", raster=Raster),
+            taco.Level("samples", geo=Geo, split=Split, info=Info),
+            taco.Level("sample", node=Kind),
+            taco.Level("sample/before", raster=Raster),
+            taco.Level("sample/after", raster=Raster),
         ],
     )
     with taco.open_writer(collection(contract, "taco-nested"), output, overwrite=True) as writer:
@@ -161,8 +164,8 @@ def write_variable(output: Path) -> None:
     contract = taco.Contract(
         structure=["img*[1,3].bin", "mask.bin"],
         metadata=[
-            taco.Level("sample", split=Split, info=VariableInfo),
-            taco.Level("children", node=Kind),
+            taco.Level("samples", split=Split, info=VariableInfo),
+            taco.Level("sample", node=Kind),
         ],
     )
     with taco.open_writer(collection(contract, "taco-variable"), output, overwrite=True) as writer:
@@ -188,13 +191,30 @@ def write_variable(output: Path) -> None:
         writer.run()
 
 
+def write_optional(output: Path) -> None:
+    # Only the middle sample has the alpha file, so the other two have no alpha/ directory.
+    contract = taco.Contract(
+        structure=["image.bin", "alpha/a*[0,1].bin"],
+        metadata=[taco.Level("samples", split=Split)],
+    )
+    with taco.open_writer(collection(contract, "taco-optional"), output, overwrite=True) as writer:
+        for index in range(3):
+            assets = [taco.Asset(payload("image", index), path="image.bin")]
+            if index == 1:
+                assets.append(taco.Asset(payload("alpha", index), path="alpha/a0.bin"))
+            writer.add(
+                taco.Sample(id=f"optional-{index}", metadata=taco.Metadata(split=Split(split="train")), assets=assets)
+            )
+        writer.run()
+
+
 def write_shadow(output: Path) -> None:
     contract = taco.Contract(
         structure=["before/B02.bin", "change.bin"],
         metadata=[
-            taco.Level("sample", split=Split, info=VariableInfo),
-            taco.Level("children", raster=Raster),
-            taco.Level("children/before", raster=Raster),
+            taco.Level("samples", split=Split, info=VariableInfo),
+            taco.Level("sample", raster=Raster),
+            taco.Level("sample/before", raster=Raster),
         ],
     )
     with taco.open_writer(collection(contract, "taco-shadow"), output, overwrite=True) as writer:
@@ -225,7 +245,7 @@ def write_tacocat(output: Path) -> None:
     output.mkdir(parents=True)
     contract = taco.Contract(
         structure=["image.bin"],
-        metadata=[taco.Level("sample", geo=Geo, split=Split, info=Info)],
+        metadata=[taco.Level("samples", geo=Geo, split=Split, info=Info)],
     )
     with taco.open_writer(
         collection(contract, "taco-cat"), output / "part.zip", partition_by="split:split", overwrite=True
@@ -257,7 +277,7 @@ def write_rumi(output: Path) -> None:
         structure=["scene/image.rumi", "scene/series*[1,2].rumi", "mask.bin"],
         metadata=[
             taco.Level(
-                "children/scene",
+                "sample/scene",
                 rumi=taco.extensions.sample.rumi.Rumi(
                     stats={
                         "scene/image.rumi": "mean",
@@ -305,6 +325,7 @@ def main() -> None:
     write_flat(DATA / "taco_folder")
     write_nested(DATA / "taco_nested.zip")
     write_variable(DATA / "taco_variable.zip")
+    write_optional(DATA / "taco_optional.zip")
     write_shadow(DATA / "taco_shadow.zip")
     write_tacocat(DATA / "taco_cat")
     write_rumi(DATA / "taco_rumi.zip")
