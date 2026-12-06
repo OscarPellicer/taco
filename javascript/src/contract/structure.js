@@ -17,7 +17,7 @@ import { fail } from "../errors.js";
 
 // prefix*[a,b]suffix, with decimal bounds that have no sign, space or leading zero.
 const MAX_FOLDER_BYTES = 255 - ".parquet".length;
-const VARIABLE_LEAF =/^([^*\[\]]+)\*\[(0|[1-9][0-9]*),(0|[1-9][0-9]*)\]([^*\[\]]*)$/;
+const VARIABLE_LEAF = /^([^*\[\]]+)\*\[(0|[1-9][0-9]*),(0|[1-9][0-9]*)\]([^*\[\]]*)$/;
 
 /**
  * Parse one structure declaration. A TACO 3.0.0 sequence needs at least one

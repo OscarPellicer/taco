@@ -249,7 +249,7 @@ def render(source: Path) -> dict:
 
 
 def spec_facts(tokens: list) -> tuple[str, list]:
-    """Turn the `**Version:** 3.0.0` lines before the first section into the facts line."""
+    """Turn the `**Version:** 4.0.0` lines before the first section into the facts line."""
     end = next(i for i, t in enumerate(tokens) if t.type == "heading_open")
     facts: list[str] = []
     for token in tokens[:end]:
