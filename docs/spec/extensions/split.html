@@ -113,20 +113,62 @@
 <td>object</td>
 <td>Number of samples in each of <code>train</code>, <code>validation</code>, <code>test</code>, and <code>excluded</code>, including those with no samples</td>
 </tr>
+<tr>
+<td><code>split:strategy</code></td>
+<td>string</td>
+<td>How the partitions were made: <code>random</code>, <code>stratified</code>, <code>manual</code>, <code>other</code>, <code>none</code>, or <code>unknown</code>. Optional</td>
+</tr>
 </tbody>
 </table>
 <p>The writer computes <code>split:counts</code> from the rows it writes; a producer does not supply it. A TACOCAT adds the counts of its partitions.</p>
-<pre><code class="language-json">&quot;split:counts&quot;: {&quot;train&quot;: 800, &quot;validation&quot;: 100, &quot;test&quot;: 95, &quot;excluded&quot;: 0}
+<pre><code class="language-json">&quot;split:counts&quot;: {&quot;train&quot;: 800, &quot;validation&quot;: 100, &quot;test&quot;: 95, &quot;excluded&quot;: 0},
+&quot;split:strategy&quot;: &quot;random&quot;
 </code></pre>
+<table class="spec">
+<thead>
+<tr>
+<th><code>split:strategy</code></th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>random</code></td>
+<td>Samples were assigned to partitions at random</td>
+</tr>
+<tr>
+<td><code>stratified</code></td>
+<td>Samples were assigned at random within groups, such as classes, so each partition keeps their proportions</td>
+</tr>
+<tr>
+<td><code>manual</code></td>
+<td>A person chose the partitions, for example by region or by scene</td>
+</tr>
+<tr>
+<td><code>other</code></td>
+<td>Another method</td>
+</tr>
+<tr>
+<td><code>none</code></td>
+<td>The samples were not split</td>
+</tr>
+<tr>
+<td><code>unknown</code></td>
+<td>The method is not known, for example a published split without documentation</td>
+</tr>
+</tbody>
+</table>
 <h2 class="part" id="writer">Writer</h2>
-<pre><code class="language-python">from taco.extensions.sample.split import Split
+<pre><code class="language-python">from taco.extensions.sample.split import Split, Strategy
 
 taco.Level(&quot;samples&quot;, split=Split)
 taco.Metadata(split=Split(split=&quot;train&quot;))
+taco.Collection(..., split=Strategy(strategy=&quot;random&quot;))
 </code></pre>
+<p><code>Strategy</code> needs <code>split=Split</code> at the <code>samples</code> level.</p>
 <p><code>taco.open_writer(..., partition_by=&quot;split:split&quot;)</code> writes one ZIP per partition.</p>
 <h2 class="part" id="versions">Versions</h2>
-<p>Version 2.0.0 follows TACO 4.0.0, where the level of one row per sample is <code>samples</code>. <a href="split/v1.0.0/schema.json">Version 1.0.0</a> is the same extension at the <code>sample</code> level of TACO 3.0.0 and is valid only in a 3.0.0 dataset.</p>
+<p>Version 2.0.0 follows TACO 4.0.0, where the level of one row per sample is <code>samples</code>, and adds the optional <code>split:strategy</code>. <a href="split/v1.0.0/schema.json">Version 1.0.0</a> is the same extension at the <code>sample</code> level of TACO 3.0.0 and is valid only in a 3.0.0 dataset.</p>
 
     </article>
 

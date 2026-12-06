@@ -249,7 +249,9 @@ INVALID: dict[str, tuple[str, Callable[[dict[str, Any]], Any]]] = {
     "index without majortom": ("geoenrich", without_extension("majortom")),
     # Split
     "split not listed": ("split", without_extension("split")),
-    "split collection field": ("split", lambda d: d.update({"split:strategy": "random"})),
+    "split strategy outside the list": ("split", lambda d: d.update({"split:strategy": "geographic"})),
+    "split strategy not a string": ("split", lambda d: d.update({"split:strategy": ["random"]})),
+    "unknown split collection field": ("split", lambda d: d.update({"split:description": "10% of train"})),
     "unknown split field": ("split", lambda d: sample(d).update({"split:original": sample(d)["split:split"]})),
     "nullable split": ("split", lambda d: sample(d)["split:split"].update(nullable=True)),
     "integer split": ("split", lambda d: sample(d)["split:split"].update(type="int64")),
@@ -409,6 +411,15 @@ def test_an_ml_1_0_0_document_still_validates() -> None:
     assert errors(doc) == []
     doc.pop("ml:targets")
     assert errors(doc)
+
+
+@pytest.mark.parametrize("strategy", [None, "random", "stratified", "manual", "other", "none", "unknown"])
+def test_split_strategy_is_optional_and_one_of_six(strategy: str | None) -> None:
+    doc = copy.deepcopy(example("split"))
+    doc.pop("split:strategy")
+    if strategy is not None:
+        doc["split:strategy"] = strategy
+    assert errors(doc) == []
 
 
 def test_earthengine_needs_stac_listed() -> None:

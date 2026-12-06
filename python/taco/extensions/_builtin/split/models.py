@@ -1,15 +1,20 @@
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from typing import Annotated, Any, ClassVar, Literal, get_args
+from typing import TYPE_CHECKING, Annotated, Any, ClassVar, Literal, get_args
 
 from pydantic import BaseModel, ConfigDict, Field
 
 from ....container.parquet import Encoding
 from ....contract.extension import CollectionSummary
 
+if TYPE_CHECKING:  # pragma: no cover - typing only
+    from ....contract.contract import Contract
+
 Partition = Literal["train", "validation", "test", "excluded"]
 PARTITIONS: tuple[str, ...] = get_args(Partition)
+Method = Literal["random", "stratified", "manual", "other", "none", "unknown"]
+STRATEGIES: tuple[str, ...] = get_args(Method)
 
 
 class Counts(CollectionSummary):
@@ -58,4 +63,19 @@ class Split(BaseModel):
     )
 
 
-__all__ = ["PARTITIONS", "Counts", "Partition", "Split"]
+class Strategy(BaseModel):
+    """How the samples were split into partitions, stored as ``split:strategy``."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    __taco_scopes__: ClassVar[frozenset[str]] = frozenset({"collection"})
+    __taco_namespace__: ClassVar[str | None] = "split"
+
+    strategy: Method
+
+    def __taco_check_contract__(self, contract: Contract) -> None:
+        if "split:split" not in contract.metadata.get("samples", {}):
+            raise ValueError("split strategy needs split=Split in the samples level")
+
+
+__all__ = ["PARTITIONS", "STRATEGIES", "Counts", "Method", "Partition", "Split", "Strategy"]

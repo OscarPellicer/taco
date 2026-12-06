@@ -60,6 +60,16 @@
         }
       },
       "additionalProperties": false
+    },
+    "split:strategy": {
+      "enum": [
+        "random",
+        "stratified",
+        "manual",
+        "other",
+        "none",
+        "unknown"
+      ]
     }
   },
   "propertyNames": {
@@ -70,7 +80,10 @@
         }
       },
       {
-        "const": "split:counts"
+        "enum": [
+          "split:counts",
+          "split:strategy"
+        ]
       }
     ]
   },

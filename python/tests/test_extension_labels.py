@@ -162,7 +162,7 @@ def test_old_labels_with_descriptions_still_validate_and_export(tmp_path: Path) 
 
     assert taco.validate(path).ok
     exported = tmp_path / "subset"
-    taco.export(path, exported, sql="SELECT * FROM sample")
+    taco.export(path, exported, sql="SELECT * FROM samples")
     assert json.loads((exported / "COLLECTION.json").read_text())["taco:extensions"] == [old_id]
     assert taco.validate(exported).ok
 

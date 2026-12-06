@@ -167,7 +167,7 @@ def test_old_ml_still_validates_and_exports(tmp_path: Path) -> None:
 
     assert taco.validate(path).ok
     exported = tmp_path / "subset"
-    taco.export(path, exported, sql="SELECT * FROM sample")
+    taco.export(path, exported, sql="SELECT * FROM samples")
     copy = json.loads((exported / "COLLECTION.json").read_text())
     assert copy["taco:extensions"] == [old_id]
     assert stored(exported) == {"ml:inputs": [], "ml:targets": ["mask.tif"]}

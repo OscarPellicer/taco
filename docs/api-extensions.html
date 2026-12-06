@@ -278,9 +278,10 @@ contract = taco.Contract(
       <p>Fields and rules: <a href="spec/extensions/rumi.html">Rumi extension</a>.</p>
 
       <h3 id="split">Split</h3>
-<pre><code class="sig language-python">Split(*, split: Literal["train", "validation", "test", "excluded"])</code></pre>
-      <p>The partition of each sample, at the <code>samples</code> level only and never null. The writer counts the samples of each partition in <code>split:counts</code>, and <a href="api-python.html#partitions"><code>partition_by="split:split"</code></a> writes one ZIP per partition. Its identifier is <code>https://asterisk.coop/taco/spec/extensions/split/v2.0.0/schema.json</code>; version 1.0.0, written for the levels of TACO 3.0.0, belongs to 3.0.0 datasets only, and a 4.0.0 collection that lists it raises <code>CollectionError</code>.</p>
-<pre><code class="language-python">from taco.extensions.sample.split import Split
+<pre><code class="sig language-python">Split(*, split: Literal["train", "validation", "test", "excluded"])
+Strategy(*, strategy: Literal["random", "stratified", "manual", "other", "none", "unknown"])</code></pre>
+      <p>The partition of each sample, at the <code>samples</code> level only and never null. The writer counts the samples of each partition in <code>split:counts</code>, and <a href="api-python.html#partitions"><code>partition_by="split:split"</code></a> writes one ZIP per partition. <code>Strategy</code>, an optional collection group, records how the partitions were made in <code>split:strategy</code>. Its identifier is <code>https://asterisk.coop/taco/spec/extensions/split/v2.0.0/schema.json</code>; version 1.0.0, written for the levels of TACO 3.0.0, belongs to 3.0.0 datasets only, and a 4.0.0 collection that lists it raises <code>CollectionError</code>.</p>
+<pre><code class="language-python">from taco.extensions.sample.split import Split, Strategy
 
 contract = taco.Contract(structure=["image.tif"], metadata=[taco.Level("samples", split=Split)])
 lima = build(
@@ -290,11 +291,12 @@ lima = build(
         taco.Sample(id="lima-a", assets=b"a", metadata=taco.Metadata(split=Split(split="train"))),
         taco.Sample(id="lima-b", assets=b"b", metadata=taco.Metadata(split=Split(split="test"))),
     ],
+    split=Strategy(strategy="random"),
 )
 lima.sql('SELECT id FROM dataset WHERE "split:split" = \'train\'').to_pylist()
 lima.collection.metadata["split"]</code></pre>
 <pre class="output"><code>[{'id': 'lima-a'}]
-{'counts': {'train': 1, 'validation': 0, 'test': 1, 'excluded': 0}}</code></pre>
+{'strategy': 'random', 'counts': {'train': 1, 'validation': 0, 'test': 1, 'excluded': 0}}</code></pre>
       <p class="stac">STAC's <a href="https://github.com/stac-extensions/ml-aoi" rel="noopener noreferrer">ml-aoi extension</a> has a similar field, <code>ml-aoi:split</code>, with <code>train</code>, <code>validate</code> and <code>test</code>. TACO writes <code>validation</code> and adds <code>excluded</code>.</p>
       <p>Fields and rules: <a href="spec/extensions/split.html">Split extension</a>.</p>
 

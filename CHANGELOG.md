@@ -29,6 +29,9 @@ JavaScript reader are documented here. The format follows
   without files.
 - Split 2.0.0 keys `split:split` on the `samples` level. Split 1.0.0 belongs
   to TACO 3.0.0 datasets, and `Collection.replace()` upgrades it.
+- Split 2.0.0 adds the optional `split:strategy`, how the partitions were made:
+  `random`, `stratified`, `manual`, `other`, `none` or `unknown`. Write it with
+  `taco.Collection(..., split=Strategy(strategy="random"))`.
 - Writers produce only TACO 4.0.0.
 - Labels 1.2.0 makes the description of a class optional. `Label("clear")`
   writes `{"name": "clear"}`, and a description, when given, must still be a
