@@ -15,6 +15,8 @@ R_FIXTURE = ROOT / "r/tests/testthat/data/taco.zip"
 JULIA_FIXTURE = ROOT / "julia/test/data/taco.zip"
 # The nested core fixture covers level relations and generated columns with "/".
 NESTED_FIXTURE = ROOT / "core/tests/data/taco_nested.zip"
+# A TACO 3.0.0 copy of this fixture, frozen when 4.0.0 came, for the readers' 3.0.0 warning.
+V3_FIXTURE = ROOT / "core/tests/data/v3/taco_reader.zip"
 
 
 class File(BaseModel):
@@ -25,8 +27,8 @@ def main() -> None:
     contract = taco.Contract(
         structure=["image.bin", "mask.bin"],
         metadata=[
-            taco.Level("sample", split=Split),
-            taco.Level("children", file=File),
+            taco.Level("samples", split=Split),
+            taco.Level("sample", file=File),
         ],
     )
     collection = taco.Collection(
@@ -64,6 +66,7 @@ def main() -> None:
     shutil.copyfile(R_FIXTURE, JULIA_FIXTURE)
     for folder in (R_FIXTURE.parent, JULIA_FIXTURE.parent):
         shutil.copyfile(NESTED_FIXTURE, folder / NESTED_FIXTURE.name)
+        shutil.copyfile(V3_FIXTURE, folder / "taco_v3.zip")
 
 
 if __name__ == "__main__":

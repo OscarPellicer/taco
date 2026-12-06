@@ -21,9 +21,21 @@ function _build_contract(collection, levels)
 end
 
 
+# Taco.jl reads TACO 3.0.0 datasets, whose levels the core renames, until taco 1.0.0.
+function _warn_legacy(collection, source)
+    if get(collection, "taco:version", nothing) == "3.0.0"
+        @warn "$source is a TACO 3.0.0 dataset, which taco reads only until version 1.0.0. " *
+              "Convert it to TACO 4.0.0 with taco.export('$source', output, sql='SELECT * FROM samples')."
+    end
+    return nothing
+end
+
+
 function _open_dataset(source)
-    native = _open_all(_source_list(source))
+    sources = _source_list(source)
+    native = _open_all(sources)
     collection, levels = _parse_collection(_merged_collection(native))
+    _warn_legacy(collection, first(sources))
     return Dataset(_native_source.(native), collection, _build_contract(collection, levels), native)
 end
 

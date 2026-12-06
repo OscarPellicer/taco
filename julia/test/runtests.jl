@@ -20,6 +20,24 @@ const NESTED_FIXTURE = joinpath(@__DIR__, "data", "taco_nested.zip")
         @test occursin("Core is newer", Taco._version_message("new.dylib", Taco._API_VERSION + 1))
     end
 
+    @testset "TACO 3.0.0" begin
+        v3 = joinpath(@__DIR__, "data", "taco_v3.zip")
+        message = Regex("^\\Q$v3\\E is a TACO 3\\.0\\.0 dataset, which taco reads only until version 1\\.0\\.0")
+        dataset = @test_logs (:warn, message) Taco.open_dataset(v3)
+        @test dataset.collection["taco:version"] == "3.0.0"
+        @test dataset.contract.levels == ["samples", "sample"]
+        @test size(Taco.sql(dataset, "SELECT * FROM samples"), 1) == 3
+        @test size(Taco.sql(dataset, "SELECT * FROM sample"), 1) == 6
+        # DuckDB.jl may log deprecations of its own, so only Taco's warnings are counted.
+        logs, old = Test.collect_test_logs(() -> Taco.read(v3); min_level=Base.CoreLogging.Warn)
+        ours = filter(log -> log._module == Taco, logs)
+        @test length(ours) == 1 && occursin("taco.export('$v3', output", ours[1].message)
+        logs, new = Test.collect_test_logs(() -> Taco.read(FIXTURE); min_level=Base.CoreLogging.Warn)
+        @test !any(log -> log._module == Taco, logs)
+        @test names(old) == names(new)
+        @test old.id == new.id
+    end
+
     @testset "read a TACO dataset" begin
         first_reads = fetch.([Threads.@spawn Taco.read(FIXTURE) for _ in 1:32])
         @test all(frame -> size(frame, 1) == 3, first_reads)
@@ -29,7 +47,7 @@ const NESTED_FIXTURE = joinpath(@__DIR__, "data", "taco_nested.zip")
         @test normpath.(dataset.sources) == [normpath(FIXTURE)]
         @test dataset.collection["id"] == "taco-fixture"
         @test dataset.contract.structure == ["image.bin", "mask.bin"]
-        @test dataset.contract.levels == ["sample", "children"]
+        @test dataset.contract.levels == ["samples", "sample"]
         @test !hasproperty(dataset.contract, :derived)
         @test size(Taco.read(dataset), 1) == 3
         @test occursin("Taco.Dataset", sprint(show, dataset))
@@ -63,7 +81,7 @@ const NESTED_FIXTURE = joinpath(@__DIR__, "data", "taco_nested.zip")
             files=["mask.bin", "nope.bin"],
         )
 
-        level = Taco.sql(dataset, "SELECT * FROM children")
+        level = Taco.sql(dataset, "SELECT * FROM sample")
         @test size(level, 1) == 6
         @test "internal:current_id" in names(level)
         @test isempty(intersect(
@@ -75,10 +93,10 @@ const NESTED_FIXTURE = joinpath(@__DIR__, "data", "taco_nested.zip")
         nested_wide = Taco.read(nested)
         @test issubset(["before/B02.bin::location", "after/B02.bin::location"], names(nested_wide))
         @test !any(name -> occursin("__", name), names(nested_wide))
-        @test size(Taco.sql(nested, "SELECT * FROM \"children/before\""), 1) == 6
+        @test size(Taco.sql(nested, "SELECT * FROM \"sample/before\""), 1) == 6
 
         @test Taco.inspect(FIXTURE, "structure") == ["image.bin", "mask.bin"]
-        @test Taco.inspect(FIXTURE, "levels") == ["sample", "children"]
+        @test Taco.inspect(FIXTURE, "levels") == ["samples", "sample"]
         @test Taco.inspect(FIXTURE, "collection")["id"] == "taco-fixture"
         @test Taco.inspect(FIXTURE, "profile") == "taco"
         @test Taco.inspect(FIXTURE, "contract") isa DataFrame
@@ -114,7 +132,7 @@ const NESTED_FIXTURE = joinpath(@__DIR__, "data", "taco_nested.zip")
                 withenv("HOME" => dir) do
                     @test size(Taco.read("~/part-1.zip"), 1) == 3
                     @test Taco.open_dataset("~/part-1.zip").sources == [realpath(part_path)]
-                    @test Taco.inspect("~/part-1.zip", "levels") == ["sample", "children"]
+                    @test Taco.inspect("~/part-1.zip", "levels") == ["samples", "sample"]
                 end
             end
         end

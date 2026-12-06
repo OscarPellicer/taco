@@ -36,7 +36,7 @@ describe("read a TACO dataset", {
     expect_identical(dataset$sources, normalizePath(taco_fixture(), winslash = "/"))
     expect_identical(dataset$collection$id, "taco-fixture")
     expect_identical(dataset$contract$structure, c("image.bin", "mask.bin"))
-    expect_identical(dataset$contract$levels, c("sample", "children"))
+    expect_identical(dataset$contract$levels, c("samples", "sample"))
     expect_null(dataset$contract$derived)
     expect_identical(nrow(taco::read(dataset)), 3L)
     expect_match(capture.output(print(dataset)), "taco.Dataset")
@@ -74,7 +74,7 @@ describe("read a TACO dataset", {
 
   it("queries one metadata level", {
     dataset <- taco::open_dataset(taco_fixture())
-    result <- taco::sql(dataset, "SELECT * FROM children")
+    result <- taco::sql(dataset, "SELECT * FROM sample")
     expect_identical(nrow(result), 6L)
     expect_true("internal:current_id" %in% names(result))
     expect_false(any(c("cozip:location", "taco:location", "cozip:gdal_vsi") %in% names(result)))
@@ -85,12 +85,12 @@ describe("read a TACO dataset", {
     wide <- taco::read(dataset)
     expect_true(all(c("before/B02.bin::location", "after/B02.bin::location") %in% names(wide)))
     expect_false(any(grepl("__", names(wide), fixed = TRUE)))
-    expect_identical(nrow(taco::sql(dataset, 'SELECT * FROM "children/before"')), 6L)
+    expect_identical(nrow(taco::sql(dataset, 'SELECT * FROM "sample/before"')), 6L)
   })
 
   it("inspects a dataset", {
     expect_identical(taco::inspect(taco_fixture(), "structure"), c("image.bin", "mask.bin"))
-    expect_identical(taco::inspect(taco_fixture(), "levels"), c("sample", "children"))
+    expect_identical(taco::inspect(taco_fixture(), "levels"), c("samples", "sample"))
     expect_identical(taco::inspect(taco_fixture(), "collection")$id, "taco-fixture")
     expect_identical(taco::inspect(taco_fixture(), "profile"), "taco")
     expect_s3_class(taco::inspect(taco_fixture(), "contract"), "tbl_df")
@@ -117,7 +117,7 @@ describe("read a TACO dataset", {
 
     expect_identical(nrow(taco::read("~/taco.zip")), 3L)
     expect_identical(taco::open_dataset("~/taco.zip")$sources, normalizePath(file.path(home, "taco.zip"), winslash = "/"))
-    expect_identical(taco::inspect("~/taco.zip", "levels"), c("sample", "children"))
+    expect_identical(taco::inspect("~/taco.zip", "levels"), c("samples", "sample"))
   })
 
   it("combines compatible sources", {
@@ -276,5 +276,24 @@ describe("read_bytes", {
     expect_error(taco::read_bytes(""), "non-empty")
     expect_error(taco::read_bytes("/vsisubfile/x_4,a.zip"), "could not resolve")
     expect_error(taco::read_bytes(file.path(home, "missing.bin")), "could not")
+  })
+})
+
+describe("TACO 3.0.0", {
+  it("reads a 3.0.0 dataset with a warning until taco 1.0.0", {
+    fixture <- testthat::test_path("data", "taco_v3.zip")
+    expect_warning(
+      dataset <- taco::open_dataset(fixture),
+      paste0(fixture, " is a TACO 3.0.0 dataset, which taco reads only until version 1.0.0"),
+      fixed = TRUE
+    )
+    expect_identical(dataset$collection[["taco:version"]], "3.0.0")
+    expect_identical(dataset$contract$levels, c("samples", "sample"))
+    expect_identical(nrow(taco::sql(dataset, "SELECT * FROM samples")), 3L)
+    expect_identical(nrow(taco::sql(dataset, "SELECT * FROM sample")), 6L)
+    expect_warning(old <- taco::read(fixture), "taco.export('", fixed = TRUE)
+    expect_no_warning(new <- taco::read(taco_fixture()))
+    expect_identical(names(old), names(new))
+    expect_identical(old$id, new$id)
   })
 })

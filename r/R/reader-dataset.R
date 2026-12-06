@@ -13,6 +13,24 @@
 }
 
 
+# taco reads TACO 3.0.0 datasets, whose levels the core renames, until 1.0.0.
+.warn_legacy <- function(collection, source) {
+  if (identical(collection[["taco:version"]], "3.0.0")) {
+    warning(
+      sprintf(
+        paste0(
+          "%s is a TACO 3.0.0 dataset, which taco reads only until version 1.0.0. ",
+          "Convert it to TACO 4.0.0 with taco.export('%s', output, sql='SELECT * FROM samples')."
+        ),
+        source, source
+      ),
+      call. = FALSE
+    )
+  }
+  invisible(NULL)
+}
+
+
 #' Open a TACO dataset
 #'
 #' @param source One or more dataset paths or URLs.
@@ -22,6 +40,7 @@ open_dataset <- function(source) {
   native <- .Call(taco_r_open_all, source)
   sources <- vapply(native, function(dataset) .Call(taco_r_dataset, dataset)[["source"]], character(1))
   collection <- .parse_collection(.Call(taco_r_collection, native))
+  .warn_legacy(collection, source[[1]])
   base::structure(
     list(
       sources = sources,
