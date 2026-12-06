@@ -1,4 +1,4 @@
-# 🌮 TACO v3.0.0 — One Pager
+# 🌮 TACO v4.0.0 One Pager
 
 A single-page overview of the TACO specification for presentations, grants, and sharing.
 

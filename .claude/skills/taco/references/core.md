@@ -116,11 +116,11 @@ do not interrupt downloads.
 - anything else is probed as a CoZIP archive and must report profile 2.
 
 The contract is then checked: a supported `taco:version`, a non-empty
-`taco:structure` of strings with parseable variable leaves and no folder ending in
-`.parquet`, a `taco:metadata` object whose levels map one to one onto the Parquet
-files, `samples` present, `sample` present whenever folder levels exist, every
-`sample/...` level preceded by its parent, and `rumi` fields limited to the header
-and statistics. Their types and optional file
+`taco:structure` of relative paths without empty, `.` or `..` components, with
+parseable variable leaves and, in 4.0.0, no folder ending in `.parquet` or longer
+than 247 bytes, a `taco:metadata` object whose levels are exactly `samples`,
+`sample` and `sample/<folder>` for every folder of the structure and map one to one
+onto the Parquet files, and `rumi` fields limited to the header and statistics. Their types and optional file
 selections are checked here as well. `core/src/rumi.hpp` holds the statistic grammar
 shared with the SQL builder.
 

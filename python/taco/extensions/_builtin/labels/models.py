@@ -28,7 +28,7 @@ _Text = Annotated[str, StringConstraints(pattern=r"\S")]
 
 @dataclass(frozen=True, config=ConfigDict(extra="forbid"))
 class Label:
-    """A class name and, when the source defines it, a description; both non-empty."""
+    """A class name and an optional description, each a non-empty string when given."""
 
     name: _Text
     description: _Text | None = None

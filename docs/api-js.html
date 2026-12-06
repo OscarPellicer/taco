@@ -124,7 +124,7 @@ major-tom-core-dem 3.0.0
         <tr><th>sources</th><td><code>[url]</code>.</td></tr>
         <tr><th>container</th><td><code>"zip"</code>, <code>"folder"</code> or <code>"tacocat"</code>.</td></tr>
         <tr><th>profile</th><td>Always <code>"taco"</code>.</td></tr>
-        <tr><th>collection</th><td>The parsed <code>COLLECTION.json</code>, as stored. For a TACO 3.0.0 dataset, <code>taco:metadata</code> has the 4.0.0 level names, while <code>taco:version</code> stays <code>"3.0.0"</code>.</td></tr>
+        <tr><th>collection</th><td>The parsed <code>COLLECTION.json</code>. For a TACO 3.0.0 dataset, <code>taco:metadata</code> takes the 4.0.0 level names and <code>taco:version</code> stays <code>"3.0.0"</code>; every other member is as stored.</td></tr>
         <tr><th>contract</th><td><code>{ structure, metadata }</code>, from <code>taco:structure</code> and <code>taco:metadata</code>.</td></tr>
         <tr><th>structure</th><td>The structure declarations, such as <code>["dem.rumi"]</code>.</td></tr>
         <tr><th>levels</th><td>The metadata levels the structure implies: <code>samples</code>, <code>sample</code>, then one <code>sample/&lt;folder&gt;</code> per folder, shallowest first. See <a href="api.html#metadata">Metadata</a>.</td></tr>
