@@ -41,6 +41,8 @@ python: core
 	$(PYTHON) -m pytest python --cov=taco --cov-config=python/pyproject.toml --cov-report=term-missing
 	rm -rf python/dist && cd python && (command -v uv >/dev/null && uv build -q || $(PYTHON) -m pip wheel -q --no-deps -w dist .) && ls dist
 
+# R names files in the locale's encoding, so a shell without LANG could not create the Unicode paths the tests use.
+r: export LC_ALL := C.UTF-8
 r: sync-r-core
 	Rscript -e 'roxygen2::roxygenise("r")'
 	Rscript -e 'testthat::test_local("r", reporter = "summary", stop_on_failure = TRUE)'
