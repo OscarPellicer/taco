@@ -939,6 +939,34 @@ void test_level_names() {
                  "sample/x.parquet matches no metadata level");
     CHECK_THROWS(taco::open_dataset("file://" + nested_archive.generic_string(), cache),
                  "sample/x.parquet matches no metadata level");
+
+    // The levels are those of the taco:structure folders, so a level file
+    // never leaves METADATA/ or the cache, even where nothing is listed.
+    const fs::path escape = root / "escape";
+    const Strings climbing = {"samples", "sample", "sample/..", "sample/../..", "sample/../../escaped"};
+    write_folder(escape / "remote", dataset_files({"x.tif"}, climbing));
+    const std::string escape_cache = (escape / "cache").generic_string();
+    for (const auto& source : {(escape / "remote").generic_string(), "file://" + (escape / "remote").generic_string()})
+        CHECK_THROWS(taco::open_dataset(source, escape_cache), "METADATA level 'sample/..' matches no folder");
+    CHECK(!fs::exists(escape / "escaped.parquet"));
+    CHECK(!fs::exists(escape / "cache"));
+    const fs::path legacy_escape = root / "legacy-escape";
+    write_folder(legacy_escape, dataset_files({"x.tif"}, {"sample", "children", "children/.."}, "3.0.0"));
+    CHECK_THROWS(taco::open_dataset("file://" + legacy_escape.generic_string(), escape_cache),
+                 "METADATA level 'sample/..' matches no folder");
+    const fs::path unknown_folder = root / "unknown-folder";
+    write_folder(unknown_folder, dataset_files({"x.tif"}, {"samples", "sample", "sample/a"}));
+    CHECK_THROWS(taco::open_dataset("file://" + unknown_folder.generic_string(), cache),
+                 "METADATA level 'sample/a' matches no folder of taco:structure");
+    const fs::path missing_level = root / "missing-level";
+    write_folder(missing_level, dataset_files({"a/b/x.tif"}, {"samples", "sample", "sample/a"}));
+    CHECK_THROWS(taco::open_dataset("file://" + missing_level.generic_string(), cache),
+                 "taco:structure needs the metadata level 'sample/a/b'");
+    for (const char* leaf : {"../x.tif", "a/../x.tif", "./x.tif", "a//x.tif", "/x.tif", "a\\x.tif"}) {
+        const fs::path bad = root / ("bad-path" + std::to_string(fs::hash_value(leaf)));
+        write_folder(bad, dataset_files({leaf}, {"samples", "sample"}));
+        CHECK_THROWS(taco::open_dataset("file://" + bad.generic_string(), cache), "taco:structure path");
+    }
 }
 
 std::string part(const std::string& extent, const std::string& counts = "", const std::string& id = "lima");
@@ -1055,6 +1083,15 @@ void test_cache_entries() {
     CHECK(second.path("marker") == first.path("marker"));
     CHECK(fs::exists(first.path("marker")));
     CHECK(read_file(second.path("METADATA/samples.parquet")) == "first");
+
+    // A file name never leaves its entry.
+    for (const char* name : {"METADATA/../../escaped.parquet", "../escaped.parquet", "METADATA//x.parquet",
+                             "METADATA\\x.parquet", "C:x.parquet"}) {
+        taco::CacheEntry escaping(root.generic_string(), "escaping");
+        CHECK_THROWS(escaping.store("escaping", Files{{name, "x"}}, stamp), "would leave its cache entry");
+    }
+    CHECK(!fs::exists(root.parent_path() / "escaped.parquet"));
+    CHECK(!fs::exists(root / "escaped.parquet"));
 
     // An entry with another key is outdated and replaced.
     stamp.key = "remote size 2";
@@ -1336,7 +1373,10 @@ void test_sequence_bounds() {
     int count = 0;
     const auto open = [&](const std::string& leaf) {
         const fs::path folder = root / std::to_string(count++);
-        write_folder(folder, dataset_files({leaf}, {"samples", "sample"}));
+        Strings levels = {"samples", "sample"};
+        if (const auto slash = leaf.rfind('/'); slash != std::string::npos)
+            levels.push_back("sample/" + leaf.substr(0, slash));
+        write_folder(folder, dataset_files({leaf}, levels));
         return taco::open_dataset(folder.generic_string(), cache);
     };
     for (const std::string leaf : {"img*[1,3].tif", "img.*[1,3].tif", "img *[1,3].tif", "img*[10,10]",

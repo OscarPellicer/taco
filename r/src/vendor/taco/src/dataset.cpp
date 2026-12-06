@@ -91,6 +91,23 @@ void validate_structure_folders(const std::string& declaration, const std::strin
     }
 }
 
+// Level files and URLs are built from these components, so none may leave DATA/.
+void validate_structure_path(const std::string& declaration, const std::string& source) {
+    if (declaration.find_first_of(std::string_view("\\\0", 2)) != std::string::npos)
+        fail("COLLECTION.json: taco:structure path '" + declaration + "' contains a backslash or NUL: " + source);
+    for (std::size_t start = 0;;) {
+        const auto slash = declaration.find('/', start);
+        const auto component =
+            std::string_view(declaration).substr(start, slash == std::string::npos ? slash : slash - start);
+        if (component.empty() || component == "." || component == "..")
+            fail("COLLECTION.json: taco:structure path '" + declaration + "' has an empty, '.' or '..' component: " +
+                 source);
+        if (slash == std::string::npos)
+            return;
+        start = slash + 1;
+    }
+}
+
 void validate_structure_leaf(const std::string& declaration, bool legacy, const std::string& source) {
     const auto star = declaration.find('*');
     if (star == std::string::npos) {
@@ -178,6 +195,25 @@ std::vector<Level> declared_levels(const Contract& contract, const std::string& 
     sort_and_validate(levels, source);
     if (levels.size() < 2)
         fail("COLLECTION.json structure requires samples and sample metadata levels: " + source);
+
+    // Every folder of taco:structure has its level and no other level exists,
+    // so a level file is always below METADATA/ (SPEC 5.4).
+    std::vector<std::string> expected = {std::string(samples_level), std::string(sample_level)};
+    for (const auto& declaration : contract.structure) {
+        for (auto slash = declaration.find('/'); slash != std::string::npos; slash = declaration.find('/', slash + 1)) {
+            auto level = std::string(sample_level) + "/" + declaration.substr(0, slash);
+            if (std::find(expected.begin(), expected.end(), level) == expected.end())
+                expected.push_back(std::move(level));
+        }
+    }
+    for (const auto& level : levels) {
+        if (std::find(expected.begin(), expected.end(), level.name) == expected.end())
+            fail("METADATA level '" + level.name + "' matches no folder of taco:structure: " + source);
+    }
+    for (const auto& level : expected) {
+        if (std::none_of(levels.begin(), levels.end(), [&](const Level& declared) { return declared.name == level; }))
+            fail("taco:structure needs the metadata level '" + level + "': " + source);
+    }
     return levels;
 }
 
@@ -753,6 +789,7 @@ Contract read_contract(const std::string& collection, const std::string& source)
     for (const auto& item : structure->items) {
         if (!item.is_string())
             fail("COLLECTION.json: taco:structure must contain strings: " + source);
+        validate_structure_path(item.string, source);
         validate_structure_leaf(item.string, contract.legacy, source);
         if (!contract.legacy)
             validate_structure_folders(item.string, source);

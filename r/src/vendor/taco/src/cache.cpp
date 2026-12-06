@@ -166,6 +166,22 @@ bool exchange(const fs::path& first, const fs::path& second) {
 #endif
 }
 
+// A cached file stays inside its entry: no empty, '.' or '..' component, no backslash.
+fs::path entry_file(std::string_view name) {
+    bool contained = !name.empty() && name.find_first_of(std::string_view("\\\0:", 3)) == std::string_view::npos;
+    for (std::size_t start = 0; contained;) {
+        const auto slash = name.find('/', start);
+        const auto component = name.substr(start, slash == std::string_view::npos ? slash : slash - start);
+        contained = !component.empty() && component != "." && component != "..";
+        if (slash == std::string_view::npos)
+            break;
+        start = slash + 1;
+    }
+    if (!contained)
+        throw Error(TACO_ERR_INVALID, "metadata file '" + std::string(name) + "' would leave its cache entry");
+    return local_path(name);
+}
+
 bool complete(const fs::path& directory, const std::vector<std::string>& files) {
     std::error_code error;
     return std::all_of(files.begin(), files.end(), [&](const std::string& file) {
@@ -446,7 +462,7 @@ fs::path CacheEntry::store(const std::string& label, const std::vector<std::pair
         fs::create_directories(staging, error);
         stamp.size = 0;
         for (const auto& [name, content] : files) {
-            const fs::path target = staging / local_path(name);
+            const fs::path target = staging / entry_file(name);
             fs::create_directories(target.parent_path(), error);
             write_atomically(target, content);
             stamp.size += content.size();
