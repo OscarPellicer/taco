@@ -16,7 +16,7 @@ import { extendRandomRowIndexes, populationRows, randomRowIndexes } from "./samp
 import { DEFAULT_QUERY, normalizeQuery, prepareSql, selectSampleRows } from "./sql.js?v=5";
 import { normalizedDatasetUrl } from "./source.js?v=2";
 
-const FIXTURE_ROOT = "https://huggingface.co/datasets/asterisk-labs/taco-api-fixtures/resolve/main";
+const FIXTURE_ROOT = "https://huggingface.co/datasets/asterisk-labs/taco-api-fixtures/resolve/main/v4";
 const MANIFEST_URL = `${FIXTURE_ROOT}/manifest.json`;
 const CENTROID_PROFILES = new Set(["stac", "stac-interval", "shared-stac", "stac-footprint"]);
 const CENTROID_FIELDS = ["stac:centroid", "spatial:centroid"];

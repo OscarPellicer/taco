@@ -1891,31 +1891,31 @@ void test_c_api() {
 
 void test_remote() {
     const std::string cache = scratch("remote").generic_string();
-    const std::string base = "hf://datasets/asterisk-labs/taco-api-fixtures/data/04-change-detection";
+    const std::string base = "hf://datasets/asterisk-labs/taco-api-fixtures/v4/data/04-change-detection";
 
     const auto archive = taco::open_dataset(base + "/single-zip/dataset.zip", cache);
     CHECK(archive.container == taco::Container::zip);
     CHECK(archive.location_base ==
-          "/vsihf/datasets/asterisk-labs/taco-api-fixtures/data/04-change-detection/single-zip/dataset.zip");
+          "/vsihf/datasets/asterisk-labs/taco-api-fixtures/v4/data/04-change-detection/single-zip/dataset.zip");
     CHECK(archive.level_names.size() == 4);
 
     const auto catalog = taco::open_dataset(base + "/by-split/.tacocat", cache);
     CHECK(catalog.container == taco::Container::tacocat);
-    CHECK(catalog.location_base == "/vsihf/datasets/asterisk-labs/taco-api-fixtures/data/04-change-detection/by-split");
+    CHECK(catalog.location_base == "/vsihf/datasets/asterisk-labs/taco-api-fixtures/v4/data/04-change-detection/by-split");
 
     const auto folder = taco::open_dataset(base + "/folder", cache);
     CHECK(folder.container == taco::Container::folder);
     CHECK(folder.level_paths[0].starts_with(cache));
 
     const auto https = taco::open_dataset(
-        "https://huggingface.co/datasets/asterisk-labs/taco-api-fixtures/resolve/main/data/04-change-detection/single-zip/dataset.zip",
+        "https://huggingface.co/datasets/asterisk-labs/taco-api-fixtures/resolve/main/v4/data/04-change-detection/single-zip/dataset.zip",
         cache);
     CHECK(https.location_base.starts_with("/vsicurl/https://huggingface.co/"));
 
     const auto source_coop = taco::open_dataset(
-        "source://asterisk-labs/taco-api-fixtures/data/04-change-detection/by-split/.tacocat", cache);
+        "source://asterisk-labs/taco-api-fixtures/v4/data/04-change-detection/by-split/.tacocat", cache);
     CHECK(source_coop.container == taco::Container::tacocat);
-    CHECK(source_coop.location_base == "/vsisource/asterisk-labs/taco-api-fixtures/data/04-change-detection/by-split");
+    CHECK(source_coop.location_base == "/vsisource/asterisk-labs/taco-api-fixtures/v4/data/04-change-detection/by-split");
 
     const fs::path out = scratch("remote-fetch");
     taco::fetch_files({taco::Fetch{base + "/single-zip/dataset.zip", 0, 4, (out / "head.bin").generic_string()},

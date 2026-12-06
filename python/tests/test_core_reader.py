@@ -797,13 +797,13 @@ def test_http_paths_are_percent_encoded(tmp_path: Path) -> None:
     reason="set TACO_TEST_REMOTE=1 to read from Hugging Face and Source Coop",
 )
 def test_remote_datasets() -> None:
-    base = "hf://datasets/asterisk-labs/taco-api-fixtures/data/04-change-detection"
+    base = "hf://datasets/asterisk-labs/taco-api-fixtures/v4/data/04-change-detection"
     archive = taco.open_dataset(f"{base}/single-zip/dataset.zip").sql("SELECT * FROM dataset")
     assert archive.num_rows == 6
     assert (
         archive.column("change.rumi::location")[0]
         .as_py()
-        .endswith(",/vsihf/datasets/asterisk-labs/taco-api-fixtures/data/04-change-detection/single-zip/dataset.zip")
+        .endswith(",/vsihf/datasets/asterisk-labs/taco-api-fixtures/v4/data/04-change-detection/single-zip/dataset.zip")
     )
     assert taco.read(f"{base}/by-split/.tacocat").num_rows == 6
     folder = taco.read(f"{base}/folder")
@@ -811,12 +811,19 @@ def test_remote_datasets() -> None:
     assert (
         folder.column("change.rumi")[0]
         .as_py()
-        .startswith("/vsihf/datasets/asterisk-labs/taco-api-fixtures/data/04-change-detection/folder/DATA/")
+        .startswith("/vsihf/datasets/asterisk-labs/taco-api-fixtures/v4/data/04-change-detection/folder/DATA/")
     )
 
-    mirror = "source://asterisk-labs/taco-api-fixtures/data/04-change-detection"
+    mirror = "source://asterisk-labs/taco-api-fixtures/v4/data/04-change-detection"
     catalog = taco.open_dataset(f"{mirror}/by-split/.tacocat").sql("SELECT * FROM dataset")
     assert catalog.num_rows == 6
     location = catalog.column("change.rumi::location")[0].as_py()
-    assert ",/vsisource/asterisk-labs/taco-api-fixtures/data/04-change-detection/by-split/" in location
+    assert ",/vsisource/asterisk-labs/taco-api-fixtures/v4/data/04-change-detection/by-split/" in location
     assert taco.read(f"{mirror}/folder").num_rows == 6
+
+    # The same matrix as TACO 3.0.0 opens with a warning, under the 4.0.0 level names.
+    legacy = "hf://datasets/asterisk-labs/taco-api-fixtures/v3/data/04-change-detection/single-zip/dataset.zip"
+    with pytest.warns(FutureWarning, match=r"is a TACO 3\.0\.0 dataset"):
+        old = taco.open_dataset(legacy)
+    assert old.contract.levels == ("samples", "sample", "sample/before", "sample/after")
+    assert old.read().num_rows == 6

@@ -1,10 +1,10 @@
 # TACO viewer
 
 Browser viewer for TACO datasets, built on `@asterisk-labs/taco`. It opens the
-[`taco-api-fixtures`](https://huggingface.co/datasets/asterisk-labs/taco-api-fixtures)
-or any public dataset URL (`?url=` works too), plots sample centroids, and shows
+TACO 4.0.0 [`taco-api-fixtures`](https://huggingface.co/datasets/asterisk-labs/taco-api-fixtures)
+in `v4/`, or any public dataset URL (`?url=` works too), plots sample centroids, and shows
 the metadata of a sample down to its files. On a laptop or desktop, the SQL tab
-filters the samples on the map with a query over `dataset` or `sample`, run by
+filters the samples on the map with a query over `dataset` or `samples`, run by
 DuckDB-WASM. The SQL engine loads while the sample metadata downloads.
 
 Rumi files are read directly from their TACO asset ranges with Rumi's JavaScript

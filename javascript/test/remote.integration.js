@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { openDataset } from "../src/index.js";
 
-const ROOT = "https://huggingface.co/datasets/asterisk-labs/taco-api-fixtures/resolve/main";
+const ROOT = "https://huggingface.co/datasets/asterisk-labs/taco-api-fixtures/resolve/main/v4";
 
 test("opens all 50 published fixtures", { timeout: 180_000 }, async () => {
   const response = await fetch(`${ROOT}/manifest.json`);

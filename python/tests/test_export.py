@@ -482,8 +482,8 @@ def test_export_encodes_names_it_appends_to_a_uri(tmp_path: Path, scheme: str) -
     reason="set TACO_TEST_REMOTE=1 to export from Hugging Face and Source Coop",
 )
 def test_export_remote_subsets(tmp_path: Path) -> None:
-    archive = "hf://datasets/asterisk-labs/taco-api-fixtures/data/04-change-detection/single-zip/dataset.zip"
-    catalog = "source://asterisk-labs/taco-api-fixtures/data/04-change-detection/by-split/.tacocat"
+    archive = "hf://datasets/asterisk-labs/taco-api-fixtures/v4/data/04-change-detection/single-zip/dataset.zip"
+    catalog = "source://asterisk-labs/taco-api-fixtures/v4/data/04-change-detection/by-split/.tacocat"
 
     first = taco.export(
         archive,
