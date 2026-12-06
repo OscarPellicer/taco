@@ -61,7 +61,7 @@ class FolderSource extends Source {
 
   /** @param {string} level */
   async levelBuffer(level) {
-    const url = new URL(`${METADATA}/${encodeRelativePath(levelFilename(level))}`, this.url).href;
+    const url = new URL(`${METADATA}/${encodeRelativePath(levelFilename(level, this.parsed.legacy))}`, this.url).href;
     return (await openHttpObject(this.client, url)).object;
   }
 
@@ -86,7 +86,7 @@ class ZipSource extends Source {
 
   /** @param {string} level */
   async levelBuffer(level) {
-    return this.archive.buffer(`${METADATA}/${levelFilename(level)}`);
+    return this.archive.buffer(`${METADATA}/${levelFilename(level, this.parsed.legacy)}`);
   }
 
   /** @param {Record<string, any>} row */
@@ -119,7 +119,7 @@ class TacocatSource extends Source {
 
   /** @param {string} level */
   async levelBuffer(level) {
-    const url = new URL(encodeRelativePath(levelFilename(level)), this.url).href;
+    const url = new URL(encodeRelativePath(levelFilename(level, this.parsed.legacy)), this.url).href;
     return (await openHttpObject(this.client, url)).object;
   }
 
@@ -216,7 +216,7 @@ async function openZip(url, client, embedded) {
   }
   const expected = new Set([
     COLLECTION,
-    ...parsed.levels.map((level) => `${METADATA}/${levelFilename(level)}`),
+    ...parsed.levels.map((level) => `${METADATA}/${levelFilename(level, parsed.legacy)}`),
   ]);
   const missing = [...expected].filter((name) => !archive.entries.has(name));
   const unknown = [...archive.entries.keys()].filter((name) => !expected.has(name));

@@ -26,7 +26,7 @@ const dataset = await openDataset(
 console.log(dataset.container);  // "zip"
 console.log(dataset.collection); // parsed COLLECTION.json
 console.log(dataset.structure);  // taco:structure
-console.log(dataset.levels);     // sample, children, ...
+console.log(dataset.levels);     // samples, sample, sample/before, ...
 ```
 
 The same call accepts the URL of a FOLDER directory, a `.tacocat` directory, or the parent directory that contains `.tacocat`.
@@ -73,7 +73,8 @@ range. `taco:sample_index` is global within a TACOCAT. `source_file` identifies 
 ZIP that stores the sample payload.
 
 Variable declarations such as `frame*[1,5].rumi` become ordered array columns
-named by their prefix (`frame`). With `location: false`, every selected file
+named by their prefix (`frame`). A sample with no file of an optional sequence,
+such as `alpha/a*[0,1].tif`, gets an empty array. With `location: false`, every selected file
 column is `null`; long rows retain a `taco:location` column whose values are
 `null`.
 
@@ -87,8 +88,11 @@ const rows = await read(url, { layout: "wide", idx: [0, 10] });
 
 ## Read a raw metadata level
 
+Levels mirror `DATA/`: `samples` has one row per sample, `sample` one row per
+entry of a sample, and `sample/<folder>` one row per entry of that folder.
+
 ```js
-const rows = await dataset.readLevel("children/before", {
+const rows = await dataset.readLevel("sample/before", {
   columns: ["internal:parent_id", "stac:datetime"],
   rowStart: 0,
   rowEnd: 100,
@@ -159,7 +163,7 @@ object.
 
 ## Scope of version 1
 
-Version 1 is reader-only and supports TACO specification 3.0.0:
+Version 1 is reader-only and supports TACO specification 4.0.0:
 
 - HTTP(S) FOLDER, ZIP, and TACOCAT sources;
 - authenticated CoZIP TACO-profile priority reads;
@@ -167,6 +171,12 @@ Version 1 is reader-only and supports TACO specification 3.0.0:
 - raw, wide, and long TACO views;
 - fixed files, nested folders, and variable sequences;
 - calculated locations and browser-native asset range reads.
+
+It also opens TACO 3.0.0 datasets until taco 1.0.0, with a warning. Their
+levels take the 4.0.0 names, so `sample` becomes `samples`, `children` becomes
+`sample` and `children/before` becomes `sample/before`, also in
+`dataset.collection["taco:metadata"]`, while `taco:version` stays `3.0.0`.
+Convert them with `taco.export()` in Python, as the warning shows.
 
 It does not implement a writer, arbitrary SQL, local filesystem paths, or Rumi
 decoding. The [fixture playground](https://github.com/asterisk-labs/taco/tree/main/docs/playground)

@@ -10,10 +10,12 @@ export class TacoParquet {
   /**
    * @param {{ byteLength: number, slice(start: number, end?: number): Promise<ArrayBuffer>, readAll?(onProgress?: (progress: {loaded: number, total: number}) => void): Promise<ArrayBuffer> }} file
    * @param {string} level
+   * @param {string} [storedLevel] The taco:level its footer stores, the 3.0.0 name in a 3.0.0 dataset.
    */
-  constructor(file, level) {
+  constructor(file, level, storedLevel = level) {
     this.file = file;
     this.level = level;
+    this.storedLevel = storedLevel;
     this.metadataPromise = null;
     this.cachePromise = null;
   }
@@ -74,7 +76,7 @@ export class TacoParquet {
   async readMetadata() {
     const metadata = await parquetMetadataAsync(this.file);
     const storedLevel = metadata.key_value_metadata?.find((item) => item.key === "taco:level")?.value;
-    if (storedLevel !== this.level) {
+    if (storedLevel !== this.storedLevel) {
       fail(
         "INVALID_PARQUET_LEVEL",
         `${this.level} metadata stores taco:level=${JSON.stringify(storedLevel)}`,

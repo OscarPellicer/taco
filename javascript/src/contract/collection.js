@@ -2,7 +2,9 @@ import { fail } from "../errors.js";
 import { relativePath } from "../container/paths.js";
 import { isQualifiedField, parseContract } from "./contract.js";
 
-export const SUPPORTED_TACO_VERSION = "3.0.0";
+export const SUPPORTED_TACO_VERSION = "4.0.0";
+// Read until taco 1.0.0, with the levels renamed to those of 4.0.0 (spec 1.2).
+export const LEGACY_TACO_VERSION = "3.0.0";
 
 // The keys of COLLECTION.json outside qualified collection metadata.
 const COLLECTION_KEYS = new Set([
@@ -38,7 +40,9 @@ const BLANK = /^[\t-\r\x1c-\x20\x85\xa0\u1680\u2000-\u200a\u2028\u2029\u202f\u20
  * @property {Set<string>} files
  *
  * @typedef {object} ParsedCollection
- * @property {Record<string, any>} collection
+ * @property {Record<string, any>} collection With the 4.0.0 level names in taco:metadata, while
+ *   taco:version keeps the stored version.
+ * @property {boolean} legacy Whether the dataset is TACO 3.0.0.
  * @property {TacoContract} contract
  * @property {TacoLeaf[]} leaves
  * @property {string[]} levels
@@ -65,12 +69,14 @@ export function parseCollection(value) {
   if (!object(value)) fail("INVALID_COLLECTION", "COLLECTION.json must contain an object");
   checkJson(value, 0);
   const collection = /** @type {Record<string, any>} */ (value);
-  if (collection["taco:version"] !== SUPPORTED_TACO_VERSION) {
+  const version = collection["taco:version"];
+  if (version !== SUPPORTED_TACO_VERSION && version !== LEGACY_TACO_VERSION) {
     fail(
       "UNSUPPORTED_TACO_VERSION",
-      `reader supports TACO ${SUPPORTED_TACO_VERSION}; got ${JSON.stringify(collection["taco:version"])}`,
+      `reader supports TACO ${SUPPORTED_TACO_VERSION} or ${LEGACY_TACO_VERSION}; got ${JSON.stringify(version)}`,
     );
   }
+  const legacy = version === LEGACY_TACO_VERSION;
   const reserved = Object.keys(collection).filter(
     (key) => /^(taco|internal|cozip):/.test(key) && !COLLECTION_KEYS.has(key),
   );
@@ -106,9 +112,10 @@ export function parseCollection(value) {
   checkCurators(collection.curators);
   if (collection.extent != null) checkExtent(collection.extent);
 
-  const parsed = parseContract(collection);
+  const parsed = parseContract(collection, legacy);
   return {
-    collection,
+    collection: legacy ? { ...collection, "taco:metadata": parsed.contract.metadata } : collection,
+    legacy,
     contract: parsed.contract,
     leaves: parsed.leaves,
     levels: parsed.levels,

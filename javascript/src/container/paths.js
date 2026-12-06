@@ -29,7 +29,6 @@ export function relativePath(value, context, options = {}) {
       part === ".." ||
       part.endsWith(" ") ||
       part.endsWith(".") ||
-      part.includes("__") ||
       FORBIDDEN_COMPONENT.test(part)
     ) {
       fail("INVALID_PATH", `${context} contains an invalid component ${JSON.stringify(part)}`);
@@ -46,17 +45,62 @@ export function encodeRelativePath(path) {
   return path.split("/").map((part) => encodeURIComponent(part)).join("/");
 }
 
-/** @param {string} level */
-export function levelFilename(level) {
-  return `${level.replaceAll("/", "__")}.parquet`;
+// Levels mirror DATA/: samples lists the samples, sample what is inside each
+// one, and sample/<folder> what is inside that folder (spec 5.4).
+export const SAMPLES_LEVEL = "samples";
+export const SAMPLE_LEVEL = "sample";
+
+/**
+ * The METADATA file of a level: sample/before is sample/before.parquet. A
+ * TACO 3.0.0 dataset keeps its own file, children__before.parquet (spec 1.2).
+ *
+ * @param {string} level
+ * @param {boolean} [legacy]
+ */
+export function levelFilename(level, legacy = false) {
+  return legacy ? `${legacyLevel(level).replaceAll("/", "__")}.parquet` : `${level}.parquet`;
 }
 
-/** @param {string} level */
+/**
+ * The TACO 3.0.0 name of a level: sample for samples, children for sample
+ * and children/before for sample/before.
+ *
+ * @param {string} level
+ */
+export function legacyLevel(level) {
+  if (level === SAMPLES_LEVEL) return "sample";
+  return `children${level.slice(SAMPLE_LEVEL.length)}`;
+}
+
+/**
+ * The 4.0.0 name of a TACO 3.0.0 level, or null when 3.0.0 had no such level.
+ *
+ * @param {string} level
+ */
+export function upgradedLevel(level) {
+  if (level === "sample") return SAMPLES_LEVEL;
+  if (level === "children") return SAMPLE_LEVEL;
+  if (level.startsWith("children/") && level.length > "children/".length) {
+    return `${SAMPLE_LEVEL}${level.slice("children".length)}`;
+  }
+  return null;
+}
+
+/** @param {string} level Return samples for sample, sample for sample/before, and so on. */
 export function parentLevel(level) {
-  if (level === "children") return "sample";
-  const folder = level.slice("children/".length);
-  const slash = folder.lastIndexOf("/");
-  return slash < 0 ? "children" : `children/${folder.slice(0, slash)}`;
+  const slash = level.lastIndexOf("/");
+  return slash < 0 ? SAMPLES_LEVEL : level.slice(0, slash);
+}
+
+/**
+ * The level that holds the rows of a structure path: sample for image.tif,
+ * sample/before for before/B02.tif.
+ *
+ * @param {string} path
+ */
+export function pathLevel(path) {
+  const slash = path.lastIndexOf("/");
+  return slash < 0 ? SAMPLE_LEVEL : `${SAMPLE_LEVEL}/${path.slice(0, slash)}`;
 }
 
 /** @param {string} path */

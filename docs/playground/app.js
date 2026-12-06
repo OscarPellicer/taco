@@ -1,4 +1,4 @@
-import { openDataset } from "../javascript/src/index.js?v=19";
+import { openDataset } from "../javascript/src/index.js?v=20";
 import * as maplibregl from "https://cdn.jsdelivr.net/npm/maplibre-gl@6.9.0/dist/maplibre-gl.mjs";
 import {
   affineWindowCorners,
@@ -13,7 +13,7 @@ import {
   tacoAssetSource,
 } from "./rumi-preview.js?v=3";
 import { extendRandomRowIndexes, populationRows, randomRowIndexes } from "./sampling.js?v=3";
-import { DEFAULT_QUERY, normalizeQuery, prepareSql, selectSampleRows } from "./sql.js?v=3";
+import { DEFAULT_QUERY, normalizeQuery, prepareSql, selectSampleRows } from "./sql.js?v=4";
 import { normalizedDatasetUrl } from "./source.js?v=2";
 
 const FIXTURE_ROOT = "https://huggingface.co/datasets/asterisk-labs/taco-api-fixtures/resolve/main";
@@ -427,10 +427,10 @@ async function loadDatasetUrl(value, { fixture = null, index = -1 } = {}) {
     const sqlReady = window.matchMedia("(min-width: 701px)").matches
       ? prepareSql().catch(() => {})
       : null;
-    const sampleRows = await dataset.levelRowCount("sample");
+    const sampleRows = await dataset.levelRowCount("samples");
     setStatus("loading", "Downloading sample.parquet");
     setLoadingLabel("Downloading sample.parquet");
-    const sampleParquet = await dataset.cacheLevel("sample", { onProgress: updateDownloadProgress });
+    const sampleParquet = await dataset.cacheLevel("samples", { onProgress: updateDownloadProgress });
     if (sqlReady) {
       void sqlReady.then(() => {
         if (token === state.loadToken) return prepareSql(sampleParquet);
@@ -440,7 +440,7 @@ async function loadDatasetUrl(value, { fixture = null, index = -1 } = {}) {
     setStatus("loading", "Sampling points");
     setLoadingLabel("Sampling points");
     const sampleIndexes = randomRowIndexes(sampleRows, pointDisplayLimit());
-    const displayedRows = await dataset.readLevel("sample", {
+    const displayedRows = await dataset.readLevel("samples", {
       columns: identityColumns,
       ...(sampleIndexes ? { rowIndexes: sampleIndexes } : {}),
     });
@@ -578,7 +578,7 @@ async function changeDisplayedPointCount(targetSize) {
     if (increasing) {
       const extendedIndexes = extendRandomRowIndexes(populationSize(), state.sampledIndexes, targetSize);
       const addedIndexes = populationRows(extendedIndexes.slice(currentSize), state.population);
-      const rows = await state.dataset.readLevel("sample", {
+      const rows = await state.dataset.readLevel("samples", {
         columns: state.identityColumns,
         rowIndexes: addedIndexes,
       });
@@ -644,7 +644,7 @@ async function runSqlFilter() {
       if (token === state.loadToken) setSqlStatus(`${state.sampleRows.toLocaleString()} of ${state.sampleRows.toLocaleString()} samples`);
       return;
     }
-    const parquet = await state.dataset.cacheLevel("sample");
+    const parquet = await state.dataset.cacheLevel("samples");
     const rows = await selectSampleRows(parquet, query, (label) => setSqlStatus(`${label}…`));
     if (token !== state.loadToken) return;
     await showPopulation(rows);
@@ -673,7 +673,7 @@ async function showPopulation(rows) {
   const physical = populationRows(positions, rows);
   const metadata = physical?.length === 0
     ? []
-    : await state.dataset.readLevel("sample", {
+    : await state.dataset.readLevel("samples", {
       columns: state.identityColumns,
       ...(physical ? { rowIndexes: physical } : {}),
     });
@@ -841,7 +841,7 @@ async function loadPlotField(field) {
     } else {
       const columns = ["internal:current_id", field];
       if (state.dataset.container === "tacocat") columns.push("internal:source_file");
-      const rows = await state.dataset.readLevel("sample", {
+      const rows = await state.dataset.readLevel("samples", {
         columns,
         ...(state.sampleIndexes ? { rowIndexes: state.sampleIndexes } : {}),
       });
@@ -1189,11 +1189,11 @@ async function metadataPagesForPoint(point) {
   const pages = [];
 
   const selectedRows = new Map();
-  const samples = await state.dataset.readLevel("sample", {
+  const samples = await state.dataset.readLevel("samples", {
     filter: metadataSampleFilter(sampleId, sourceFile),
   });
-  selectedRows.set("sample", samples);
-  pages.push(parquetPage("sample", samples, locations));
+  selectedRows.set("samples", samples);
+  pages.push(parquetPage("samples", samples, locations));
 
   for (let index = 1; index < state.dataset.levels.length; index += 1) {
     const level = state.dataset.levels[index];
@@ -1206,7 +1206,7 @@ async function metadataPagesForPoint(point) {
     rows.forEach((row) => {
       const path = contractPath(row["internal:relative_path"]);
       // A folder row has no location.
-      const folder = state.dataset.levels.includes(`children/${path}`);
+      const folder = state.dataset.levels.includes(`sample/${path}`);
       const location = folder ? null : metadataLocation(row);
       if (path && location) locations.set(locationKey(row["internal:source_file"], path), location);
     });
@@ -1267,8 +1267,8 @@ function parquetPage(level, rows, locations) {
       const location = locations.get(locationKey(row["internal:source_file"], path));
       if (location) values["taco:location"] = location;
       const fallbackTitle =
-        level === "sample" && row["internal:current_id"] !== undefined
-          ? `sample__${row["internal:current_id"]}`
+        level === "samples" && row["internal:current_id"] !== undefined
+          ? `sample ${row["internal:current_id"]}`
           : `row ${index}`;
       return { title: path || String(row["fixture:sample_key"] ?? fallbackTitle), values };
     }),
@@ -2317,19 +2317,18 @@ function contractPath(path) {
   return slash < 0 ? "" : path.slice(slash + 1);
 }
 
+// Each level has its file below METADATA/: sample/before is sample/before.parquet.
 function levelFilename(level) {
-  return `${level.replaceAll("/", "__")}.parquet`;
+  return `${level}.parquet`;
 }
 
 function parentMetadataLevel(level) {
-  if (level === "children") return "sample";
-  const folder = level.slice("children/".length);
-  const slash = folder.lastIndexOf("/");
-  return slash < 0 ? "children" : `children/${folder.slice(0, slash)}`;
+  const slash = level.lastIndexOf("/");
+  return slash < 0 ? "samples" : level.slice(0, slash);
 }
 
 function metadataLevelDepth(level) {
-  if (level === "sample") return 0;
+  if (level === "samples") return 0;
   return 1 + (level.match(/\//g)?.length ?? 0);
 }
 

@@ -27,7 +27,7 @@ test("opens a TACO-profile ZIP and exposes its contract", async () => {
   assert.equal(dataset.collection.id, "taco-fixture");
   assert.equal(dataset.collection["taco:version"], SUPPORTED_TACO_VERSION);
   assert.deepEqual(dataset.structure, ["image.bin", "mask.bin"]);
-  assert.deepEqual(dataset.levels, ["sample", "children"]);
+  assert.deepEqual(dataset.levels, ["samples", "sample"]);
 });
 
 test("detects a TACO-profile ZIP without relying on its URL suffix", async () => {
@@ -55,7 +55,7 @@ test("preserves network failures while probing a suffixless URL", async () => {
 
 test("raw level reads never synthesize a location", async () => {
   const dataset = await openDataset(`${fixture.baseUrl}/dataset.zip`);
-  const rows = await dataset.readLevel("sample", {
+  const rows = await dataset.readLevel("samples", {
     columns: ["internal:current_id", "split:split", "taco:location", "cozip:location"],
     rowStart: 0,
     rowEnd: 2,
@@ -68,7 +68,7 @@ test("raw level reads never synthesize a location", async () => {
 
 test("raw level reads delegate projection and filters to Parquet", async () => {
   const dataset = await openDataset(`${fixture.baseUrl}/dataset.zip`);
-  const rows = await dataset.readLevel("sample", {
+  const rows = await dataset.readLevel("samples", {
     columns: ["internal:current_id", "split:split"],
     filter: { "split:split": { $eq: "test" } },
   });
@@ -79,15 +79,15 @@ test("raw level row ranges select stored rows before the filter", async () => {
   const dataset = await openDataset(`${fixture.baseUrl}/dataset.zip`);
   const filter = { "split:split": "test" };
   const ids = (rows) => rows.map((row) => row["internal:current_id"]);
-  assert.deepEqual(ids(await dataset.readLevel("sample", { rowStart: 2, rowEnd: 3, filter })), [2n]);
-  assert.deepEqual(ids(await dataset.readLevel("sample", { rowStart: 0, rowEnd: 2, filter })), []);
-  assert.deepEqual(await dataset.read({ level: "sample", idx: 0, filter }), []);
-  assert.deepEqual(ids(await dataset.read({ level: "sample", idx: [1, 3], filter })), [2n]);
+  assert.deepEqual(ids(await dataset.readLevel("samples", { rowStart: 2, rowEnd: 3, filter })), [2n]);
+  assert.deepEqual(ids(await dataset.readLevel("samples", { rowStart: 0, rowEnd: 2, filter })), []);
+  assert.deepEqual(await dataset.read({ level: "samples", idx: 0, filter }), []);
+  assert.deepEqual(ids(await dataset.read({ level: "samples", idx: [1, 3], filter })), [2n]);
 });
 
 test("raw level reads select sparse physical row indexes", async () => {
   const dataset = await openDataset(`${fixture.baseUrl}/dataset.zip`);
-  const rows = await dataset.readLevel("sample", {
+  const rows = await dataset.readLevel("samples", {
     columns: ["internal:current_id", "split:split"],
     rowIndexes: [2, 0, 2],
   });
@@ -97,11 +97,11 @@ test("raw level reads select sparse physical row indexes", async () => {
     { "internal:current_id": 2n, "split:split": "test" },
   ]);
   await assert.rejects(
-    () => dataset.readLevel("sample", { rowIndexes: [3] }),
+    () => dataset.readLevel("samples", { rowIndexes: [3] }),
     /rowIndexes must be smaller/,
   );
   await assert.rejects(
-    () => dataset.readLevel("sample", { rowIndexes: [0], rowStart: 0 }),
+    () => dataset.readLevel("samples", { rowIndexes: [0], rowStart: 0 }),
     /cannot be combined/,
   );
 });
@@ -109,10 +109,10 @@ test("raw level reads select sparse physical row indexes", async () => {
 test("caches compressed metadata before projected queries", async () => {
   const dataset = await openDataset(`${fixture.baseUrl}/dataset.zip`);
   const progress = [];
-  await dataset.cacheLevel("sample", { onProgress: (event) => progress.push(event) });
+  await dataset.cacheLevel("samples", { onProgress: (event) => progress.push(event) });
   assert.equal(progress.at(-1).loaded, progress.at(-1).total);
   assert.ok(progress.at(-1).total > 0);
-  const rows = await dataset.readLevel("sample", {
+  const rows = await dataset.readLevel("samples", {
     columns: ["internal:current_id", "split:split"],
     filter: { "split:split": { $eq: "test" } },
   });
@@ -122,10 +122,10 @@ test("caches compressed metadata before projected queries", async () => {
 
 test("caching a metadata level returns its Parquet bytes", async () => {
   const dataset = await openDataset(`${fixture.baseUrl}/dataset.zip`);
-  const bytes = await dataset.cacheLevel("sample");
+  const bytes = await dataset.cacheLevel("samples");
   assert.ok(bytes instanceof ArrayBuffer);
-  assert.deepEqual(new Uint8Array(bytes), fixture.entries.get("METADATA/sample.parquet"));
-  assert.equal(await dataset.cacheLevel("sample"), bytes);
+  assert.deepEqual(new Uint8Array(bytes), fixture.entries.get("METADATA/samples.parquet"));
+  assert.equal(await dataset.cacheLevel("samples"), bytes);
 });
 
 test("a failed level read rejects its caller and is retried", async () => {
@@ -133,7 +133,7 @@ test("a failed level read rejects its caller and is retried", async () => {
   const record = (reason) => unhandled.push(reason);
   process.on("unhandledRejection", record);
   try {
-    const level = "/folder/METADATA/sample.parquet";
+    const level = "/folder/METADATA/samples.parquet";
     const busy = (error) => error instanceof TacoError && error.code === "HTTP_ERROR" && /HTTP 503/.test(error.message);
 
     // The size probe of a FOLDER level fails once.
@@ -147,16 +147,16 @@ test("a failed level read rejects its caller and is retried", async () => {
     const footer = await openDataset(`${fixture.baseUrl}/folder`, {
       fetch: failOnce((url, range) => url.endsWith(level) && range !== "bytes=0-0"),
     });
-    await assert.rejects(() => footer.levelRowCount("sample"), busy);
-    assert.equal(await footer.levelRowCount("sample"), 3);
+    await assert.rejects(() => footer.levelRowCount("samples"), busy);
+    assert.equal(await footer.levelRowCount("samples"), 3);
 
     // The whole download fails once.
     const download = await openDataset(`${fixture.baseUrl}/folder`, {
       fetch: failOnce((url, range) => url.endsWith(level) && range !== "bytes=0-0"),
     });
-    await assert.rejects(() => download.cacheLevel("sample"), busy);
-    const bytes = await download.cacheLevel("sample");
-    assert.deepEqual(new Uint8Array(bytes), fixture.entries.get("METADATA/sample.parquet"));
+    await assert.rejects(() => download.cacheLevel("samples"), busy);
+    const bytes = await download.cacheLevel("samples");
+    assert.deepEqual(new Uint8Array(bytes), fixture.entries.get("METADATA/samples.parquet"));
 
     await new Promise((resolve) => setTimeout(resolve, 20));
     assert.deepEqual(unhandled, []);
@@ -170,10 +170,10 @@ test("caching a level checks the level name stored in its footer", async () => {
   const record = (reason) => unhandled.push(reason);
   process.on("unhandledRejection", record);
   try {
-    const swapped = async (url, init) => fetch(String(url).replace("/children.parquet", "/sample.parquet"), init);
+    const swapped = async (url, init) => fetch(String(url).replace("/sample.parquet", "/samples.parquet"), init);
     const dataset = await openDataset(`${fixture.baseUrl}/folder`, { fetch: swapped });
     await assert.rejects(
-      () => dataset.cacheLevel("children"),
+      () => dataset.cacheLevel("sample"),
       (error) => error instanceof TacoError && error.code === "INVALID_PARQUET_LEVEL",
     );
     await new Promise((resolve) => setTimeout(resolve, 20));
@@ -185,8 +185,8 @@ test("caching a level checks the level name stored in its footer", async () => {
 
 test("reads a metadata row count without decoding its rows", async () => {
   const dataset = await openDataset(`${fixture.baseUrl}/dataset.zip`);
-  assert.equal(await dataset.levelRowCount("sample"), 3);
-  assert.equal(await dataset.levelRowCount("children"), 6);
+  assert.equal(await dataset.levelRowCount("samples"), 3);
+  assert.equal(await dataset.levelRowCount("sample"), 6);
   await assert.rejects(() => dataset.levelRowCount("missing"), /unknown metadata level/);
 });
 
@@ -207,8 +207,8 @@ test("reads wide and long views with calculated TACO locations", async () => {
       "taco:sample_index": 0,
       id: "sample-0",
       "split:split": "train",
-      "image.bin::location": `/vsisubfile/225_64,/vsicurl/${fixture.baseUrl}/dataset.zip`,
-      "mask.bin::location": `/vsisubfile/334_32,/vsicurl/${fixture.baseUrl}/dataset.zip`,
+      "image.bin::location": `/vsisubfile/224_64,/vsicurl/${fixture.baseUrl}/dataset.zip`,
+      "mask.bin::location": `/vsisubfile/333_32,/vsicurl/${fixture.baseUrl}/dataset.zip`,
     },
   ]);
 
@@ -221,7 +221,7 @@ test("reads wide and long views with calculated TACO locations", async () => {
     ],
   );
   assert.deepEqual(Object.keys(long[0]).slice(0, 4), ["taco:sample_index", "id", "path", "taco:location"]);
-  assert.match(long[0]["taco:location"], /^\/vsisubfile\/225_64,\/vsicurl\/http:/);
+  assert.match(long[0]["taco:location"], /^\/vsisubfile\/224_64,\/vsicurl\/http:/);
 });
 
 test("wide columns keep the structure path of nested files", async () => {
@@ -258,7 +258,7 @@ test("a variable sequence only takes indexes below its maximum", async () => {
   const dataset = new Dataset(await openSource(url, client, "zip", parseCollection(collection)), client);
   const readLevel = dataset.readLevel.bind(dataset);
   dataset.readLevel = async (level, options) => (await readLevel(level, options)).map((row) => (
-    level === "children"
+    level === "sample"
       ? {
           ...row,
           "internal:relative_path": row["internal:relative_path"]
@@ -269,8 +269,8 @@ test("a variable sequence only takes indexes below its maximum", async () => {
   ));
 
   const [row] = await dataset.read({ idx: 0 });
-  assert.deepEqual(row["img::location"], [`/vsisubfile/225_64,/vsicurl/${url}`]);
-  assert.equal(row["img10.bin::location"], `/vsisubfile/334_32,/vsicurl/${url}`);
+  assert.deepEqual(row["img::location"], [`/vsisubfile/224_64,/vsicurl/${url}`]);
+  assert.equal(row["img10.bin::location"], `/vsisubfile/333_32,/vsicurl/${url}`);
 });
 
 test("wide reads tolerate folder-only levels without payload columns", async () => {
@@ -286,13 +286,13 @@ test("wide reads tolerate folder-only levels without payload columns", async () 
   dataset.readLevel = async (level, options = {}) => {
     const payload = ["internal:offset", "internal:size"];
     const missing = payload.find((name) => options.columns?.includes(name));
-    if (level === "children" && missing) throw new Error(`parquet column not found: ${missing}`);
+    if (level === "sample" && missing) throw new Error(`parquet column not found: ${missing}`);
     return readLevel(level, options);
   };
 
   const [row] = await dataset.read({ idx: 0 });
-  assert.match(row["before/B02.bin::location"], /^\/vsisubfile\/738_240,/);
-  assert.match(row["after/B02.bin::location"], /^\/vsisubfile\/1319_240,/);
+  assert.match(row["before/B02.bin::location"], /^\/vsisubfile\/731_240,/);
+  assert.match(row["after/B02.bin::location"], /^\/vsisubfile\/1312_240,/);
   assert.ok(!("change.bin::location" in row));
 });
 
@@ -301,10 +301,10 @@ test("generated columns do not overwrite qualified metadata", async () => {
   const readLevel = dataset.readLevel.bind(dataset);
   dataset.readLevel = async (level, options) => {
     const rows = await readLevel(level, options);
-    if (level === "sample") {
+    if (level === "samples") {
       return rows.map((row) => ({ ...row, "image_bin:location": "metadata-value" }));
     }
-    if (level === "children") {
+    if (level === "sample") {
       return rows.map((row) => ({
         ...row,
         "internal:relative_path": row["internal:relative_path"].replace(/\/image\.bin$/, "/image_bin"),
@@ -322,18 +322,18 @@ test("readers ignore a stored taco:sample_index", async () => {
   // Store it in place of raster:resolution, which has the same length.
   const archive = await openTacoArchive(`${fixture.baseUrl}/nested.zip`, new HttpClient());
   const files = new Map([["/nested/COLLECTION.json", await archive.read("COLLECTION.json")]]);
-  for (const name of ["sample", "children", "children__before", "children__after"]) {
+  for (const name of ["samples", "sample", "sample/before", "sample/after"]) {
     const bytes = Buffer.from(await archive.read(`METADATA/${name}.parquet`));
-    if (name === "children__before") renameAll(bytes, "raster:resolution", "taco:sample_index");
+    if (name === "sample/before") renameAll(bytes, "raster:resolution", "taco:sample_index");
     files.set(`/nested/METADATA/${name}.parquet`, bytes);
   }
   const dataset = await openDataset("https://example.test/nested/", { fetch: staticFetch(files).fetch });
 
-  const rows = await dataset.readLevel("children/before");
+  const rows = await dataset.readLevel("sample/before");
   assert.equal(rows.length, 6);
   assert.ok(rows.every((row) => !("taco:sample_index" in row)));
   await assert.rejects(
-    () => dataset.readLevel("children/before", { filter: { "taco:sample_index": 0n } }),
+    () => dataset.readLevel("sample/before", { filter: { "taco:sample_index": 0n } }),
     (error) => error instanceof TacoError && error.code === "PROTECTED_COLUMN",
   );
   const long = await dataset.read({ layout: "long", location: false, files: ["before/B02.bin"] });
@@ -342,7 +342,7 @@ test("readers ignore a stored taco:sample_index", async () => {
   // A wide row keeps the generated index even when a sample row carries one.
   const readLevel = dataset.readLevel.bind(dataset);
   dataset.readLevel = async (level, options) => (await readLevel(level, options))
-    .map((row) => (level === "sample" ? { ...row, "taco:sample_index": 100n } : row));
+    .map((row) => (level === "samples" ? { ...row, "taco:sample_index": 100n } : row));
   assert.deepEqual((await dataset.read({ location: false })).map((row) => row["taco:sample_index"]), [0, 1, 2]);
 });
 
@@ -391,14 +391,14 @@ test("supports idx, files, semantic filters, and location opt-out", async () => 
 
 test("read and readLevel treat null values alike", async () => {
   const dataset = await openDataset(`${fixture.baseUrl}/rumi.zip`);
-  // children/scene stores rumi:mean for image.rumi and null for the series files.
+  // sample/scene stores rumi:mean for image.rumi and null for the series files.
   const read = async (filter) => (await dataset.read({
     layout: "long",
     location: false,
     files: ["scene/image.rumi", "scene/series*[1,2].rumi"],
     filter,
   })).map((row) => `${row["taco:sample_index"]}/${row.path}`).sort();
-  const readLevel = async (filter) => (await dataset.readLevel("children/scene", {
+  const readLevel = async (filter) => (await dataset.readLevel("sample/scene", {
     columns: ["internal:relative_path"],
     filter,
   })).map((row) => row["internal:relative_path"]).sort();
@@ -433,7 +433,7 @@ test("read and readLevel compare Dates by time and binary values by content", as
   const dataset = await openDataset(`${fixture.baseUrl}/nested.zip`);
   const day = new Date("2024-01-02T00:00:00Z");
   const read = async (filter) => (await dataset.read({ location: false, filter })).map((row) => row.id);
-  const readLevel = async (filter) => (await dataset.readLevel("sample", { columns: ["id"], filter }))
+  const readLevel = async (filter) => (await dataset.readLevel("samples", { columns: ["id"], filter }))
     .map((row) => row.id);
   for (const ids of [read, readLevel]) {
     assert.deepEqual(await ids({ "geo:time_start": day }), ["nested-1"]);
@@ -443,7 +443,7 @@ test("read and readLevel compare Dates by time and binary values by content", as
     assert.deepEqual(await ids({ "geo:time_start": { $not: day } }), ["nested-0", "nested-2"]);
     assert.deepEqual(await ids({ "geo:time_start": { $gt: day } }), ["nested-2"]);
   }
-  const [{ "geo:centroid": centroid }] = await dataset.readLevel("sample", {
+  const [{ "geo:centroid": centroid }] = await dataset.readLevel("samples", {
     columns: ["geo:centroid"],
     rowStart: 1,
     rowEnd: 2,
@@ -474,10 +474,10 @@ test("readLevel filters stored columns whose names contain a dot", async () => {
     files.set(`/dotted/${name}`, renamed);
   }
   const dataset = await openDataset("https://example.test/dotted/", { fetch: staticFetch(files).fetch });
-  const ids = async (options) => (await dataset.readLevel("sample", options)).map((row) => row["internal:current_id"]);
+  const ids = async (options) => (await dataset.readLevel("samples", options)).map((row) => row["internal:current_id"]);
 
   assert.deepEqual(
-    await dataset.readLevel("sample", { columns: ["id"], filter: { "split:sp.it": "test" } }),
+    await dataset.readLevel("samples", { columns: ["id"], filter: { "split:sp.it": "test" } }),
     [{ id: "sample-2" }],
   );
   assert.deepEqual(await ids({ rowStart: 1, rowEnd: 3, filter: { "split:sp.it": { $ne: "test" } } }), [1n]);
@@ -509,11 +509,11 @@ test("resolves a VSI location and fetches only the payload range", async () => {
   const row = (await dataset.read({ idx: 0 }))[0];
   const asset = dataset.resolveAsset(row["image.bin::location"]);
   assert.equal(asset.url, `${fixture.baseUrl}/dataset.zip`);
-  assert.equal(asset.offset, 225);
+  assert.equal(asset.offset, 224);
   assert.equal(asset.size, 64);
   const bytes = new Uint8Array(await asset.arrayBuffer());
   assert.deepEqual(bytes, fixture.entries.get("DATA/0/image.bin"));
-  assert.ok(fixture.requests.some((request) => request.range === "bytes=225-288"));
+  assert.ok(fixture.requests.some((request) => request.range === "bytes=224-287"));
 });
 
 test("reads part of an asset without downloading the complete payload", async () => {
@@ -526,7 +526,7 @@ test("reads part of an asset without downloading the complete payload", async ()
     await asset.read(7, 5),
     fixture.entries.get("DATA/0/image.bin").subarray(7, 12),
   );
-  assert.equal(fixture.requests[before].range, "bytes=232-236");
+  assert.equal(fixture.requests[before].range, "bytes=231-235");
   await assert.rejects(() => asset.read(63, 2), /invalid asset range/);
 });
 
@@ -773,14 +773,14 @@ test("percent-encodes level names in FOLDER and TACOCAT URLs", async () => {
   const collection = JSON.parse(
     new TextDecoder().decode(await archive.read("COLLECTION.json")).replaceAll("before", "b#%41e"),
   );
-  const renamed = Buffer.from(await archive.read("METADATA/children__before.parquet"));
-  renamed.write("children/b#%41e", renamed.indexOf("children/before"), "latin1");
+  const renamed = Buffer.from(await archive.read("METADATA/sample/before.parquet"));
+  renamed.write("sample/b#%41e", renamed.indexOf("sample/before"), "latin1");
   /** @type {Record<string, Uint8Array>} */
   const levels = {
+    "samples.parquet": await archive.read("METADATA/samples.parquet"),
     "sample.parquet": await archive.read("METADATA/sample.parquet"),
-    "children.parquet": await archive.read("METADATA/children.parquet"),
-    "children__b#%41e.parquet": renamed,
-    "children__after.parquet": await archive.read("METADATA/children__after.parquet"),
+    "sample/b#%41e.parquet": renamed,
+    "sample/after.parquet": await archive.read("METADATA/sample/after.parquet"),
   };
   const catalog = {
     ...collection,
@@ -798,13 +798,13 @@ test("percent-encodes level names in FOLDER and TACOCAT URLs", async () => {
 
   // The base URL is used as given, so its %20 is not encoded again.
   const folder = await openDataset("https://example.test/my%20data/", { fetch });
-  assert.equal(await folder.levelRowCount("children/b#%41e"), 6);
-  assert.ok(requests.includes("https://example.test/my%20data/METADATA/children__b%23%2541e.parquet"));
+  assert.equal(await folder.levelRowCount("sample/b#%41e"), 6);
+  assert.ok(requests.includes("https://example.test/my%20data/METADATA/sample/b%23%2541e.parquet"));
 
   const tacocat = await openDataset("https://example.test/catalog/.tacocat/", { fetch });
-  const rows = await tacocat.readLevel("children/b#%41e", { columns: ["internal:parent_id"] });
+  const rows = await tacocat.readLevel("sample/b#%41e", { columns: ["internal:parent_id"] });
   assert.equal(rows.length, 6);
-  assert.ok(requests.includes("https://example.test/catalog/.tacocat/children__b%23%2541e.parquet"));
+  assert.ok(requests.includes("https://example.test/catalog/.tacocat/sample/b%23%2541e.parquet"));
 });
 
 test("finds a TACOCAT from its dataset root", async () => {
@@ -822,11 +822,136 @@ test("finds a TACOCAT from its dataset root", async () => {
   assert.equal(explicit.url, `${fixture.baseUrl}/catalog/.tacocat/`);
 });
 
+test("reads 4.0.0 folder levels from their nested ZIP entries", async () => {
+  const dataset = await openDataset(`${fixture.baseUrl}/nested.zip`);
+  assert.deepEqual(dataset.levels, ["samples", "sample", "sample/before", "sample/after"]);
+  assert.deepEqual(Object.keys(dataset.collection["taco:metadata"]), dataset.levels);
+  const rows = await dataset.readLevel("sample/before", { columns: ["internal:relative_path"] });
+  assert.deepEqual(
+    rows.slice(0, 2).map((row) => row["internal:relative_path"]),
+    ["0/before/B02.bin", "0/before/B03.bin"],
+  );
+});
+
+test("reads 4.0.0 folder levels below METADATA/sample/ of a FOLDER", async () => {
+  const base = `${fixture.baseUrl}/nested-folder/`;
+  const start = fixture.requests.length;
+  const dataset = await openDataset(base);
+  const [row] = await dataset.read({ idx: 0 });
+  assert.equal(row["before/B02.bin::location"], `/vsicurl/${base}DATA/0/before/B02.bin`);
+  assert.equal(row["after/B02.bin::location"], `/vsicurl/${base}DATA/0/after/B02.bin`);
+  const paths = new Set(fixture.requests.slice(start).map((request) => request.path));
+  for (const name of ["samples", "sample", "sample/before", "sample/after"]) {
+    assert.ok(paths.has(`/nested-folder/METADATA/${name}.parquet`), name);
+  }
+});
+
+test("reads 4.0.0 levels at their paths below .tacocat/", async () => {
+  const start = fixture.requests.length;
+  const catalog = await openDataset(`${fixture.baseUrl}/catalog/`);
+  assert.deepEqual(catalog.levels, ["samples", "sample"]);
+  const rows = await catalog.read();
+  assert.equal(rows.length, 6);
+  assert.equal(
+    rows[3]["image.bin::location"].split(",/vsicurl/")[1],
+    `${fixture.baseUrl}/catalog/part_validation.zip`,
+  );
+
+  const nested = await openDataset(`${fixture.baseUrl}/nested-catalog/`);
+  assert.equal(nested.container, "tacocat");
+  assert.equal((await nested.readLevel("sample/before")).length, 6);
+  const paths = new Set(fixture.requests.slice(start).map((request) => request.path));
+  for (const path of ["/catalog/.tacocat/samples.parquet", "/catalog/.tacocat/sample.parquet"]) {
+    assert.ok(paths.has(path), path);
+  }
+  assert.ok(paths.has("/nested-catalog/.tacocat/sample/before.parquet"));
+});
+
+test("a sample without a file of an optional sequence has an empty list", async () => {
+  const dataset = await openDataset(`${fixture.baseUrl}/optional.zip`);
+  assert.deepEqual(dataset.structure, ["image.bin", "alpha/a*[0,1].bin"]);
+  const rows = await dataset.read();
+  assert.deepEqual(rows.map((row) => row["alpha/a::location"].length), [0, 1, 0]);
+  assert.match(rows[1]["alpha/a::location"][0], /^\/vsisubfile\/\d+_\d+,/);
+  // The folder of a sample without the file still has its row.
+  assert.equal(await dataset.levelRowCount("sample"), 6);
+  const long = await dataset.read({ layout: "long", location: false });
+  assert.deepEqual(long.map((row) => `${row["taco:sample_index"]}:${row.path}`), [
+    "0:image.bin",
+    "1:image.bin",
+    "1:alpha/a0.bin",
+    "2:image.bin",
+  ]);
+});
+
+/** The warning of every reader, which names the call that converts the dataset. */
+const legacyWarning = (/** @type {string} */ source) =>
+  `${source} is a TACO 3.0.0 dataset, which taco reads only until version 1.0.0. ` +
+  `Convert it to TACO 4.0.0 with taco.export('${source}', output, sql='SELECT * FROM samples').`;
+
+test("opens a 3.0.0 ZIP with the 4.0.0 level names and warns once", async (t) => {
+  const warn = t.mock.method(console, "warn", () => {});
+  const source = `${fixture.baseUrl}/v3/nested.zip`;
+  const dataset = await openDataset(source);
+  assert.deepEqual(warn.mock.calls.map((call) => call.arguments), [[legacyWarning(source)]]);
+  assert.deepEqual(dataset.levels, ["samples", "sample", "sample/before", "sample/after"]);
+  // The collection names the 4.0.0 levels and keeps the stored version.
+  assert.equal(dataset.collection["taco:version"], "3.0.0");
+  assert.deepEqual(Object.keys(dataset.collection["taco:metadata"]), dataset.levels);
+  assert.deepEqual(dataset.contract.metadata, dataset.collection["taco:metadata"]);
+  // Its footers store the 3.0.0 names.
+  assert.equal((await dataset.readLevel("sample/before")).length, 6);
+  const current = await openDataset(`${fixture.baseUrl}/nested.zip`);
+  assert.deepEqual(
+    (await dataset.read({ layout: "long", location: false })).map((row) => row.path),
+    (await current.read({ layout: "long", location: false })).map((row) => row.path),
+  );
+
+  const legacyRows = await read(`${fixture.baseUrl}/v3/dataset.zip`, { location: false });
+  assert.deepEqual(legacyRows, await read(`${fixture.baseUrl}/dataset.zip`, { location: false }));
+  assert.equal(warn.mock.callCount(), 2);
+});
+
+test("opens a 3.0.0 FOLDER from its 3.0.0 Parquet files", async (t) => {
+  const warn = t.mock.method(console, "warn", () => {});
+  const base = `${fixture.baseUrl}/v3/folder/`;
+  const start = fixture.requests.length;
+  const dataset = await openDataset(base);
+  assert.equal(warn.mock.callCount(), 1);
+  assert.equal(dataset.container, "folder");
+  assert.deepEqual(dataset.levels, ["samples", "sample", "sample/before", "sample/after"]);
+  const [row] = await dataset.read({ idx: 0 });
+  assert.equal(row["before/B02.bin::location"], `/vsicurl/${base}DATA/0/before/B02.bin`);
+  const paths = new Set(fixture.requests.slice(start).map((request) => request.path));
+  for (const name of ["sample", "children", "children__before", "children__after"]) {
+    assert.ok(paths.has(`/v3/folder/METADATA/${name}.parquet`), name);
+  }
+});
+
+test("opens a 3.0.0 TACOCAT from its 3.0.0 Parquet files", async (t) => {
+  const warn = t.mock.method(console, "warn", () => {});
+  const source = `${fixture.baseUrl}/v3/catalog/`;
+  const start = fixture.requests.length;
+  const dataset = await openDataset(source);
+  assert.deepEqual(warn.mock.calls.map((call) => call.arguments), [[legacyWarning(source)]]);
+  assert.equal(dataset.container, "tacocat");
+  assert.deepEqual(dataset.levels, ["samples", "sample"]);
+  assert.deepEqual(Object.keys(dataset.collection["taco:metadata"]), ["samples", "sample"]);
+  const rows = await dataset.read();
+  assert.deepEqual(
+    rows.map((row) => row.source_file),
+    [...Array(3).fill("part_train.zip"), ...Array(3).fill("part_validation.zip")],
+  );
+  const paths = new Set(fixture.requests.slice(start).map((request) => request.path));
+  assert.ok(paths.has("/v3/catalog/.tacocat/sample.parquet"));
+  assert.ok(paths.has("/v3/catalog/.tacocat/children.parquet"));
+});
+
 test("works when a server ignores byte ranges", async () => {
   const before = fixture.requests.length;
   const dataset = await openDataset(`${fixture.baseUrl}/full.zip`);
   const rows = await dataset.read({ idx: 2, files: ["mask.bin"] });
-  assert.equal(rows[0]["mask.bin::location"], `/vsisubfile/708_32,/vsicurl/${fixture.baseUrl}/full.zip`);
+  assert.equal(rows[0]["mask.bin::location"], `/vsisubfile/707_32,/vsicurl/${fixture.baseUrl}/full.zip`);
   const asset = dataset.resolveAsset(rows[0]["mask.bin::location"]);
   assert.equal((await asset.read(0, 1))[0], fixture.entries.get("DATA/2/mask.bin")[0]);
   assert.equal(
@@ -870,17 +995,17 @@ test("tasks is optional but cannot be empty", () => {
     licenses: ["MIT"],
     providers: [{ name: "Asterisk Labs" }],
     "taco:structure": ["data.bin"],
-    "taco:metadata": { sample: {}, children: {} },
+    "taco:metadata": { samples: {}, sample: {} },
   };
   assert.equal(parseCollection(collection).collection.tasks, undefined);
   assert.throws(() => parseCollection({ ...collection, tasks: [] }), /tasks must be a non-empty list/);
   assert.throws(() => parseCollection({ ...collection, "taco:structure": null }), /non-empty list/);
-  assert.throws(() => parseCollection({ ...collection, "taco:structure": ["img*[0,3].tif"] }), /invalid bounds/);
+  assert.throws(() => parseCollection({ ...collection, "taco:structure": ["img*[0,0].tif"] }), /at least one file/);
   const legacyRumi = {
     ...collection,
     "taco:metadata": {
       ...collection["taco:metadata"],
-      children: {
+      sample: {
         "rumi:stats": { type: "list<double>", nullable: true, description: "Legacy statistics" },
       },
     },
@@ -897,8 +1022,8 @@ test("validates per-file Rumi statistics", () => {
     providers: [{ name: "Asterisk Labs" }],
     "taco:structure": ["data.rumi"],
     "taco:metadata": {
-      sample: {},
-      children: {
+      samples: {},
+      sample: {
         [name]: {
           type: name === "rumi:header" ? "binary" : "double",
           nullable: true,
@@ -925,7 +1050,7 @@ test("rejects the collections that the Python reader rejects", () => {
     licenses: ["MIT"],
     providers: [{ name: "Asterisk Labs" }],
     "taco:structure": ["data.bin"],
-    "taco:metadata": { sample: {}, children: {} },
+    "taco:metadata": { samples: {}, sample: {} },
   };
   const field = { type: "string", nullable: true, description: "" };
   for (const [change, code, message] of [
@@ -946,12 +1071,12 @@ test("rejects the collections that the Python reader rejects", () => {
     [{ extent: { spatial: [0, 5, 1, 1] } }, "INVALID_COLLECTION", /outside EPSG:4326/],
     [{ extent: { spatial: [0, 0, 1, 1], temporal: "2024" } }, "INVALID_COLLECTION", /extent\.temporal/],
     [
-      { "taco:metadata": { sample: { "info:name": field, "info:Name": field }, children: {} } },
+      { "taco:metadata": { samples: { "info:name": field, "info:Name": field }, sample: {} } },
       "INVALID_CONTRACT",
-      /"info:name" and "info:Name" at sample differ only in case/,
+      /"info:name" and "info:Name" at samples differ only in case/,
     ],
     [
-      { "taco:metadata": { sample: { "info:a\u0000b": field }, children: {} } },
+      { "taco:metadata": { samples: { "info:a\u0000b": field }, sample: {} } },
       "INVALID_CONTRACT",
       /invalid qualified field/,
     ],
@@ -976,7 +1101,7 @@ test("rejects JSON that the native reader rejects and JSON.parse accepts", () =>
     licenses: ["MIT"],
     providers: [{ name: "Asterisk Labs" }],
     "taco:structure": ["data.bin"],
-    "taco:metadata": { sample: {}, children: {} },
+    "taco:metadata": { samples: {}, sample: {} },
   });
   const parse = (body) => parseCollectionJson(new TextEncoder().encode(body), "COLLECTION.json");
   const withValue = (value) => `${text.slice(0, -1)},"x:y":${value}}`;
@@ -997,22 +1122,7 @@ test("rejects JSON that the native reader rejects and JSON.parse accepts", () =>
 });
 
 test("rejects structures whose entries readers cannot tell apart", () => {
-  const collection = (structure) => {
-    const levels = ["sample", "children"];
-    for (const path of structure) {
-      const folders = path.split("/").slice(0, -1);
-      folders.forEach((_, depth) => levels.push(`children/${folders.slice(0, depth + 1).join("/")}`));
-    }
-    return {
-      "taco:version": SUPPORTED_TACO_VERSION,
-      id: "structure",
-      description: "Structure rules",
-      licenses: ["MIT"],
-      providers: [{ name: "Asterisk Labs" }],
-      "taco:structure": structure,
-      "taco:metadata": Object.fromEntries(levels.map((level) => [level, {}])),
-    };
-  };
+  const collection = structureCollection;
   for (const [structure, message] of [
     [["a*[1,2]/b.tif"], /reserved sequence characters/],
     [["a", "a/b.tif"], /children under the sample root must have distinct identifiers/],
@@ -1020,13 +1130,12 @@ test("rejects structures whose entries readers cannot tell apart", () => {
     [["img*[1,3].tif", "IMG2.TIF"], /"IMG2.TIF" overlaps "img\*\[1,3\]\.tif"/],
     [["img*[1,3]", "img1/b.tif"], /"img1" overlaps/],
     [["a/img*[1,20].tif", "a/img1*[1,3].tif"], /overlaps "a\/img1\*\[1,3\]\.tif" under a$/],
-    [["a_/b/x.tif", "a/_b/y.tif"], /both map to METADATA\/children__a___b\.parquet$/],
-    [["A_/b/x.tif", "a/_b/y.tif"], /on a case-insensitive file system$/],
     [["img*[ 1,3].tif"], /malformed variable leaf/],
     [["img*[1, 3].tif"], /malformed variable leaf/],
     [["img*[01,3].tif"], /malformed variable leaf/],
     [["img*[+1,3].tif"], /malformed variable leaf/],
     [["img*[1,9007199254740992].tif"], /invalid bounds/],
+    [["img*[3,1].tif"], /invalid bounds/],
   ]) {
     assert.throws(
       () => parseCollection(collection(structure)),
@@ -1043,6 +1152,106 @@ test("rejects structures whose entries readers cannot tell apart", () => {
     parseCollection(collection(structure));
   }
 });
+
+test("3.0.0 levels whose files collide are rejected, and 4.0.0 keeps them apart", () => {
+  for (const [structure, message] of [
+    [["a_/b/x.tif", "a/_b/y.tif"], /both map to METADATA\/children__a___b\.parquet$/],
+    [["A_/b/x.tif", "a/_b/y.tif"], /on a case-insensitive file system$/],
+    [["a__b/x.tif", "a/b/y.tif"], /both map to METADATA\/children__a__b\.parquet$/],
+  ]) {
+    assert.throws(
+      () => parseCollection(structureCollection(structure, "3.0.0")),
+      (error) => error instanceof TacoError && message.test(error.message),
+      structure.join(" "),
+    );
+    // __ is no longer reserved, and sample/a_/b is not sample/a/_b.
+    parseCollection(structureCollection(structure));
+  }
+});
+
+test("a 4.0.0 sequence may hold no file but must allow one", () => {
+  const optional = parseCollection(structureCollection(["image.tif", "alpha/a*[0,1].tif"]));
+  assert.deepEqual(optional.levels, ["samples", "sample", "sample/alpha"]);
+  assert.throws(
+    () => parseCollection(structureCollection(["image.tif", "img*[0,0].tif"])),
+    (error) => error instanceof TacoError &&
+      error.code === "INVALID_CONTRACT" &&
+      /variable leaf "img\*\[0,0\]\.tif" must allow at least one file/.test(error.message),
+  );
+});
+
+test("a 3.0.0 sequence must require at least one file", () => {
+  parseCollection(structureCollection(["img*[1,3].tif"], "3.0.0"));
+  assert.throws(
+    () => parseCollection(structureCollection(["img*[0,3].tif"], "3.0.0")),
+    (error) => error instanceof TacoError &&
+      error.code === "INVALID_CONTRACT" &&
+      /variable leaf "img\*\[0,3\]\.tif" must allow at least one file/.test(error.message),
+  );
+});
+
+test("a 4.0.0 folder must not end with .parquet in any case", () => {
+  for (const structure of [["x.PARQUET/a.tif"], ["a/b.parquet/c.tif"]]) {
+    assert.throws(
+      () => parseCollection(structureCollection(structure)),
+      (error) => error instanceof TacoError &&
+        error.code === "INVALID_CONTRACT" &&
+        /folder in ".*" must not end with \.parquet/.test(error.message),
+      structure.join(" "),
+    );
+    // 3.0.0 stored that folder as children__x.PARQUET.parquet.
+    parseCollection(structureCollection(structure, "3.0.0"));
+  }
+  // A file may still be named so.
+  parseCollection(structureCollection(["x.parquet"]));
+});
+
+test("a 3.0.0 collection with a level that 3.0.0 does not name is rejected", () => {
+  const collection = structureCollection(["data.bin"], "3.0.0");
+  for (const level of ["samples", "extra", "children/"]) {
+    assert.throws(
+      () => parseCollection({ ...collection, "taco:metadata": { ...collection["taco:metadata"], [level]: {} } }),
+      (error) => error instanceof TacoError &&
+        error.code === "INVALID_CONTRACT" &&
+        error.message.includes(`METADATA level ${JSON.stringify(level)} is not 'sample', 'children' or below it`),
+      level,
+    );
+  }
+  // A 4.0.0 collection does not take the 3.0.0 names.
+  assert.throws(
+    () => parseCollection({ ...collection, "taco:version": "4.0.0" }),
+    /metadata levels do not match the structure \(missing: samples; unknown: children\)/,
+  );
+  assert.throws(
+    () => parseCollection({ ...collection, "taco:version": "2.0.0" }),
+    (error) => error instanceof TacoError && error.code === "UNSUPPORTED_TACO_VERSION",
+  );
+});
+
+/**
+ * A minimal collection for a structure, with the levels it implies named as
+ * its version names them.
+ *
+ * @param {string[]} structure
+ * @param {string} [version]
+ */
+function structureCollection(structure, version = SUPPORTED_TACO_VERSION) {
+  const [samples, sample] = version === "3.0.0" ? ["sample", "children"] : ["samples", "sample"];
+  const levels = [samples, sample];
+  for (const path of structure) {
+    const folders = path.split("/").slice(0, -1);
+    folders.forEach((_, depth) => levels.push(`${sample}/${folders.slice(0, depth + 1).join("/")}`));
+  }
+  return {
+    "taco:version": version,
+    id: "structure",
+    description: "Structure rules",
+    licenses: ["MIT"],
+    providers: [{ name: "Asterisk Labs" }],
+    "taco:structure": structure,
+    "taco:metadata": Object.fromEntries(levels.map((level) => [level, {}])),
+  };
+}
 
 /**
  * Answer the first request that matches with 503, then pass every request on.

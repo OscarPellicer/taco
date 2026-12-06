@@ -9,7 +9,11 @@ on:
       - "docs/playground/**"
       - "core/tests/data/taco_rumi.zip"
       - "core/tests/data/taco_nested.zip"
+      - "core/tests/data/taco_optional.zip"
       - "core/tests/data/taco_cat/.tacocat/**"
+      - "core/tests/data/v3/taco_reader.zip"
+      - "core/tests/data/v3/taco_nested.zip"
+      - "core/tests/data/v3/taco_cat/.tacocat/**"
       - "r/tests/testthat/data/taco.zip"
   pull_request:
     paths:
@@ -18,7 +22,11 @@ on:
       - "docs/playground/**"
       - "core/tests/data/taco_rumi.zip"
       - "core/tests/data/taco_nested.zip"
+      - "core/tests/data/taco_optional.zip"
       - "core/tests/data/taco_cat/.tacocat/**"
+      - "core/tests/data/v3/taco_reader.zip"
+      - "core/tests/data/v3/taco_nested.zip"
+      - "core/tests/data/v3/taco_cat/.tacocat/**"
       - "r/tests/testthat/data/taco.zip"
   workflow_dispatch:
 

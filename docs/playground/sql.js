@@ -125,8 +125,8 @@ async function register(db, connection, parquet) {
   await connection.query(
     `CREATE OR REPLACE VIEW taco_rows AS SELECT * FROM read_parquet(${literal(file)}, file_row_number = true)`,
   );
-  await connection.query('CREATE OR REPLACE VIEW "sample" AS SELECT * EXCLUDE (file_row_number) FROM taco_rows');
-  const names = (await connection.query('SELECT * FROM "sample" LIMIT 0')).schema.fields.map((field) => field.name);
+  await connection.query('CREATE OR REPLACE VIEW samples AS SELECT * EXCLUDE (file_row_number) FROM taco_rows');
+  const names = (await connection.query('SELECT * FROM samples LIMIT 0')).schema.fields.map((field) => field.name);
   await connection.query(`CREATE OR REPLACE VIEW dataset AS ${datasetView(names)}`);
   if (registered) await db.dropFile(registered.file);
   registered = { parquet, file, sourceFile: names.includes(SOURCE_FILE) };

@@ -2,7 +2,15 @@ import { rumiFileField } from "../contract/rumi.js";
 import { matchLeaf } from "../contract/structure.js";
 import { TacoAsset } from "../container/asset.js";
 import { TacoParquet, READER_COLUMNS } from "../container/parquet.js";
-import { basename, contractPath, parentLevel } from "../container/paths.js";
+import {
+  basename,
+  contractPath,
+  legacyLevel,
+  parentLevel,
+  pathLevel,
+  SAMPLE_LEVEL,
+  SAMPLES_LEVEL,
+} from "../container/paths.js";
 import { fail } from "../errors.js";
 import { matchesFilter } from "./filter.js";
 import { safeInteger } from "./source.js";
@@ -168,7 +176,8 @@ export class Dataset {
   #levelReader(level) {
     const cached = this.#parquets.get(level);
     if (cached) return cached;
-    const promise = this.#source.levelBuffer(level).then((file) => new TacoParquet(file, level));
+    const stored = this.#source.parsed.legacy ? legacyLevel(level) : level;
+    const promise = this.#source.levelBuffer(level).then((file) => new TacoParquet(file, level, stored));
     // A failed load is not kept, so a later call retries it.
     promise.catch(() => {
       if (this.#parquets.get(level) === promise) this.#parquets.delete(level);
@@ -190,7 +199,7 @@ export class Dataset {
         options.rowEnd = idx[1];
       }
     }
-    const rows = await this.readLevel("sample", options);
+    const rows = await this.readLevel(SAMPLES_LEVEL, options);
     if (this.container !== "tacocat" || idx === null) return rows;
     return rows.filter((row) => {
       const id = safeInteger(row[ID_CURRENT], ID_CURRENT);
@@ -344,11 +353,11 @@ export class Dataset {
     /** @type {Node[]} */
     const sampleNodes = samples.map((row) => {
       /** @type {Node} */
-      const node = { row, level: "sample", parent: null, sample: /** @type {any} */ (null) };
+      const node = { row, level: SAMPLES_LEVEL, parent: null, sample: /** @type {any} */ (null) };
       node.sample = node;
       return node;
     });
-    nodes.set("sample", new Map(sampleNodes.map((node) => [this.#identity(node.row), node])));
+    nodes.set(SAMPLES_LEVEL, new Map(sampleNodes.map((node) => [this.#identity(node.row), node])));
 
     const directFolders = directFolderNames(this.levels);
     // Only levels with files need offsets to build payload locations.
@@ -483,7 +492,7 @@ function directFolderNames(levels) {
   const result = new Map();
   for (const level of levels) result.set(level, new Set());
   for (const level of levels) {
-    if (!level.startsWith("children/")) continue;
+    if (!level.startsWith(`${SAMPLE_LEVEL}/`)) continue;
     result.get(parentLevel(level))?.add(basename(level));
   }
   return result;
@@ -491,6 +500,5 @@ function directFolderNames(levels) {
 
 /** @param {TacoLeaf} leaf Return the metadata level whose rows hold the leaf's files. */
 function leafLevel(leaf) {
-  const slash = leaf.key.lastIndexOf("/");
-  return slash < 0 ? "children" : `children/${leaf.key.slice(0, slash)}`;
+  return pathLevel(leaf.key);
 }

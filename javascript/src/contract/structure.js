@@ -1,4 +1,4 @@
-import { levelFilename, relativePath } from "../container/paths.js";
+import { levelFilename, relativePath, SAMPLE_LEVEL, SAMPLES_LEVEL } from "../container/paths.js";
 import { fail } from "../errors.js";
 
 /**
@@ -19,19 +19,26 @@ import { fail } from "../errors.js";
 const VARIABLE_LEAF = /^([^*\[\]]+)\*\[(0|[1-9][0-9]*),(0|[1-9][0-9]*)\]([^*\[\]]*)$/;
 
 /**
- * Parse one structure declaration.
+ * Parse one structure declaration. A TACO 3.0.0 sequence needs at least one
+ * file, and its folders may end with .parquet.
  *
  * @param {unknown} value
  * @param {number} index
+ * @param {boolean} [legacy]
  * @returns {TacoLeaf}
  */
-export function parseStructurePath(value, index) {
+export function parseStructurePath(value, index, legacy = false) {
   // The prefix and suffix hold no reserved character, so the names a sequence
   // produces are valid exactly when the declaration is.
   const declaration = relativePath(value, `taco:structure[${index}]`, { allowGlob: true });
   const slash = declaration.lastIndexOf("/");
   const folder = slash < 0 ? "" : declaration.slice(0, slash + 1);
   const name = slash < 0 ? declaration : declaration.slice(slash + 1);
+  // The table of folder x is x.parquet, so a sibling folder named x.parquet
+  // would need a directory where that file is (spec 5.3).
+  if (!legacy && folder.split("/").some((part) => part.toLowerCase().endsWith(".parquet"))) {
+    fail("INVALID_CONTRACT", `folder in ${JSON.stringify(declaration)} must not end with .parquet`);
+  }
   const variable = name.match(VARIABLE_LEAF);
   if (!variable) {
     if (/[*\[\]]/.test(name)) {
@@ -45,8 +52,11 @@ export function parseStructurePath(value, index) {
 
   const minimum = Number(variable[2]);
   const maximum = Number(variable[3]);
-  if (!Number.isSafeInteger(minimum) || !Number.isSafeInteger(maximum) || minimum < 1 || minimum > maximum) {
+  if (!Number.isSafeInteger(minimum) || !Number.isSafeInteger(maximum) || minimum > maximum) {
     fail("INVALID_CONTRACT", `invalid bounds in variable leaf ${JSON.stringify(declaration)}`);
+  }
+  if (maximum < 1 || (legacy && minimum < 1)) {
+    fail("INVALID_CONTRACT", `variable leaf ${JSON.stringify(declaration)} must allow at least one file`);
   }
   return { declaration, key: `${folder}${variable[1]}`, variable: true, suffix: variable[4], maximum };
 }
@@ -116,8 +126,13 @@ export function checkStructure(leaves) {
   }
 }
 
-/** @param {TacoLeaf[]} leaves */
-export function deriveLevels(leaves) {
+/**
+ * The levels a structure implies, parents first.
+ *
+ * @param {TacoLeaf[]} leaves
+ * @param {boolean} [legacy] Check the TACO 3.0.0 files of the levels.
+ */
+export function deriveLevels(leaves, legacy = false) {
   /** @type {Map<string, number>} */
   const folders = new Map();
   let order = 0;
@@ -133,16 +148,16 @@ export function deriveLevels(leaves) {
     const depth = left.split("/").length - right.split("/").length;
     return depth || leftOrder - rightOrder;
   });
-  const levels = ["sample", "children", ...ordered.map(([folder]) => `children/${folder}`)];
+  const levels = [SAMPLES_LEVEL, SAMPLE_LEVEL, ...ordered.map(([folder]) => `${SAMPLE_LEVEL}/${folder}`)];
 
-  // 'a_/b' and 'a/_b' share a file name, and some file systems ignore case.
+  // In 3.0.0, 'a_/b' and 'a/_b' share a file name, and some file systems ignore case.
   /** @type {Map<string, string>} */
   const files = new Map();
   for (const level of levels) {
-    const file = levelFilename(level);
+    const file = levelFilename(level, legacy);
     const other = files.get(file.toLowerCase());
     if (other !== undefined) {
-      const note = levelFilename(other) === file ? "" : " on a case-insensitive file system";
+      const note = levelFilename(other, legacy) === file ? "" : " on a case-insensitive file system";
       fail(
         "INVALID_CONTRACT",
         `levels ${JSON.stringify(other)} and ${JSON.stringify(level)} both map to METADATA/${file}${note}`,

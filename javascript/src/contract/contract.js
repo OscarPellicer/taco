@@ -1,3 +1,4 @@
+import { pathLevel, upgradedLevel } from "../container/paths.js";
 import { fail } from "../errors.js";
 import { rumiFileField } from "./rumi.js";
 import { checkStructure, deriveLevels, parseStructurePath } from "./structure.js";
@@ -22,16 +23,18 @@ function object(value) {
  * @param {string} name
  */
 export function isQualifiedField(name) {
-  return /^[a-z][a-z0-9_]*:[^:/\0]+$/.test(name) && !name.includes("__");
+  return /^[a-z][a-z0-9_]*:[^:/\0]+$/.test(name);
 }
 
 /**
- * Validate and construct a collection's shared sample contract.
+ * Validate and construct a collection's shared sample contract. The levels
+ * of a TACO 3.0.0 contract take their 4.0.0 names (spec 1.2).
  *
  * @param {Record<string, any>} collection
+ * @param {boolean} [legacy]
  * @returns {{contract: TacoContract, leaves: TacoLeaf[], levels: string[]}}
  */
-export function parseContract(collection) {
+export function parseContract(collection, legacy = false) {
   if (!("taco:structure" in collection) || !("taco:metadata" in collection)) {
     fail("INVALID_CONTRACT", "COLLECTION.json must declare taco:structure and taco:metadata");
   }
@@ -40,16 +43,20 @@ export function parseContract(collection) {
   if (!Array.isArray(structureValue) || structureValue.length === 0) {
     fail("INVALID_CONTRACT", "taco:structure must be a non-empty list");
   }
-  const leaves = /** @type {unknown[]} */ (structureValue).map((entry, index) => parseStructurePath(entry, index));
+  const leaves = /** @type {unknown[]} */ (structureValue).map(
+    (entry, index) => parseStructurePath(entry, index, legacy),
+  );
   if (new Set(leaves.map((leaf) => leaf.declaration)).size !== leaves.length) {
     fail("INVALID_CONTRACT", "taco:structure contains duplicate declarations");
   }
   checkStructure(leaves);
 
-  const levels = deriveLevels(leaves);
+  const levels = deriveLevels(leaves, legacy);
   const metadata = collection["taco:metadata"];
   if (!object(metadata)) fail("INVALID_CONTRACT", "taco:metadata must be an object");
-  const metadataObject = /** @type {Record<string, any>} */ (metadata);
+  const metadataObject = legacy
+    ? upgradedMetadata(/** @type {Record<string, any>} */ (metadata))
+    : /** @type {Record<string, any>} */ (metadata);
   const expectedLevels = new Set(levels);
   const actualLevels = Object.keys(metadataObject);
   const missing = levels.filter((level) => !(level in metadataObject));
@@ -87,6 +94,21 @@ export function parseContract(collection) {
     leaves,
     levels,
   };
+}
+
+/**
+ * TACO 3.0.0 metadata with the 4.0.0 level names, in the stored order.
+ *
+ * @param {Record<string, any>} metadata
+ */
+function upgradedMetadata(metadata) {
+  return Object.fromEntries(Object.entries(metadata).map(([level, fields]) => {
+    const upgraded = upgradedLevel(level);
+    if (upgraded === null) {
+      fail("INVALID_CONTRACT", `METADATA level ${JSON.stringify(level)} is not 'sample', 'children' or below it`);
+    }
+    return [upgraded, fields];
+  }));
 }
 
 /**
@@ -156,9 +178,7 @@ function validateRumiFiles(value, suffix, field, level, leaves) {
   for (const file of value) {
     const leaf = byDeclaration.get(file);
     if (!leaf) fail("INVALID_CONTRACT", `field ${level}.${field} names unknown file ${JSON.stringify(file)}`);
-    const slash = file.lastIndexOf("/");
-    const fileLevel = slash < 0 ? "children" : `children/${file.slice(0, slash)}`;
-    if (fileLevel !== level) {
+    if (pathLevel(file) !== level) {
       fail("INVALID_CONTRACT", `field ${level}.${field} names a file outside that level: ${JSON.stringify(file)}`);
     }
   }
