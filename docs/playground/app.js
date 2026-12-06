@@ -428,8 +428,9 @@ async function loadDatasetUrl(value, { fixture = null, index = -1 } = {}) {
       ? prepareSql().catch(() => {})
       : null;
     const sampleRows = await dataset.levelRowCount("samples");
-    setStatus("loading", "Downloading sample.parquet");
-    setLoadingLabel("Downloading sample.parquet");
+    const samplesFile = levelFilename("samples", dataset);
+    setStatus("loading", `Downloading ${samplesFile}`);
+    setLoadingLabel(`Downloading ${samplesFile}`);
     const sampleParquet = await dataset.cacheLevel("samples", { onProgress: updateDownloadProgress });
     if (sqlReady) {
       void sqlReady.then(() => {
@@ -1172,7 +1173,7 @@ async function hydrateSampleMetadata(point, token, selectedIndex) {
 
 function samplePageFromMemory(point) {
   return {
-    label: "sample.parquet",
+    label: levelFilename("samples"),
     depth: 0,
     records: [{
       title: pointName(point),
@@ -2318,8 +2319,11 @@ function contractPath(path) {
 }
 
 // Each level has its file below METADATA/: sample/before is sample/before.parquet.
-function levelFilename(level) {
-  return `${level}.parquet`;
+// A TACO 3.0.0 dataset keeps its own names: sample, children and children__before.
+function levelFilename(level, dataset = state.dataset) {
+  if (dataset?.collection?.["taco:version"] !== "3.0.0") return `${level}.parquet`;
+  const legacy = level === "samples" ? "sample" : `children${level.slice("sample".length)}`;
+  return `${legacy.replaceAll("/", "__")}.parquet`;
 }
 
 function parentMetadataLevel(level) {
