@@ -100,7 +100,7 @@ dataset.levels;
 const samples = await dataset.read({ layout: "wide", idx: [0, 20],
                                      files: ["before/image.rumi"] });
 const files   = await dataset.read({ layout: "long", idx: 0 });
-const rows    = await dataset.readLevel("children/before", {
+const rows    = await dataset.readLevel("sample/before", {
   columns: ["internal:parent_id", "stac:datetime"],
   rowStart: 0, rowEnd: 100,
   filter: { "stac:datetime": { $gte: new Date("2024-01-01T00:00:00Z") } },

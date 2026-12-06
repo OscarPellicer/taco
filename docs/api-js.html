@@ -66,11 +66,11 @@
       <h1>JavaScript</h1>
 <ul class="facts">
         <li>Package <code>@asterisk-labs/taco</code> on <a href="https://www.npmjs.com/package/@asterisk-labs/taco" rel="noopener noreferrer">npm</a>, an ES module for Node 20 or newer and modern browsers</li>
-        <li>Reader only, TACO 3.0.0</li>
+        <li>Reader only, TACO 4.0.0, and 3.0.0 until <code>taco</code> 1.0.0</li>
       </ul>
 <pre><code class="language-sh">npm install @asterisk-labs/taco</code></pre>
       <p>The JavaScript package reads FOLDER, ZIP and TACOCAT datasets over HTTP. It parses CoZIP indexes directly and reads metadata with <a href="https://github.com/hyparam/hyparquet" rel="noopener noreferrer">hyparquet</a> and hyparquet-compressors. It uses neither libtaco nor DuckDB.</p>
-      <p>It exports <code>openDataset</code>, <code>read</code>, <code>Dataset</code>, <code>TacoError</code> and <code>SUPPORTED_TACO_VERSION</code> (<code>"3.0.0"</code>). Types ship in <code>types/index.d.ts</code>. See the <a href="api.html">API overview</a> for shared concepts such as samples, levels and locations.</p>
+      <p>It exports <code>openDataset</code>, <code>read</code>, <code>Dataset</code>, <code>TacoError</code> and <code>SUPPORTED_TACO_VERSION</code> (<code>"4.0.0"</code>). Types ship in <code>types/index.d.ts</code>. See the <a href="api.html">API overview</a> for shared concepts such as samples, levels and locations.</p>
       <p>Compared with the bindings that load libtaco:</p>
       <ul class="list">
         <li>There is no <code>sql()</code> and no <code>inspect()</code>. Rows are selected with filter objects and raw level reads, and the contract is on the opened <code>Dataset</code>.</li>
@@ -89,7 +89,8 @@
         <li>For a directory the reader fetches <code>COLLECTION.json</code>. The dataset is a TACOCAT if the collection has <code>taco:sources</code>, and a FOLDER otherwise. If the file is missing, the reader tries <code>.tacocat/COLLECTION.json</code>, so the dataset directory and its <code>.tacocat/</code> folder both open, as <a href="spec/index.html#75-tacocat">spec 7.5</a> requires.</li>
       </ol>
       <p>Passing <code>"zip"</code>, <code>"folder"</code> or <code>"tacocat"</code> skips the guessing. A <code>"folder"</code> or <code>"tacocat"</code> hint that does not match the collection fails with <code>CONTAINER_MISMATCH</code>. The containers themselves are described under <a href="api.html#containers">Containers</a>.</p>
-      <p>A ZIP must use CoZIP binary version 1 and profile 2. Before trusting offsets, the reader checks the integrity hash over the index and last 32 KiB. The index must list <code>COLLECTION.json</code> and one <code>METADATA/&lt;level&gt;.parquet</code> per level. The collection must declare <code>"taco:version": "3.0.0"</code>, and each Parquet file must store its level name as <code>taco:level</code>.</p>
+      <p>A ZIP must use CoZIP binary version 1 and profile 2. Before trusting offsets, the reader checks the integrity hash over the index and last 32 KiB. The index must list <code>COLLECTION.json</code> and one <code>METADATA/&lt;level&gt;.parquet</code> per level, such as <code>METADATA/sample/before.parquet</code>. The collection must declare <code>"taco:version": "4.0.0"</code>, and each Parquet file must store its level name as <code>taco:level</code>.</p>
+      <p>The reader also opens a TACO 3.0.0 dataset until <code>taco</code> 1.0.0, and warns with <code>console.warn</code> that it should be converted with <code>taco.export()</code> in Python. Its levels take the 4.0.0 names, <code>sample</code> becoming <code>samples</code>, <code>children</code> becoming <code>sample</code> and <code>children/before</code> becoming <code>sample/before</code>, and are read from their 3.0.0 files, such as <code>METADATA/children__before.parquet</code> (<a href="spec/index.html#12-earlier-versions">spec 1.2</a>).</p>
       <p>TACOCAT partition paths resolve against the directory containing <code>.tacocat/</code>.</p>
 
       <h2 class="part" id="opening">Opening a dataset</h2>
@@ -110,11 +111,12 @@ const dataset = await openDataset(url);
 
 console.log(dataset.container, dataset.levels, dataset.structure);
 console.log(dataset.collection.id, dataset.collection["taco:version"]);
-console.log(await dataset.levelRowCount("sample"));</code></pre>
-<pre class="output"><code>zip [ 'sample', 'children' ] [ 'dem.rumi' ]
+console.log(await dataset.levelRowCount("samples"));</code></pre>
+<pre class="output"><code>https://data.source.coop/major-tom/core-dem/core-dem_MT3000km_0001D_0003L.zip is a TACO 3.0.0 dataset, which taco reads only until version 1.0.0. Convert it to TACO 4.0.0 with taco.export('https://data.source.coop/major-tom/core-dem/core-dem_MT3000km_0001D_0003L.zip', output, sql='SELECT * FROM samples').
+zip [ 'samples', 'sample' ] [ 'dem.rumi' ]
 major-tom-core-dem 3.0.0
 50178</code></pre>
-      <p>This is one partition of Major TOM Core-DEM on Source Cooperative, 1,231,271,133 bytes with one <code>dem.rumi</code> elevation file per sample. The examples below continue from it.</p>
+      <p>This is one partition of Major TOM Core-DEM on Source Cooperative, 1,231,271,133 bytes with one <code>dem.rumi</code> elevation file per sample. It is a TACO 3.0.0 dataset, so it stores the levels <code>samples</code> and <code>sample</code> as <code>sample.parquet</code> and <code>children.parquet</code>. The examples below continue from it.</p>
 
       <h3 id="dataset">Dataset</h3>
       <table class="spec">
@@ -122,10 +124,10 @@ major-tom-core-dem 3.0.0
         <tr><th>sources</th><td><code>[url]</code>.</td></tr>
         <tr><th>container</th><td><code>"zip"</code>, <code>"folder"</code> or <code>"tacocat"</code>.</td></tr>
         <tr><th>profile</th><td>Always <code>"taco"</code>.</td></tr>
-        <tr><th>collection</th><td>The parsed <code>COLLECTION.json</code>, as stored.</td></tr>
+        <tr><th>collection</th><td>The parsed <code>COLLECTION.json</code>, as stored. For a TACO 3.0.0 dataset, <code>taco:metadata</code> has the 4.0.0 level names, while <code>taco:version</code> stays <code>"3.0.0"</code>.</td></tr>
         <tr><th>contract</th><td><code>{ structure, metadata }</code>, from <code>taco:structure</code> and <code>taco:metadata</code>.</td></tr>
         <tr><th>structure</th><td>The structure declarations, such as <code>["dem.rumi"]</code>.</td></tr>
-        <tr><th>levels</th><td>The metadata levels the structure implies: <code>sample</code>, <code>children</code>, then one <code>children/&lt;folder&gt;</code> per folder, shallowest first. See <a href="api.html#metadata">Metadata</a>.</td></tr>
+        <tr><th>levels</th><td>The metadata levels the structure implies: <code>samples</code>, <code>sample</code>, then one <code>sample/&lt;folder&gt;</code> per folder, shallowest first. See <a href="api.html#metadata">Metadata</a>.</td></tr>
       </table>
       <p>The methods are <a href="#dataset-read"><code>read</code></a>, <a href="#readlevel"><code>readLevel</code></a>, <a href="#levelrowcount"><code>levelRowCount</code></a>, <a href="#cachelevel"><code>cacheLevel</code></a> and <a href="#resolveasset"><code>resolveAsset</code></a>. The constructor is internal, so create a <code>Dataset</code> with <code>openDataset</code>.</p>
 
@@ -164,7 +166,7 @@ for (const file of files) console.log(file["taco:sample_index"], file.path, file
 1 dem.rumi /vsisubfile/29087_30332,/vsicurl/https://data.source.coop/major-tom/core-dem/core-dem_MT3000km_0001D_0003L.zip</code></pre>
 
       <h3 id="read-cost">Cost</h3>
-      <p>For ZIP and FOLDER datasets, <code>idx</code> becomes a Parquet row range. TACOCAT applies it after reading the full sample level.</p>
+      <p>For ZIP and FOLDER datasets, <code>idx</code> becomes a Parquet row range. TACOCAT applies it after reading the full <code>samples</code> level.</p>
       <p>For a few samples in a large TACOCAT, use <a href="#readlevel"><code>readLevel</code></a> to select rows, then open the adjacent partition ZIP named by <code>internal:source_file</code>.</p>
       <p><code>read</code> matches file levels to samples with an <code>$in</code> filter on <code>internal:parent_id</code>.</p>
 
@@ -184,7 +186,7 @@ for (const file of files) console.log(file["taco:sample_index"], file.path, file
         <tr><th>rowStart, rowEnd</th><td>A half-open range of stored rows, applied before <code>filter</code>. Negative values and a start past the end throw <code>RangeError</code>.</td></tr>
         <tr><th>rowIndexes</th><td>An array of row numbers, returned in the given order. It cannot be combined with <code>rowStart</code>, <code>rowEnd</code> or <code>filter</code> (<code>TypeError</code>), and a number past the last row throws <code>RangeError</code>.</td></tr>
       </table>
-<pre><code class="language-js">const [child] = await dataset.readLevel("children", {
+<pre><code class="language-js">const [child] = await dataset.readLevel("sample", {
   columns: ["internal:parent_id", "internal:relative_path", "internal:offset", "internal:size"],
   rowStart: 0,
   rowEnd: 1,
@@ -205,7 +207,7 @@ console.log(child);</code></pre>
 <pre><code class="sig language-js">dataset.cacheLevel(level, { onProgress } = {}) -&gt; Promise&lt;ArrayBuffer&gt;</code></pre>
       <p>Downloads a level's Parquet file in one request and keeps it in memory. Later reads make no requests, and repeated calls return the same buffer. The reader continues to use those bytes, so do not modify them. <code>onProgress</code> receives <code>{ loaded, total }</code> at most every 100 ms and at completion.</p>
       <p>If called before any other read of the level, <code>cacheLevel</code> also parses the footer from that request. A file with a different <code>taco:level</code> rejects with <code>INVALID_PARQUET_LEVEL</code>.</p>
-<pre><code class="language-js">const parquet = await dataset.cacheLevel("sample");
+<pre><code class="language-js">const parquet = await dataset.cacheLevel("samples");
 console.log(parquet.byteLength);</code></pre>
 <pre class="output"><code>1309304</code></pre>
 
@@ -220,7 +222,7 @@ console.log(parquet.byteLength);</code></pre>
       </ul>
       <p>An unknown operator fails with <code>INVALID_FILTER</code>. In <code>readLevel</code>, a filter on <code>cozip:location</code>, <code>taco:location</code> or <code>taco:sample_index</code> fails with <code>PROTECTED_COLUMN</code>.</p>
       <p>The two methods apply a filter in different places. <code>readLevel</code> hands it to hyparquet, which skips row groups whose statistics rule it out and fetches only the pages it needs. <code>read</code> applies it to the finished rows, so it saves no reading, but it can test generated columns such as <code>dem.rumi::mean</code>.</p>
-<pre><code class="language-js">const high = await dataset.readLevel("sample", {
+<pre><code class="language-js">const high = await dataset.readLevel("samples", {
   columns: ["internal:current_id", "id", "geoenrich:elevation"],
   filter: {
     "geoenrich:admin_countries": "Peru",
@@ -234,7 +236,7 @@ console.log(high.length, top);</code></pre>
   id: 'MT10km_0137D_0827L',
   'geoenrich:elevation': 5634.9560546875
 }</code></pre>
-      <p>Filter columns need not be in <code>columns</code>. On the whole TACOCAT the same filter returns the same 492 samples after reading 2,024,940 of the 37,294,786 bytes of <code>sample.parquet</code>, as traced under <a href="#requests">Requests</a>.</p>
+      <p>Filter columns need not be in <code>columns</code>. On the whole TACOCAT the same filter returns the same 492 samples after reading 2,024,940 of the 37,294,786 bytes of <code>sample.parquet</code>, the 3.0.0 file of <code>samples</code>, as traced under <a href="#requests">Requests</a>.</p>
       <p><code>read</code> and <code>readLevel</code> share hyparquet's filter rules except for 64-bit integers and for stored columns whose names contain a dot, which hyparquet would read as a path: <code>readLevel</code> applies such a filter to the decoded rows with the rules of <code>read</code>, and skips no row groups for it. For <code>readLevel</code>, use a BigInt: <code>{ "internal:current_id": 28679 }</code> found no rows, while <code>{ "internal:current_id": 28679n }</code> found one. <code>read</code> treats equal BigInt and Number values as equal.</p>
 
       <h3 id="sql">SQL</h3>
@@ -299,6 +301,7 @@ await dataset.resolveAsset(row["dem.rumi::location"]).arrayBuffer();</code></pre
 206 bytes=0-65535 65536
 206 bytes=1231238365-1231271132 32768
 206 bytes=1225322417-1225329449 7033
+https://data.source.coop/major-tom/core-dem/core-dem_MT3000km_0001D_0003L.zip is a TACO 3.0.0 dataset, which taco reads only until version 1.0.0. Convert it to TACO 4.0.0 with taco.export('https://data.source.coop/major-tom/core-dem/core-dem_MT3000km_0001D_0003L.zip', output, sql='SELECT * FROM samples').
 read
 206 bytes=1226114519-1226638806 524288
 206 bytes=1225800119-1226064081 263963
@@ -312,7 +315,7 @@ asset
         <li>The last 32 KiB, for the integrity hash.</li>
         <li><code>COLLECTION.json</code>, 7,033 bytes at offset 1,225,322,417.</li>
       </ol>
-      <p>The first read of a level fetches the last 512 KiB of its Parquet file for the footer, which is hyparquet's default, then the pages it needs: 263,963 bytes of <code>sample.parquet</code> for sample 28679, and 275,479 bytes of <code>children.parquet</code> for its file row. The file itself is one request of exactly its 42,283 bytes. The eight requests moved 1,735,638 bytes of the 1,231,271,133-byte archive.</p>
+      <p>The first read of a level fetches the last 512 KiB of its Parquet file for the footer, which is hyparquet's default, then the pages it needs: 263,963 bytes of <code>sample.parquet</code>, the level <code>samples</code>, for sample 28679, and 275,479 bytes of <code>children.parquet</code>, the level <code>sample</code>, for its file row. The file itself is one request of exactly its 42,283 bytes. The eight requests moved 1,735,638 bytes of the 1,231,271,133-byte archive.</p>
 
       <h3 id="requests-tacocat">TACOCAT</h3>
 <pre><code class="language-js">const log = [];
@@ -328,7 +331,7 @@ console.log(catalog.url, catalog.container, catalog.collection["taco:sources"].s
 console.log(log);
 
 log.length = 0;
-const high = await catalog.readLevel("sample", {
+const high = await catalog.readLevel("samples", {
   columns: ["internal:source_file", "id"],
   filter: {
     "geoenrich:admin_countries": "Peru",
@@ -337,7 +340,8 @@ const high = await catalog.readLevel("sample", {
 });
 console.log(high.length, new Set(high.map((row) =&gt; row["internal:source_file"])));
 console.log(log.length, log.slice(0, 3));</code></pre>
-<pre class="output"><code>https://data.source.coop/major-tom/core-dem/.tacocat/ tacocat 1735044
+<pre class="output"><code>https://data.source.coop/major-tom/core-dem/ is a TACO 3.0.0 dataset, which taco reads only until version 1.0.0. Convert it to TACO 4.0.0 with taco.export('https://data.source.coop/major-tom/core-dem/', output, sql='SELECT * FROM samples').
+https://data.source.coop/major-tom/core-dem/.tacocat/ tacocat 1735044
 [
   '404 COLLECTION.json no Range',
   '200 .tacocat/COLLECTION.json no Range'
@@ -389,7 +393,7 @@ true TacoError HTTP_ERROR taco HTTP_ERROR: HTTP 404  for https://data.source.coo
         <tr><td><code>FULL_RESPONSE_TOO_LARGE</code></td><td>A server ignored <code>Range</code> and sent more than <code>maxFullBytes</code>.</td></tr>
         <tr><td><code>ARCHIVE_TOO_SMALL</code>, <code>TRUNCATED_INDEX</code>, <code>INVALID_INDEX</code>, <code>UNSUPPORTED_COZIP_VERSION</code>, <code>UNKNOWN_PROFILE</code>, <code>HASH_MISMATCH</code>, <code>INVALID_OFFSET</code>, <code>MISSING_ENTRY</code></td><td>The ZIP is not a valid cozip archive of profile 2. See <a href="spec/index.html#33-cloud-optimized-zip">spec 3.3</a>.</td></tr>
         <tr><td><code>INVALID_PRIORITY_INDEX</code></td><td>The index does not list exactly <code>COLLECTION.json</code> and the level files.</td></tr>
-        <tr><td><code>INVALID_COLLECTION</code>, <code>UNSUPPORTED_TACO_VERSION</code>, <code>INVALID_CONTRACT</code>, <code>INVALID_PATH</code></td><td><code>COLLECTION.json</code> breaks the specification, or declares a TACO version other than 3.0.0.</td></tr>
+        <tr><td><code>INVALID_COLLECTION</code>, <code>UNSUPPORTED_TACO_VERSION</code>, <code>INVALID_CONTRACT</code>, <code>INVALID_PATH</code></td><td><code>COLLECTION.json</code> breaks the specification, or declares a TACO version other than 4.0.0 or 3.0.0.</td></tr>
         <tr><td><code>CONTAINER_MISMATCH</code></td><td>The <code>container</code> hint does not match the collection.</td></tr>
         <tr><td><code>INVALID_PARQUET_LEVEL</code>, <code>INVALID_METADATA</code>, <code>UNKNOWN_SOURCE</code></td><td>A level file stores another <code>taco:level</code>, a row lacks a valid internal column, or a TACOCAT row names a partition missing from <code>taco:sources</code>.</td></tr>
         <tr><td><code>UNSAFE_INTEGER</code></td><td>An offset, size, identifier or row count above 2<sup>53</sup> - 1.</td></tr>
@@ -420,15 +424,15 @@ console.log(row.id, bytes.byteLength);</code></pre>
       <h2 class="part" id="playground">Playground</h2>
       <p>The <a href="playground/index.html">playground</a> uses this package. The site build copies <code>src/index.js</code>; an import map loads hyparquet 1.30.0 and hyparquet-compressors 1.1.1 from jsDelivr. The page converts <code>source.coop</code> links to <code>data.source.coop</code> and Hugging Face <code>tree</code> or <code>blob</code> links to <code>resolve</code>. The package receives the resulting URL unchanged. For each dataset, the playground:</p>
       <ol class="list">
-        <li>calls <code>openDataset(url)</code>, then <code>levelRowCount("sample")</code>, and downloads the level with <code>cacheLevel("sample", { onProgress })</code> to drive its progress bar.</li>
-        <li>picks random rows and decodes only <code>internal:current_id</code>, the centroid and, in a TACOCAT, <code>internal:source_file</code>, with <code>readLevel("sample", { columns, rowIndexes })</code>, to draw the points.</li>
+        <li>calls <code>openDataset(url)</code>, then <code>levelRowCount("samples")</code>, and downloads the level with <code>cacheLevel("samples", { onProgress })</code> to drive its progress bar.</li>
+        <li>picks random rows and decodes only <code>internal:current_id</code>, the centroid and, in a TACOCAT, <code>internal:source_file</code>, with <code>readLevel("samples", { columns, rowIndexes })</code>, to draw the points.</li>
         <li>caches the other levels in the background with <code>cacheLevel</code>.</li>
         <li>shows the metadata of a clicked sample with <code>readLevel</code> and filters on <code>internal:current_id</code> and <code>internal:parent_id</code>, given as BigInt.</li>
         <li>downloads a file with <code>resolveAsset(location).blob()</code>.</li>
         <li>previews a Rumi file with <code>@asterisk-labs/rumi</code> and its GeoZL WebAssembly decoder. It calls <code>byteLength</code> with <code>maxFullBytes</code> at 64 MiB, reads a file of up to 32 MiB (8 MiB on narrow screens) in one <code>read(0, size)</code>, and hands a larger file to Rumi as a source whose reads call <code>asset.read(offset, length)</code>, so only the ranges Rumi asks for are fetched.</li>
       </ol>
-      <p>The SQL tab belongs to the playground, not the package. It loads DuckDB-Wasm 1.32.0 and registers cached <code>sample.parquet</code> bytes. The <code>sample</code> view exposes the raw level; <code>dataset</code> adds <code>source_file</code>, a row-number <code>taco:sample_index</code>, <code>id</code> and sample metadata, without file columns.</p>
-      <p>To show matches on the map, a query must return <code>taco:sample_index</code>, or <code>internal:current_id</code> when querying <code>sample</code>.</p>
+      <p>The SQL tab belongs to the playground, not the package. It loads DuckDB-Wasm 1.32.0 and registers the cached bytes of the <code>samples</code> level. The <code>samples</code> view exposes the raw level; <code>dataset</code> adds <code>source_file</code>, a row-number <code>taco:sample_index</code>, <code>id</code> and sample metadata, without file columns.</p>
+      <p>To show matches on the map, a query must return <code>taco:sample_index</code>, or <code>internal:current_id</code> when querying <code>samples</code>.</p>
 
       <h2 class="part" id="development">Development</h2>
 <pre><code class="language-sh">cd javascript

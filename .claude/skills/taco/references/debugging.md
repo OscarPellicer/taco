@@ -20,7 +20,7 @@ Two families are **not** `TacoError`:
 - **DuckDB** exceptions from `Dataset.sql` and `export`:
 
   ```
-  CatalogException: Catalog Error: Table with name children/nope does not exist!
+  CatalogException: Catalog Error: Table with name sample/nope does not exist!
   BinderException: Binder Error: Referenced column "nope:x" not found in FROM clause!
   ParserException: Parser Error: syntax error at or near ":"
   ```
@@ -99,10 +99,12 @@ fixture; do the same when a test touches a remote source.
 | Symptom | Cause |
 | --- | --- |
 | `ParserException: syntax error at or near ":"` | An unquoted metadata field. Write `"split:split"` |
-| `ParserException: syntax error at or near "/"` | An unquoted level relation. Write `"children/before"` |
-| `CatalogException: Table with name children__before does not exist!` | Level relations keep their `/`: `"children/before"` |
+| `ParserException: syntax error at or near "/"` | An unquoted level relation. Write `"sample/before"` |
+| `CatalogException: Table with name children does not exist!` | A TACO 3.0.0 level name. Levels are `samples`, `sample` and `"sample/<folder>"` for every version |
 | A file column is missing | It was excluded by `files=`, or the leaf name is not the full declaration |
 | A sequence column is a list of nulls | No sample matched the pattern; check for leading zeros |
+| A sequence column is `[]` | The sample holds no file of an optional (`min = 0`) sequence |
+| `FutureWarning: <source> is a TACO 3.0.0 dataset` | Readable until taco 1.0.0; convert with `taco.export(source, output, sql='SELECT * FROM samples')` |
 | `taco:sample_index` changed between runs | A source list in a different order. Use `id` |
 | Rows come back unordered | Only `read()` sorts. Add `ORDER BY` to SQL |
 | Timestamps print in the wrong zone | The reader forces `TimeZone=UTC`; the values are UTC |

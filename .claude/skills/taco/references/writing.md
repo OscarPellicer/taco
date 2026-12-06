@@ -3,7 +3,9 @@
 Sources: `python/taco/writer/`, `python/taco/container/`, SPEC 8.1.
 
 `taco.open_writer()` is the only conforming writer. Another implementation may read,
-validate or inspect a TACO dataset, but may not claim to write one.
+validate or inspect a TACO dataset, but may not claim to write one. It always writes
+TACO 4.0.0 and refuses a collection read from a 3.0.0 dataset: `a writer needs a TACO
+4.0.0 collection; collection.replace() converts this TACO 3.0.0 one`.
 
 ## Selecting a writer
 
@@ -17,7 +19,7 @@ taco.open_writer(
     batch_size=10_000,       # rows buffered per level before a flush
     parquet_options=None,    # merged over {"compression": "zstd", "write_statistics": True}
     partition_size=None,     # ZIP only; int bytes or "4GB"
-    partition_by=None,       # ZIP only; one sample-level field
+    partition_by=None,       # ZIP only; one field of the samples level
     progress=False,
     workers=1,               # partitioned ZIP only
 )
@@ -108,6 +110,7 @@ An append re-opens the dataset and refuses anything that would change meaning:
 | `append uses different extension metadata: ['majortom:dist_km']` | A semantic extension parameter changed |
 | `append would duplicate sample ids: ['s0']` | Existing ids clash with the new ones |
 | `another writer is appending to <path>` | Another process holds the append lock |
+| `TACO 3.0.0 datasets can be read until taco 1.0.0 but not written, appended to, ...` | The existing dataset is 3.0.0; export it first |
 
 New samples continue the numeric indices already present. `append` and `overwrite` are
 mutually exclusive, and `overwrite=True` on a non-empty directory that is not a TACO
@@ -116,19 +119,19 @@ folder is refused: `refusing to overwrite <path>: it is not a TACO folder datase
 ## Partitioned ZIP and TACOCAT
 
 `partition_size` fills partitions by payload bytes in sample order. `partition_by`
-groups by one **sample-level** field. Its label drops accents and replaces unsafe
+groups by one field of the **`samples` level**. Its label drops accents and replaces unsafe
 filename characters with `_`: `São Paulo` becomes `Sao_Paulo`, and `tile[1]`
 becomes `tile_1`. Labels that collide, ignoring case, receive `-2`, `-3`, and so
 on. The archive stem changes only when needed for a valid name (`ds_` becomes
 `ds_north.zip`). When both options are set, each group is split by size. The
-field must exist at the sample level and cannot be `id`:
+field must exist at the `samples` level and cannot be `id`:
 
 ```
 partition_by cannot be 'id'; it is unique, so every sample would be its own partition
 partition_by field 'split:splt' is not sample metadata; available: ['stac:geometry', ..., 'split:split']
 ```
 
-Partitioning on a field an extension produces works: the writer runs the sample-level
+Partitioning on a field an extension produces works: the writer runs the `samples`-level
 extensions over batches first so the value exists before grouping.
 
 Size-only parts are named `<stem>_partNNNN.zip`, field-only parts
@@ -168,7 +171,7 @@ output= that contains every partition`. Each source is re-checked:
 TACOCAT consolidates archive partitions, got folder: <path>
 <b.zip> was built with a different contract than <a.zip>
 <b.zip> has different collection metadata than <a.zip>
-level 'children' in <b.zip> has a different schema than <a.zip>
+level 'sample' in <b.zip> has a different schema than <a.zip>
 partitions contain duplicate sample ids: ['s0', 's1']
 ```
 
@@ -188,26 +191,30 @@ taco.export(source, output, *, sql, overwrite=False, **collection_fields) -> Bui
 
 Writes the complete samples selected by a query, through the normal writer.
 
-- `sql` is required and may query `dataset`, `sample` or any level relation. The
+- `sql` is required and may query `dataset` or any level relation, such as
+  `samples` or `"sample/after"`. The
   result must retain `taco:sample_index`: `sql must return taco:sample_index; use
   SELECT * or include it explicitly`.
-- Selection is by sample. A row matching at `"children/after"` exports that sample's
+- Selection is by sample. A row matching at `"sample/after"` exports that sample's
   whole structure. Duplicates select once; NULL, negative and out-of-range indices are ignored, and
   HUGEINT or DECIMAL indices count when they are integral.
 - The contract, `id`, licenses, providers, tasks and collection metadata carry over.
   Keyword arguments replace collection fields; `contract` and `sources` may not be
   replaced. `extent` is recomputed and `taco:sources` dropped.
 - Selected samples keep their `id` and are renumbered from zero in source order.
+- The output is always TACO 4.0.0, so exporting is how a 3.0.0 dataset is converted:
+  `taco.export(old, new, sql='SELECT * FROM samples')`. It opens the source without
+  the 3.0.0 `FutureWarning` and upgrades split 1.0.0 to 2.0.0.
 - Payloads are fetched in bounded batches (256 files or 256 MiB) through
   `taco_fetch`, so exporting ten samples from a remote dataset downloads ten samples.
   A local FOLDER source is read in place.
 
 ```python
 taco.export("change-detection.zip", "clear.zip",
-            sql='SELECT * FROM "children/after" WHERE "quality:cloud_cover" < 10')
+            sql='SELECT * FROM "sample/after" WHERE "quality:cloud_cover" < 10')
 
 taco.export("https://data.source.coop/major-tom/core-dem/", "sample.zip",
-            sql="SELECT * FROM sample ORDER BY id LIMIT 10")
+            sql="SELECT * FROM samples ORDER BY id LIMIT 10")
 ```
 
 `export` reads one dataset: a source list raises `export reads one dataset`. Pass an

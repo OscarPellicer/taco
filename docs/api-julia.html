@@ -103,6 +103,7 @@ dataset = Taco.open_dataset(url)
 dataset</code></pre>
 <pre class="output"><code>Taco.Dataset("major-tom-core-dem", sources=1)</code></pre>
       <p>This partition of Major TOM Core-DEM holds 50,178 samples. Later opens can reuse its <a href="#cache">cached metadata</a>.</p>
+      <p>Core-DEM is a TACO 3.0.0 dataset. Taco.jl reads such a dataset until <code>taco</code> 1.0.0, under the 4.0.0 level names, and <code>open_dataset</code> logs a warning with <code>@warn</code>: <code>&lt;source&gt; is a TACO 3.0.0 dataset, which taco reads only until version 1.0.0</code>, followed by the <code>taco.export</code> call that converts it to TACO 4.0.0 (<a href="spec/index.html#12-earlier-versions">spec 1.2</a>).</p>
 
       <h3 id="dataset">Dataset</h3>
 <pre><code class="sig language-julia">struct Dataset
@@ -119,19 +120,19 @@ struct Contract
 end</code></pre>
       <table class="spec">
         <tr><th>sources</th><td>The paths given to <code>open_dataset</code>, as <code>String</code>s, with a leading <code>~</code> expanded.</td></tr>
-        <tr><th>collection</th><td><code>COLLECTION.json</code> parsed by JSON3 into <code>Dict{String,Any}</code> and <code>Vector{Any}</code>. For a source list, the collection of the first source with the extents of all of them merged and their <code>split:counts</code> added up.</td></tr>
+        <tr><th>collection</th><td><code>COLLECTION.json</code> parsed by JSON3 into <code>Dict{String,Any}</code> and <code>Vector{Any}</code>. For a source list, the collection of the first source with the extents of all of them merged and their <code>split:counts</code> added up. For a TACO 3.0.0 dataset, <code>taco:metadata</code> has the 4.0.0 level names, while <code>taco:version</code> stays <code>"3.0.0"</code>.</td></tr>
         <tr><th>contract</th><td>A <code>Taco.Contract</code>: <code>structure</code>, the declarations; <code>metadata</code>, the <code>taco:metadata</code> object, a <code>Dict</code> per level that does not keep the field order of <code>COLLECTION.json</code>; and <code>levels</code>, the level names in the order of <code>COLLECTION.json</code>.</td></tr>
         <tr><th>_opened</th><td>The native handles, one per source, which <code>read</code> and <code>sql</code> reuse. A finalizer closes them.</td></tr>
       </table>
 <pre><code class="language-julia">dataset.contract.structure
 dataset.contract.levels
-sort(collect(keys(dataset.contract.metadata["children"])))
+sort(collect(keys(dataset.contract.metadata["sample"])))
 dataset.collection["title"]</code></pre>
 <pre class="output"><code>1-element Vector{String}:
  "dem.rumi"
 2-element Vector{String}:
+ "samples"
  "sample"
- "children"
 7-element Vector{String}:
  "rumi:header"
  "rumi:maximum"
@@ -183,7 +184,7 @@ peaks[1:3, 1:2]</code></pre>
       <p>A column name with a colon is a string index, <code>peaks[!, "geoenrich:elevation"]</code>, or a quoted property, <code>peaks."geoenrich:elevation"</code>. A level relation keeps the internal columns and has no locations:</p>
 <pre><code class="language-julia">Taco.sql(dataset, raw"""
     SELECT "internal:current_id", "internal:offset", "internal:size", "rumi:mean"
-    FROM children
+    FROM sample
     ORDER BY "internal:current_id"
     LIMIT 2
 """)</code></pre>
@@ -201,7 +202,7 @@ peaks[1:3, 1:2]</code></pre>
       <p>Reads one part of a dataset without reading its rows. <code>source</code> is one path or URL; a vector of two or a <code>Taco.Dataset</code> throws <code>ArgumentError</code>, and every call opens the source again. <code>query</code> is one of these strings, and any other throws <code>ArgumentError</code>:</p>
       <table class="spec">
         <tr><th>"structure"</th><td><code>Vector{String}</code>, the structure declarations.</td></tr>
-        <tr><th>"levels"</th><td><code>Vector{String}</code>, the levels sorted by the core. It can differ from <code>contract.levels</code>: for a dataset with <code>before/</code> and <code>after/</code> folders it lists <code>children/after</code> before <code>children/before</code>. Look levels up by name.</td></tr>
+        <tr><th>"levels"</th><td><code>Vector{String}</code>, the levels sorted by the core. It can differ from <code>contract.levels</code>: for a dataset with <code>before/</code> and <code>after/</code> folders it lists <code>sample/after</code> before <code>sample/before</code>. Look levels up by name.</td></tr>
         <tr><th>"contract"</th><td>A <code>DataFrame</code> of <code>kind</code> and <code>value</code> rows.</td></tr>
         <tr><th>"collection"</th><td><code>Dict{String,Any}</code>, <code>COLLECTION.json</code> parsed as in <code>open_dataset</code>.</td></tr>
         <tr><th>"profile"</th><td><code>String</code>, the cozip profile of an archive: <code>"taco"</code> for a TACO ZIP.</td></tr>
@@ -214,8 +215,8 @@ Taco.inspect(url, "profile")</code></pre>
      │ String     String
 ─────┼─────────────────────
    1 │ structure  dem.rumi
-   2 │ level      sample
-   3 │ level      children
+   2 │ level      samples
+   3 │ level      sample
 "taco"</code></pre>
 
       <h2 class="part" id="types">Column types</h2>
@@ -300,7 +301,7 @@ ErrorException: could not open missing.zip: missing.zip: No such file or directo
 ArgumentError: taco: source paths must be unique
 ErrorException: taco: a source list cannot contain TACOCAT datasets
 DuckDB.QueryException: Parser Error: syntax error at or near ":"
-DuckDB.QueryException: Catalog Error: Table with name children/missing does not exist!</code></pre>
+DuckDB.QueryException: Catalog Error: Table with name sample/missing does not exist!</code></pre>
       <p>Julia strings are UTF-8 whatever the locale, so a path such as <code>niño.zip</code> opens under <code>LC_ALL=C</code> too.</p>
 
       <h3 id="threads">Threads</h3>

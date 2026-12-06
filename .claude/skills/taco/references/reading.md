@@ -5,7 +5,7 @@ SPEC 8.2 and 8.3.
 
 ```python
 dataset = taco.open_dataset(source)       # one path, or a list of compatible parts
-dataset.collection                        # taco.Collection, with the merged extent
+dataset.collection                        # taco.Collection, with the merged extent and taco:version
 dataset.contract                          # taco.Contract
 dataset.sources                           # the normalized source tuple
 dataset.read(files=None)                  # pyarrow.Table, one row per sample
@@ -22,6 +22,10 @@ A `Dataset` opens one native handle per source and reuses it for every query, so
 repeated `sql()` calls do not reopen the container. It is a snapshot of the metadata
 it loaded.
 
+A TACO 3.0.0 dataset still opens, with its levels renamed to the 4.0.0 names and a
+`FutureWarning` pointing at `taco.export`; `dataset.collection.version` stays
+`"3.0.0"`. See compatibility.md.
+
 ## What `read()` returns
 
 Column order is fixed:
@@ -29,7 +33,7 @@ Column order is fixed:
 1. `source_file`, only for a TACOCAT or a source list;
 2. `taco:sample_index` (`uint64`);
 3. `id` (`string`);
-4. sample metadata, in `sample.parquet` schema order;
+4. sample metadata, in `samples.parquet` schema order;
 5. one generated column per structure leaf, in structure order.
 
 ```
@@ -42,7 +46,8 @@ that apply to the leaf, such as `{name}::mean_b10`, in `taco:metadata` order. A
 `files` list on a statistic limits it to those exact structure declarations. A
 variable sequence uses its **prefix** and occupies one list column:
 `extra*[1,3].png` becomes `extra::location` of type `list<string>`, ordered by the
-numeric index, with between `min` and `max` entries.
+numeric index, with between `min` and `max` entries. A sample with no file of an
+optional sequence (`min = 0`) has an empty list, not null.
 
 The double `::` cannot collide with a metadata field, which contains exactly one `:`.
 
@@ -68,14 +73,14 @@ stripped by the core before projection.
 ```python
 dataset.sql('SELECT * FROM dataset WHERE "split:split" = \'train\'')
 dataset.sql('SELECT id, "mask.tif::location" FROM dataset ORDER BY id')
-dataset.sql('SELECT * FROM "children/before"')
+dataset.sql('SELECT * FROM "sample/before"')
 ```
 
 Relations available to a query:
 
 - `dataset`: one row per sample, exactly what `read()` returns.
-- one per contract level, named like the level: `sample`, `children`,
-  `"children/before"`. These are **raw**: they keep `internal:current_id`,
+- one per contract level, named like the level: `samples`, `sample`,
+  `"sample/before"`. A TACO 3.0.0 dataset uses the same 4.0.0 names. These are **raw**: they keep `internal:current_id`,
   `internal:parent_id`, `internal:relative_path`, and `internal:offset`/`internal:size`
   for a ZIP or TACOCAT, and they carry no location column.
 
@@ -84,16 +89,16 @@ declared at two levels:
 
 ```sql
 SELECT s."quality:score", c."quality:score"
-FROM sample AS s
-JOIN children AS c ON c."internal:parent_id" = s."internal:current_id"
+FROM samples AS s
+JOIN sample AS c ON c."internal:parent_id" = s."internal:current_id"
 ```
 
 Three things to know:
 
 - **Quote every user field and every level with `/`.** `WHERE split:split = 'train'`
-  and `FROM children/before` are both a `ParserException`.
+  and `FROM sample/before` are both a `ParserException`.
 - **Errors come from DuckDB.** A wrong relation name raises `CatalogException: Table
-  with name children/missing does not exist!`, not a `TacoError`. Only container,
+  with name sample/missing does not exist!`, not a `TacoError`. Only container,
   contract and sample problems raise `TacoError` subclasses.
 - **SQL results have no implicit order.** Add `ORDER BY` when order matters; only
   `read()` promises `taco:sample_index` order.
@@ -119,7 +124,9 @@ The core opens source lists concurrently (`taco_open_all`) and merges their
 collections (`taco_collection`, `core/src/sources.cpp`). Each source must hold
 the same collection, compared by value without
 `extent`, `taco:sources` and `split:counts`:
-`source does not belong to the same collection: <path>`. A TACOCAT cannot appear in a
+`source does not belong to the same collection: <path>`. Every source must also
+share one TACO version, so a list mixing 3.0.0 and 4.0.0 is refused with `source list
+mixes TACO ...; export the 3.0.0 sources to 4.0.0 first`. A TACOCAT cannot appear in a
 list (`a source list cannot contain TACOCAT datasets`); it is already consolidated.
 Extents are united as `Extent.union` does, across the antimeridian, and the earliest
 start and latest end keep their original text.
@@ -141,13 +148,13 @@ sums them per key and joins the extents. Only `consolidate` checks duplicate ids
 ## Two level orders
 
 ```python
-dataset.contract.levels                 # ('sample', 'children', 'children/before', 'children/after')
-taco.inspect(path, "levels")            # ['sample', 'children', 'children/after', 'children/before']
+dataset.contract.levels                 # ('samples', 'sample', 'sample/before', 'sample/after')
+taco.inspect(path, "levels")            # ['samples', 'sample', 'sample/after', 'sample/before']
 ```
 
 The Python contract derives levels from the structure, shallowest first and then in
-declaration order. The core lists the Parquet files it found, sorted. Both satisfy
-"parents before children", and both name the same set. Look levels up by name; never
+declaration order. The core sorts its levels by depth, then by name. Both put parents
+first, and both name the same set. Look levels up by name; never
 pair the two lists positionally.
 
 ## inspect

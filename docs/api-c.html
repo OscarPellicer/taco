@@ -192,13 +192,13 @@ cc -std=c11 -Wall -Wextra highest.c -I$TACO/core/include -I$DUCKDB/include \
    -L$TACO/core/build -ltaco -L$DUCKDB/lib -lduckdb -Wl,-rpath,$TACO/core/build -o highest
 TACO_CACHE_DIR=cache ./highest</code></pre>
 <pre class="output"><code>libtaco 0.16.1, C API 4
-downloading core-dem_MT3000km_0001D_0003L.zip metadata: 2697870 bytes
-container zip, levels sample children, structure dem.rumi
-taco_sql: 1869 bytes of SQL
+downloading core-dem_MT3000km_0001D_0003L.zip metadata: 2730638 bytes
+container zip, levels samples sample, structure dem.rumi
+taco_sql: 1915 bytes of SQL
 492 samples in Peru above 4500 m, highest MT10km_0137D_0827L at 5634.956 m
 /vsisubfile/764362320_42283,/vsicurl/https://data.source.coop/major-tom/core-dem/core-dem_MT3000km_0001D_0003L.zip
 downloading 1 file: 42283 bytes</code></pre>
-      <p>The progress callback prints the metadata download and final file copy. The 2,697,870 metadata bytes come from three ranges at the end of the 1.23 GB archive: <code>COLLECTION.json</code> (7,033 B), <code>METADATA/sample.parquet</code> (1,309,304 B) and <code>METADATA/children.parquet</code> (1,381,533 B). DuckDB reads those local copies.</p>
+      <p>The progress callback prints the metadata download and final file copy. The 2,730,638 metadata bytes come from four ranges at the end of the 1.23 GB archive: <code>COLLECTION.json</code> (7,033 B), <code>METADATA/sample.parquet</code> (1,309,304 B), <code>METADATA/children.parquet</code> (1,381,533 B) and the last 32,768 bytes, which hold the CoZIP integrity hash. The archive is a TACO 3.0.0 dataset, so those are the 3.0.0 files of the levels <code>samples</code> and <code>sample</code> (<a href="spec/index.html#12-earlier-versions">spec 1.2</a>). DuckDB reads those local copies.</p>
       <p>On a second run, libtaco checks the archive's 8-byte CoZIP integrity hash and reuses the cached metadata. Only <code>taco_fetch</code> reads a payload: it copies the highest sample's 42,283-byte <code>dem.rumi</code> into <code>highest.rumi</code>.</p>
 
       <h2 class="part" id="build">Build and link</h2>
@@ -254,7 +254,7 @@ ctest --test-dir core/build --output-on-failure</code></pre>
       <p>The calls that can fail return a <code>taco_status</code>: <code>taco_open</code>, <code>taco_open_all</code>, <code>taco_collection</code>, <code>taco_sql</code>, <code>taco_profile</code>, <code>taco_fetch</code> and <code>taco_read_bytes</code>. No C++ exception leaves the library; each call turns it into a status and a message. <code>taco_last_error()</code> returns the message of the latest failed call on the calling thread. A successful call does not clear it, so read it only after a status other than <code>TACO_OK</code>.</p>
       <table class="spec"><thead><tr><th>Status</th><th>Value</th><th>Returned for</th></tr></thead><tbody>
         <tr><td><code>TACO_OK</code></td><td>0</td><td>Success.</td></tr>
-        <tr><td><code>TACO_ERR_INVALID</code></td><td>1</td><td>A <code>NULL</code> argument, a bad read option, a source that is not a valid TACO dataset (another cozip profile, a broken index, an invalid <code>COLLECTION.json</code>, a <code>taco:version</code> other than 3.0.0), a URI Karu does not accept, a <code>TACO_CACHE_SIZE</code> that is not a number of bytes, or a fetch offset past the end of the object.</td></tr>
+        <tr><td><code>TACO_ERR_INVALID</code></td><td>1</td><td>A <code>NULL</code> argument, a bad read option, a source that is not a valid TACO dataset (another cozip profile, a broken index, an invalid <code>COLLECTION.json</code>, a <code>taco:version</code> other than 4.0.0 or 3.0.0), a URI Karu does not accept, a <code>TACO_CACHE_SIZE</code> that is not a number of bytes, or a fetch offset past the end of the object.</td></tr>
         <tr><td><code>TACO_ERR_IO</code></td><td>2</td><td>A transport failure, such as a network, TLS, authentication or server error. A missing local file. A failed write to the cache, the temporary directory or a fetch target.</td></tr>
         <tr><td><code>TACO_ERR_NOT_FOUND</code></td><td>3</td><td>A remote object that does not exist.</td></tr>
         <tr><td><code>TACO_ERR_ARGUMENT</code></td><td>4</td><td>An argument the caller got wrong rather than a bad dataset: an empty source or location, an empty source list, or two sources that name the same dataset. The bindings raise their argument error for it, such as <code>ValueError</code> in Python and <code>ArgumentError</code> in Julia.</td></tr>
@@ -264,7 +264,7 @@ ctest --test-dir core/build --output-on-failure</code></pre>
       <table class="spec"><thead><tr><th>Call</th><th>Status</th><th>Message</th></tr></thead><tbody>
         <tr><td><code>taco_open("data/nope.zip", ...)</code></td><td>2</td><td><code>could not open data/nope.zip: data/nope.zip: No such file or directory</code></td></tr>
         <tr><td><code>taco_open("data/flat_simple.zip", ...)</code></td><td>1</td><td><code>taco needs a TACO-profile archive (profile=2). Got profile=flat in: data/flat_simple.zip</code></td></tr>
-        <tr><td><code>taco_open("data/taco_badversion", ...)</code></td><td>1</td><td><code>unsupported TACO version '2.0.0' in data/taco_badversion; expected 3.0.0</code></td></tr>
+        <tr><td><code>taco_open("data/taco_badversion", ...)</code></td><td>1</td><td><code>unsupported TACO version '2.0.0' in data/taco_badversion; expected 4.0.0 or 3.0.0</code></td></tr>
         <tr><td><code>taco_sql</code>, <code>files</code> = <code>{"mask.bin"}</code></td><td>1</td><td><code>taco: files contains unknown structure leaf: mask.bin</code></td></tr>
         <tr><td><code>taco_sql</code>, <code>level</code> and <code>files</code></td><td>1</td><td><code>taco: files does not apply when level is set</code></td></tr>
         <tr><td><code>taco_sql</code>, <code>idx</code> = <code>"[3, 1]"</code></td><td>1</td><td><code>taco: idx range start must not exceed its end, got [3, 1]</code></td></tr>
@@ -280,8 +280,8 @@ ctest --test-dir core/build --output-on-failure</code></pre>
         <tr><td><code>taco_collection</code><br><code>(datasets, count, &amp;out)</code></td><td>The <code>COLLECTION.json</code> of datasets read as one, as <a href="spec/index.html#75-tacocat">spec 7.5</a> combines partitions: that of the first, with the union of their extents and the sum of their <code>split:counts</code>, its other members as written. The others must hold the same collection otherwise, compared by value, and none may be a TACOCAT. For one dataset it is that dataset's text. Free it with <code>taco_free</code>.</td></tr>
         <tr><td><code>taco_dataset_source</code></td><td>The source as opened. A local directory loses its trailing <code>/</code>, a local TACOCAT directory becomes the path of its <code>.tacocat</code> folder, and a remote directory loses its trailing <code>/</code> and query.</td></tr>
         <tr><td><code>taco_dataset_container</code></td><td><code>"zip"</code>, <code>"folder"</code> or <code>"tacocat"</code>.</td></tr>
-        <tr><td><code>taco_dataset_collection</code></td><td>The text of <code>COLLECTION.json</code>, byte for byte. libtaco parses it for the contract but hands it back unparsed; the bindings decode it with their own JSON reader.</td></tr>
-        <tr><td><code>taco_dataset_level_count</code>, <code>taco_dataset_level</code><br><code>(dataset, index)</code></td><td>The metadata levels, parents before children: by depth, then by name, such as <code>sample</code>, <code>children</code>, <code>children/after</code>, <code>children/before</code>.</td></tr>
+        <tr><td><code>taco_dataset_collection</code></td><td>The text of <code>COLLECTION.json</code>, byte for byte for a TACO 4.0.0 dataset. libtaco parses it for the contract but hands it back unparsed; the bindings decode it with their own JSON reader. For a TACO 3.0.0 dataset, libtaco renames the keys of <code>taco:metadata</code> to the 4.0.0 level names and keeps the other members as stored, <code>taco:version</code> included.</td></tr>
+        <tr><td><code>taco_dataset_level_count</code>, <code>taco_dataset_level</code><br><code>(dataset, index)</code></td><td>The metadata levels, parents before children: by depth, then by name, such as <code>samples</code>, <code>sample</code>, <code>sample/after</code>, <code>sample/before</code>. A TACO 3.0.0 dataset gets the same 4.0.0 names, and libtaco reads each level from its 3.0.0 file, such as <code>children__before.parquet</code> for <code>sample/before</code>.</td></tr>
         <tr><td><code>taco_dataset_structure_count</code>, <code>taco_dataset_structure</code><br><code>(dataset, index)</code></td><td>The <code>taco:structure</code> declarations in <code>COLLECTION.json</code> order, such as <code>dem.rumi</code> or <code>img*[4,16].tif</code>. These are the names <code>files</code> takes.</td></tr>
       </tbody></table>
       <p><code>taco_open</code> decides the container from the source, as <a href="api.html#containers">Containers</a> describes:</p>
@@ -292,7 +292,7 @@ ctest --test-dir core/build --output-on-failure</code></pre>
         <li>A URI that names a directory is read as one: a trailing <code>/</code>, a last component <code>.tacocat</code>, a bucket or host with no path, a <code>hf://</code> repository, a <code>source://</code> product, or a <code>file://</code> directory. libtaco reads its <code>COLLECTION.json</code>, or <code>.tacocat/COLLECTION.json</code> when that is missing, and calls it a TACOCAT when the collection has <code>taco:sources</code>.</li>
         <li>Any other URI is probed as a cozip archive first and read as a directory when it is not one. When the probe is refused with an authentication error, libtaco tries the directory, and reports the first error if that fails too.</li>
       </ul>
-      <p>A ZIP must use CoZIP binary version 1 and profile 2, with <code>COLLECTION.json</code> in its index. The collection must declare <code>taco:version</code> 3.0.0, a non-empty valid <code>taco:structure</code>, and exactly one <code>taco:metadata</code> entry per level (<a href="spec/index.html#76-validation">spec 7.6</a>). A TACOCAT lists ZIP partitions as normalized relative paths in <code>taco:sources</code> (<a href="spec/index.html#75-tacocat">spec 7.5</a>).</p>
+      <p>A ZIP must use CoZIP binary version 1 and profile 2, with <code>COLLECTION.json</code> in its index. The collection must declare <code>taco:version</code> 4.0.0 or 3.0.0, a non-empty valid <code>taco:structure</code>, and exactly one <code>taco:metadata</code> entry per level (<a href="spec/index.html#76-validation">spec 7.6</a>). A TACOCAT lists ZIP partitions as normalized relative paths in <code>taco:sources</code> (<a href="spec/index.html#75-tacocat">spec 7.5</a>).</p>
       <p>libtaco rejects <code>COLLECTION.json</code> files larger than 64 MiB, and one that repeats a key in an object or holds a number beyond the finite double range, such as <code>1e400</code>. It does not decode Parquet, so use <code>taco.validate</code> to check schemas and rows (<a href="api.html#validate">Validate</a>).</p>
       <p>Where the copies go (<a href="spec/index.html#82-reader">spec 8.2</a>) matters in C, because the SQL names them by path:</p>
       <table class="spec"><thead><tr><th>Source</th><th>Metadata read from</th><th>Kept until</th></tr></thead><tbody>
@@ -325,7 +325,7 @@ taco_status taco_sql(const taco_dataset *const *datasets, size_t count,
       <p>A zeroed <code>taco_read_options</code> asks for the long shape without locations. Set <code>pivoted</code> and <code>location</code> to 1 for the shape of <code>read</code>.</p>
       <ul class="list">
         <li><b>Wide.</b> A <code>WITH</code> clause names the local Parquet levels. A <code>LEFT JOIN LATERAL</code> pivots child rows into <code>{file}::location</code> and extension columns such as <code>dem.rumi::header</code>. SQL builds locations from ZIP offsets or FOLDER paths without fetching payloads. It percent-encodes paths appended to HTTP URLs. DuckDB's <code>error()</code> rejects FOLDER paths with empty, <code>.</code> or <code>..</code> components, a leading slash or a backslash, and TACOCAT partitions absent from <code>taco:sources</code>.</li>
-        <li><b>Long.</b> One <code>UNION ALL BY NAME</code> branch per child level, each joined up to the sample level: <code>source_file</code> for a TACOCAT, <code>taco:sample_index</code>, <code>id</code>, <code>path</code>, <code>taco:location</code>, then the fields of every level sorted by name. Folder rows are left out, and a field declared at two levels, in any letter case, takes the value and the spelling of the deeper one.</li>
+        <li><b>Long.</b> One <code>UNION ALL BY NAME</code> branch per level below <code>samples</code>, each joined up to the <code>samples</code> level: <code>source_file</code> for a TACOCAT, <code>taco:sample_index</code>, <code>id</code>, <code>path</code>, <code>taco:location</code>, then the fields of every level sorted by name. Folder rows are left out, and a field declared at two levels, in any letter case, takes the value and the spelling of the deeper one.</li>
         <li><b>Level.</b> One <code>SELECT</code> over that level's Parquet file.</li>
       </ul>
       <p>A single dataset's statement has no <code>ORDER BY</code>. A source list combines statements with <code>UNION ALL BY NAME</code>, adds <code>source_file</code> for each part, and renumbers <code>taco:sample_index</code> in list order. It then orders the wide result by that index.</p>
@@ -333,20 +333,20 @@ taco_status taco_sql(const taco_dataset *const *datasets, size_t count,
       <p>libtaco does not check that several datasets belong together. The bindings compare their collections first, as <a href="api.html#read">Read</a> describes, and refuse a TACOCAT in a list. A C caller should do the same with <code>taco_dataset_collection</code>.</p>
       <p>With the handle of the program above, a raw level gives the shortest statement:</p>
 <pre><code class="language-c">taco_read_options raw = {0};
-raw.level = "sample";
+raw.level = "samples";
 char *sql = NULL;
 if (taco_sql(datasets, 1, &amp;raw, &amp;sql) == TACO_OK)
     puts(sql);
 taco_free(sql);</code></pre>
 <pre class="output"><code>SELECT COLUMNS(lambda c: c != 'cozip:location' AND c != 'taco:location' AND c != 'taco:sample_index') FROM read_parquet('cache/.open-&lt;host&gt;-&lt;pid&gt;-&lt;n&gt;/METADATA/sample.parquet', hive_partitioning = false)</code></pre>
-      <p>All shapes exclude stored <code>cozip:location</code>, <code>taco:location</code> and <code>taco:sample_index</code> columns because the reader computes them. The example path is relative because <code>TACO_CACHE_DIR</code> was; it names a process-owned snapshot and changes between runs.</p>
+      <p>Core-DEM is a TACO 3.0.0 dataset, so the level <code>samples</code> reads its 3.0.0 file, <code>sample.parquet</code>; in a 4.0.0 dataset it is <code>samples.parquet</code>. All shapes exclude stored <code>cozip:location</code>, <code>taco:location</code> and <code>taco:sample_index</code> columns because the reader computes them. The example path is relative because <code>TACO_CACHE_DIR</code> was; it names a process-owned snapshot and changes between runs.</p>
       <p>DuckDB treats <code>[</code>, <code>]</code>, <code>?</code> and <code>*</code> as glob syntax, so libtaco writes them as <code>[[]</code>, <code>[]]</code>, <code>[?]</code> and <code>[*]</code> in a file path. <code>hive_partitioning = false</code> also prevents a folder like <code>id=7/</code> from replacing a column value.</p>
 
       <h2 class="part" id="run">Running the SQL</h2>
       <p>libtaco returns text and never runs it. Run it in the same process with a DuckDB connection of your own. The bindings expose it the way <a href="api.html#sql">SQL</a> describes, one relation for the dataset and one per level. Python, for example, sends DuckDB this statement:</p>
 <pre><code class="language-sql">WITH "dataset" AS (&lt;wide statement, location on&gt;),
-     "sample" AS (&lt;level sample&gt;),
-     "children" AS (&lt;level children&gt;)
+     "samples" AS (&lt;level samples&gt;),
+     "sample" AS (&lt;level sample&gt;)
 SELECT * FROM (
 &lt;the user's query&gt;
 ) AS taco_query</code></pre>

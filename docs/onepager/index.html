@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>TACO v3.0.0 One Pager</title>
+  <title>TACO v4.0.0 One Pager</title>
   <link rel="stylesheet" href="style.css?v=2">
   <link rel="stylesheet" href="../shared/navigation.css">
   <link rel="stylesheet" href="../shared/deck-switch.css?v=1">
@@ -24,7 +24,7 @@
       <div class="header-left">
         <div style="margin-top:-2px;">
           <span class="title">🌮 TACO</span>
-          <span class="version">v3.0.0</span>
+          <span class="version">v4.0.0</span>
         </div>
         <div class="subtitle">Transparent Access to Cloud-Optimized Datasets</div>
       </div>
@@ -33,7 +33,7 @@
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11.5L12 4l9 7.5"/><path d="M5.5 10v10h13V10"/><path d="M9.5 20v-6h5v6"/></svg>
           <span>Home</span>
         </a>
-        <div>Specification 3.0.0</div>
+        <div>Specification 4.0.0</div>
         <div>
           <span class="tag tag-blue">AI4EO</span>
           <span class="tag tag-green">Open Source</span>
@@ -183,10 +183,10 @@
           <div class="tree">dataset/
 ├── COLLECTION.json          ← contract (σ, μ) + dataset metadata
 ├── METADATA/
-│   ├── sample.parquet       ← 1 row per sample
-│   ├── children.parquet     ← direct children
-│   ├── children__before.parquet
-│   └── children__after.parquet
+│   ├── samples.parquet      ← 1 row per sample
+│   ├── sample.parquet       ← entries of each sample
+│   ├── sample/before.parquet
+│   └── sample/after.parquet
 └── DATA/
     ├── 0/
     │   ├── before/

@@ -14,23 +14,23 @@ are separate systems and their objects are not interchangeable.
 
 ```python
 metadata=[
-    taco.Level("sample", stac=taco.extensions.sample.stac.STAC, quality=Quality, majortom=taco.extensions.sample.majortom.MajorTOM()),
-    taco.Level("children", node=Kind | None),        # Model | None makes the group optional
-    taco.Level("children/before", file=AssetInfo),
+    taco.Level("samples", stac=taco.extensions.sample.stac.STAC, quality=Quality, majortom=taco.extensions.sample.majortom.MajorTOM()),
+    taco.Level("sample", node=Kind | None),          # Model | None makes the group optional
+    taco.Level("sample/before", file=AssetInfo),
 ]
 ```
 
 A level not named in the list stores no user fields, which is valid; the Parquet
 file still exists with its internal columns. Naming a level the structure does not
-imply fails: `metadata has unknown levels ['children/nope']; valid levels are
-['sample', 'children']`.
+imply fails: `metadata has unknown levels ['sample/nope']; valid levels are
+['samples', 'sample']`.
 
 A namespace matches `[a-z][a-z0-9_]*`; `taco`, `internal` and `cozip` are reserved.
 `stac`, `spatial`, `temporal`, `rumi`, `majortom`, `geoenrich`, `split`,
 `instrument`, `labels` and `ml` belong to built-in extensions. A model or
 extension that declares no namespace cannot bind them
 (`metadata namespace 'majortom' is reserved for the majortom extension`).
-A field name must be non-empty and contain no `:`, `/`, `__` or NUL. The qualified
+A field name must be non-empty and contain no `:`, `/` or NUL. The qualified
 name `namespace:field` must be unique in its level, ignoring case: `quality:score` and
 `quality:Score` are rejected because DuckDB would read one for the other. The same
 namespace may appear at several levels with different schemas.
@@ -40,7 +40,7 @@ A raw mapping works too, and is what `COLLECTION.json` round-trips:
 ```python
 taco.Contract(
     structure=["a.tif"],
-    metadata={"sample": {"quality:score": {"type": "int64", "nullable": False, "description": "Score"}}},
+    metadata={"samples": {"quality:score": {"type": "int64", "nullable": False, "description": "Score"}}},
 )
 ```
 
@@ -110,7 +110,7 @@ user input and in a COLLECTION.json alike. `type_name` writes the canonical form
 `coerce_value` validates before pyarrow can silently convert: a `bool` is not an
 integer, an `int` is not a `bool`, a naive `datetime` is refused by a `tz`-bearing
 timestamp and vice versa, a struct with unexpected fields is refused. Failures surface
-as `invalid quality:score at 'sample': ...`.
+as `invalid quality:score at 'samples': ...`.
 
 ## Spatial and temporal profiles
 
@@ -138,7 +138,7 @@ Canonical declarations, enforced by `Contract._check_profiles` from
 | `proj_transform` | `list<double>` | yes |
 
 Either match that nullability exactly, or make the **whole group** nullable with
-`Model | None`. Anything in between raises `SPATIAL metadata at level 'sample' must use
+`Model | None`. Anything in between raises `SPATIAL metadata at level 'samples' must use
 canonical nullability or make the complete optional group nullable`.
 
 The row rules live in `extensions/_builtin/stac/models.py`. `taco.validate()` applies
@@ -171,9 +171,9 @@ output: the producer must supply `centroid` on every row.
 Profile mistakes have their own messages:
 
 ```
-metadata level 'sample' must choose one metadata profile, got SPATIAL, TEMPORAL
-STAC metadata at level 'sample' is missing fields ['end_datetime']
-field sample.stac:bbox must have type list<double>, got fixed_size_list<double, 4>
+metadata level 'samples' must choose one metadata profile, got SPATIAL, TEMPORAL
+STAC metadata at level 'samples' is missing fields ['end_datetime']
+field samples.stac:bbox must have type list<double>, got fixed_size_list<double, 4>
 datetime is required unless start_datetime and end_datetime are given
 geometry is required unless proj_code, proj_shape and proj_transform are given
 ```

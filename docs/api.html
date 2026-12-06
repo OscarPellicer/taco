@@ -72,12 +72,12 @@
       <figure class="steps" data-step="1">
         <div class="steps-say">
           <p data-k="1" data-name="samples"><b>Samples.</b> Each sample is a folder of files and a row of metadata. These two have <mark class="steps-mark">the same three files</mark>: an image before, an image after and a change mask. Each has a split, a date and a position.</p>
-          <p data-k="2" data-name="contract"><b>Contract.</b> The contract declares <mark class="steps-mark">the files of every sample and the fields of each level</mark>. Folders follow from the paths, so this structure has the levels <code>sample</code>, <code>children</code>, <code>children/before</code> and <code>children/after</code>.</p>
-          <p data-k="3" data-name="levels"><b>Levels.</b> Each level is <mark class="steps-mark">one Parquet table with one row per node</mark>. <code>sample</code> has a row per sample, <code>children</code> a row per direct child of a sample, and <code>children/before</code> a row per file in every <code>before/</code> folder.</p>
+          <p data-k="2" data-name="contract"><b>Contract.</b> The contract declares <mark class="steps-mark">the files of every sample and the fields of each level</mark>. Folders follow from the paths, so this structure has the levels <code>samples</code>, <code>sample</code>, <code>sample/before</code> and <code>sample/after</code>.</p>
+          <p data-k="3" data-name="levels"><b>Levels.</b> Each level is <mark class="steps-mark">one Parquet table with one row per node</mark>. <code>samples</code> has a row per sample, <code>sample</code> a row per direct child of a sample, and <code>sample/before</code> a row per file in every <code>before/</code> folder.</p>
           <p data-k="4" data-name="parents"><b>Parents.</b> A row points at its parent with <code>internal:parent_id</code>, which equals <code>internal:current_id</code> in the level above. <mark class="steps-mark is-green">1/before/B02.tif</mark> has parent 3, the row <code>1/before</code>, whose parent is sample 1, <code>lima-0002</code>.</p>
         </div>
         <div class="steps-view">
-        <svg viewBox="0 0 660 236" role="img" aria-label="Two samples, lima-0001 and lima-0002, each with before/B02.tif, after/B02.tif and mask.tif and a split, a date and a centroid. The contract declares the three files and the sample fields. The metadata is four tables: sample with two rows, children with six rows, children/before and children/after with two rows each. Row 1 of children/before has parent 3, the row 1/before of children, whose parent is sample 1, lima-0002.">
+        <svg viewBox="0 0 660 236" role="img" aria-label="Two samples, lima-0001 and lima-0002, each with before/B02.tif, after/B02.tif and mask.tif and a split, a date and a centroid. The contract declares the three files and the sample fields. The metadata is four tables: samples with two rows, sample with six rows, sample/before and sample/after with two rows each. Row 1 of sample/before has parent 3, the row 1/before of sample, whose parent is sample 1, lima-0002.">
           <g data-k="1">
             <rect class="tc-box" x="0" y="8" width="320" height="160"></rect>
             <text class="tc-title" x="14" y="32">lima-0001</text>
@@ -121,21 +121,21 @@
             <rect x="0" y="8" width="660" height="124" fill="#f6f6f4"></rect>
             <text class="tc-mono" x="16" y="36">taco.Contract(</text>
             <text class="tc-mono" x="32" y="56">structure=["before/B02.tif", "after/B02.tif", "mask.tif"],</text>
-            <text class="tc-mono" x="32" y="76">metadata=[taco.Level("sample", stac=STAC, split=Split)],</text>
+            <text class="tc-mono" x="32" y="76">metadata=[taco.Level("samples", stac=STAC, split=Split)],</text>
             <text class="tc-mono" x="16" y="96">)</text>
             <text class="tc-say" x="0" y="164">three files in every sample, and the stac and split fields on every sample row</text>
-            <text class="tc-note" x="0" y="190">levels: sample, children, children/before, children/after</text>
+            <text class="tc-note" x="0" y="190">levels: samples, sample, sample/before, sample/after</text>
           </g>
 
           <g data-k="3 4">
-            <text class="tc-title" x="0" y="24">sample</text>
+            <text class="tc-title" x="0" y="24">samples</text>
             <rect class="tc-box" x="0" y="34" width="130" height="64"></rect>
             <text class="tc-mono is-head" x="10" y="50">cur</text>
             <text class="tc-mono is-head" x="36" y="50">id</text>
             <text class="tc-mono" x="10" y="68">0</text><text class="tc-mono" x="36" y="68">lima-0001</text>
             <text class="tc-mono" x="10" y="86" data-on="4">1</text><text class="tc-mono" x="36" y="86">lima-0002</text>
 
-            <text class="tc-title" x="140" y="24">children</text>
+            <text class="tc-title" x="140" y="24">sample</text>
             <rect class="tc-box" x="140" y="34" width="150" height="136"></rect>
             <text class="tc-mono is-head" x="150" y="50">cur</text>
             <text class="tc-mono is-head" x="176" y="50">par</text>
@@ -147,7 +147,7 @@
             <text class="tc-mono" x="150" y="140">4</text><text class="tc-mono" x="176" y="140">1</text><text class="tc-mono" x="202" y="140">1/after</text>
             <text class="tc-mono" x="150" y="158">5</text><text class="tc-mono" x="176" y="158">1</text><text class="tc-mono" x="202" y="158">1/mask.tif</text>
 
-            <text class="tc-title" x="300" y="24">children/before</text>
+            <text class="tc-title" x="300" y="24">sample/before</text>
             <rect class="tc-box" x="300" y="34" width="185" height="64"></rect>
             <text class="tc-mono is-head" x="310" y="50">cur</text>
             <text class="tc-mono is-head" x="336" y="50">par</text>
@@ -155,7 +155,7 @@
             <text class="tc-mono" x="310" y="68">0</text><text class="tc-mono" x="336" y="68">0</text><text class="tc-mono" x="362" y="68">0/before/B02.tif</text>
             <text class="tc-mono" x="310" y="86">1</text><text class="tc-mono" x="336" y="86" data-on="4">3</text><text class="tc-mono" x="362" y="86">1/before/B02.tif</text>
 
-            <text class="tc-title" x="495" y="24">children/after</text>
+            <text class="tc-title" x="495" y="24">sample/after</text>
             <rect class="tc-box" x="495" y="34" width="165" height="64"></rect>
             <text class="tc-mono is-head" x="505" y="50">cur</text>
             <text class="tc-mono is-head" x="531" y="50">par</text>
@@ -204,13 +204,14 @@
         <tr><td><code>mask.tif</code></td><td>One file, in every sample.</td></tr>
         <tr><td><code>before/B02.tif</code></td><td>One file in the folder <code>before/</code>. Folders follow from the paths.</td></tr>
         <tr><td><code>img*[4,16].tif</code></td><td>A variable sequence: <code>img0.tif</code> to <code>img{k-1}.tif</code> with no gaps, where 4 &le; k &le; 16 and no index has a leading zero. The <code>*</code> is an index, not a glob.</td></tr>
+        <tr><td><code>alpha/a*[0,1].tif</code></td><td>An optional sequence: a sample may hold none of its files. Its <code>alpha</code> row stays in the metadata, with no <code>alpha/</code> directory, and its location column reads as an empty list. Every sample still holds at least one file.</td></tr>
       </table>
-      <p>Structure paths use relative POSIX syntax and printable ASCII. Names cannot contain <code>&lt; &gt; : " \ | ?</code> or <code>__</code>, or end with a space or period. The characters <code>*</code>, <code>[</code> and <code>]</code> are reserved for sequences.</p>
-      <p>Names in one folder must also differ beyond letter case. Folder paths must map to distinct Parquet filenames: <code>a_/b</code> and <code>a/_b</code> both map to <code>children__a___b.parquet</code> and therefore conflict (<a href="spec/index.html#52-structure">spec 5.2</a> and <a href="spec/index.html#53-reserved-characters">5.3</a>).</p>
-      <p>The order of the structure matters. A folder takes the place of its first path, and child rows follow that order, so the <code>children</code> rows in the figure list <code>before</code>, <code>after</code>, then <code>mask.tif</code>.</p>
+      <p>Structure paths use relative POSIX syntax and printable ASCII. Names cannot contain <code>&lt; &gt; : " \ | ?</code>, or end with a space or period. The characters <code>*</code>, <code>[</code> and <code>]</code> are reserved for sequences.</p>
+      <p>Names in one folder must also differ beyond letter case. A folder name cannot end with <code>.parquet</code> or exceed 247 bytes, because its metadata table is a file named after it (<a href="spec/index.html#52-structure">spec 5.2</a> and <a href="spec/index.html#53-reserved-characters">5.3</a>).</p>
+      <p>The order of the structure matters. A folder takes the place of its first path, and child rows follow that order, so the <code>sample</code> rows in the figure list <code>before</code>, <code>after</code>, then <code>mask.tif</code>.</p>
 
       <h2 class="part" id="metadata">Metadata</h2>
-      <p>Every level of the structure is a level of metadata: <code>sample</code>, <code>children</code>, and <code>children/&lt;folder&gt;</code> for each folder, stored as <code>METADATA/sample.parquet</code>, <code>children.parquet</code> and, for <code>before/</code>, <code>children__before.parquet</code>. A level may have no fields of its own. Each field has a qualified name, an Arrow type, a nullability and a description.</p>
+      <p>Every level of the structure is a level of metadata, named after the directory it lists: <code>samples</code> for <code>DATA/</code>, <code>sample</code> for each <code>DATA/&lt;idx&gt;/</code>, and <code>sample/&lt;folder&gt;</code> for each folder. Each is stored as <code>METADATA/&lt;level&gt;.parquet</code>: <code>METADATA/samples.parquet</code>, <code>METADATA/sample.parquet</code> and, for <code>before/</code>, <code>METADATA/sample/before.parquet</code>. A level may have no fields of its own. Each field has a qualified name, an Arrow type, a nullability and a description.</p>
       <table class="spec">
         <thead><tr><th>rule</th><th>so</th></tr></thead>
         <tr><td>A field is <code>namespace:field</code>, with one <code>:</code>, the namespace matching <code>[a-z][a-z0-9_]*</code>.</td><td><code>split:split</code>, <code>quality:cloud_cover</code>. In SQL every such name goes in double quotes.</td></tr>
@@ -222,9 +223,9 @@
       <p>The writer adds these columns (<a href="spec/index.html#72-internal-columns">spec 7.2</a>):</p>
       <table class="spec">
         <thead><tr><th>column</th><th>in</th><th>holds</th></tr></thead>
-        <tr><td><code>id</code></td><td><code>sample</code></td><td>The producer's identifier of the sample, unique in the dataset and kept by export and consolidation.</td></tr>
+        <tr><td><code>id</code></td><td><code>samples</code></td><td>The producer's identifier of the sample, unique in the dataset and kept by export and consolidation.</td></tr>
         <tr><td><code>internal:current_id</code></td><td>every level</td><td>The row's position in its Parquet file.</td></tr>
-        <tr><td><code>internal:parent_id</code></td><td>every level but <code>sample</code></td><td>The <code>internal:current_id</code> of the parent row.</td></tr>
+        <tr><td><code>internal:parent_id</code></td><td>every level but <code>samples</code></td><td>The <code>internal:current_id</code> of the parent row.</td></tr>
         <tr><td><code>internal:relative_path</code></td><td>every level</td><td>The path under <code>DATA/</code>: <code>1</code> for a sample, <code>1/before/B02.tif</code> for a file.</td></tr>
         <tr><td><code>internal:offset</code>, <code>internal:size</code></td><td>child levels of a ZIP or TACOCAT</td><td>The byte range of the file in its ZIP, null for folder rows.</td></tr>
         <tr><td><code>internal:source_file</code></td><td>a TACOCAT</td><td>The ZIP partition that holds the row.</td></tr>
@@ -256,16 +257,16 @@
           <p data-k="3" data-name="tacocat"><b>TACOCAT.</b> When a dataset is too large for one object, the writer splits it into ZIP partitions and writes a <code>.tacocat/</code> catalog beside them: <mark class="steps-mark is-green">the metadata of every partition in one table per level</mark>, each row naming its ZIP.</p>
         </div>
         <div class="steps-view">
-        <svg viewBox="0 0 660 224" role="img" aria-label="Three containers. FOLDER: DATA/0 and DATA/1 with three files each, METADATA with four Parquet files, and COLLECTION.json. ZIP: tiny.zip, 32,819 bytes, with the cozip index at byte 0, the six files from byte 280, padding, then COLLECTION.json at byte 17,838 and the four Parquet files, then the Central Directory at 31,933. TACOCAT: the .tacocat catalog of Major TOM Core-DEM, with sample.parquet, children.parquet and COLLECTION.json, over 63 ZIP partitions holding 1,735,044 samples.">
+        <svg viewBox="0 0 660 224" role="img" aria-label="Three containers. FOLDER: DATA/0 and DATA/1 with three files each, METADATA with four Parquet files, and COLLECTION.json. ZIP: tiny.zip, 32,819 bytes, with the cozip index at byte 0, the six files from byte 273, padding, then COLLECTION.json at byte 17,974 and the four Parquet files, then the Central Directory at 31,940. TACOCAT: the .tacocat catalog of Major TOM Core-DEM, with samples.parquet, sample.parquet and COLLECTION.json, over 63 ZIP partitions holding 1,735,044 samples.">
           <defs><marker id="tcc-head" markerWidth="8" markerHeight="8" refX="6.5" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#492ae8"></path></marker></defs>
           <g data-k="1">
             <text class="tc-title" x="0" y="22">tiny/</text>
             <text class="tc-mono" x="14" y="48">DATA/0/before/B02.tif  after/B02.tif  mask.tif</text>
             <text class="tc-mono" x="14" y="68">DATA/1/before/B02.tif  after/B02.tif  mask.tif</text>
-            <text class="tc-mono" x="14" y="96">METADATA/sample.parquet</text>
-            <text class="tc-mono" x="14" y="114">METADATA/children.parquet</text>
-            <text class="tc-mono" x="14" y="132">METADATA/children__before.parquet</text>
-            <text class="tc-mono" x="14" y="150">METADATA/children__after.parquet</text>
+            <text class="tc-mono" x="14" y="96">METADATA/samples.parquet</text>
+            <text class="tc-mono" x="14" y="114">METADATA/sample.parquet</text>
+            <text class="tc-mono" x="14" y="132">METADATA/sample/before.parquet</text>
+            <text class="tc-mono" x="14" y="150">METADATA/sample/after.parquet</text>
             <text class="tc-mono" x="14" y="178">COLLECTION.json</text>
             <text class="tc-say" x="400" y="58">the files, by sample index</text>
             <text class="tc-say" x="400" y="123">one Parquet file per level</text>
@@ -294,9 +295,9 @@
             <text class="tc-label" x="589" y="124">Central Dir.</text>
             <rect class="tc-seg tc-end" x="638" y="96" width="22" height="48"></rect>
             <path class="tc-span" d="M40 88 V80 H220 V88"></path>
-            <text class="tc-say" x="130" y="72" text-anchor="middle">DATA/, 6 files from byte 280</text>
+            <text class="tc-say" x="130" y="72" text-anchor="middle">DATA/, 6 files from byte 273</text>
             <path class="tc-span" d="M310 88 V80 H540 V88"></path>
-            <text class="tc-say" x="425" y="72" text-anchor="middle">COLLECTION.json and METADATA/, from byte 17,838</text>
+            <text class="tc-say" x="425" y="72" text-anchor="middle">COLLECTION.json and METADATA/, from byte 17,974</text>
             <path class="tc-arrow" d="M20 150 V176 H425 V152" marker-end="url(#tcc-head)"></path>
             <text class="tc-note" x="40" y="194">the index lists the 5 metadata files: one batch of ranges fetches them</text>
             <text class="tc-ruler" x="0" y="216">byte 0</text>
@@ -309,9 +310,9 @@
             <rect class="tc-box" x="0" y="34" width="200" height="120"></rect>
             <text class="tc-mono" x="12" y="56">.tacocat/</text>
             <rect class="tc-seg" x="12" y="66" width="176" height="22" fill="#492ae8"></rect>
-            <text class="tc-label is-light" x="100" y="81">sample.parquet, 37.3 MB</text>
+            <text class="tc-label is-light" x="100" y="81">samples.parquet, 37.3 MB</text>
             <rect class="tc-seg" x="12" y="92" width="176" height="22" fill="#492ae8"></rect>
-            <text class="tc-label is-light" x="100" y="107">children.parquet, 33.0 MB</text>
+            <text class="tc-label is-light" x="100" y="107">sample.parquet, 33.0 MB</text>
             <rect class="tc-seg" x="12" y="118" width="176" height="22" fill="#2b1a8f"></rect>
             <text class="tc-label is-light" x="100" y="133">COLLECTION.json, 22.6 kB</text>
             <path class="tc-arrow" d="M200 94 H262" marker-end="url(#tcc-head)"></path>
@@ -340,8 +341,8 @@
         <tr><td><code>source_file</code></td><td>The ZIP of the sample, only for a TACOCAT or a list of sources.</td></tr>
         <tr><td><code>taco:sample_index</code></td><td>The sample's position, as <code>uint64</code>. The reader numbers the samples; it is not stored.</td></tr>
         <tr><td><code>id</code></td><td>The producer's identifier.</td></tr>
-        <tr><td>sample fields</td><td>In the order of <code>sample.parquet</code>.</td></tr>
-        <tr><td><code>{file}::location</code></td><td>One per file of the structure, in structure order, such as <code>before/B02.tif::location</code>. A sequence <code>img*[4,16].tif</code> is one list column, <code>img::location</code>, in index order.</td></tr>
+        <tr><td>sample fields</td><td>In the order of <code>samples.parquet</code>.</td></tr>
+        <tr><td><code>{file}::location</code></td><td>One per file of the structure, in structure order, such as <code>before/B02.tif::location</code>. A sequence <code>img*[4,16].tif</code> is one list column, <code>img::location</code>, in index order, empty when the sample holds none of its files.</td></tr>
         <tr><td><code>{file}::header</code>, <code>{file}::mean</code></td><td>After the location, the columns an extension generates for that file, such as the Rumi header and statistics.</td></tr>
       </table>
       <p>Generated names carry <code>::</code>, which no field can hold, since a field has exactly one <code>:</code>. Collection metadata is not repeated on each row: it is the dataset's <code>collection</code>.</p>
@@ -355,7 +356,7 @@ FROM dataset
 WHERE "geoenrich:admin_countries" = 'Peru' AND "geoenrich:elevation" &gt; 4500
 ORDER BY "geoenrich:elevation" DESC</code></pre>
       <ul class="list">
-        <li>Quote every field, and every level whose name contains a <code>/</code>: <code>"split:split"</code>, <code>FROM "children/before"</code>. Without quotes DuckDB fails to parse the query.</li>
+        <li>Quote every field, and every level whose name contains a <code>/</code>: <code>"split:split"</code>, <code>FROM "sample/before"</code>. Without quotes DuckDB fails to parse the query.</li>
         <li>Join a level to its parent with <code>child."internal:parent_id" = parent."internal:current_id"</code>, and use aliases when a field name appears at two levels.</li>
         <li>Add <code>ORDER BY</code> when order matters. Only <code>read</code> promises an order.</li>
         <li>An error in the query is a DuckDB error, such as a parser or catalog error, not a TACO error.</li>
@@ -366,12 +367,12 @@ ORDER BY "geoenrich:elevation" DESC</code></pre>
       <p>Python, R, Julia and C read through <a href="https://asterisk.coop/karu/" rel="noopener noreferrer">Karu</a>, so a source is a local path or one of these URLs. A location keeps the form of its source:</p>
       <table class="spec">
         <thead><tr><th>source</th><th>a location built from it</th></tr></thead>
-        <tr><td><code>data/tiny.zip</code></td><td><code>/vsisubfile/412_66,/home/me/data/tiny.zip</code>, since Python makes a local path absolute</td></tr>
-        <tr><td><code>https://host/tiny.zip</code></td><td><code>/vsisubfile/412_66,/vsicurl/https://host/tiny.zip</code></td></tr>
-        <tr><td><code>s3://bucket/tiny.zip</code>, <code>gs://</code>, <code>az://</code></td><td><code>/vsisubfile/412_66,/vsis3/bucket/tiny.zip</code>, and <code>/vsigs/</code>, <code>/vsiaz/</code></td></tr>
-        <tr><td><code>hf://datasets/org/repo/tiny.zip</code></td><td><code>/vsisubfile/412_66,/vsihf/datasets/org/repo/tiny.zip</code></td></tr>
-        <tr><td><code>source://account/product/tiny.zip</code></td><td><code>/vsisubfile/412_66,/vsisource/account/product/tiny.zip</code></td></tr>
-        <tr><td><code>file:///home/me/my%20data/tiny.zip</code></td><td><code>/vsisubfile/412_66,/home/me/my data/tiny.zip</code>, the local path the URI names, percent-decoded</td></tr>
+        <tr><td><code>data/tiny.zip</code></td><td><code>/vsisubfile/375_8,/home/me/data/tiny.zip</code>, since Python makes a local path absolute</td></tr>
+        <tr><td><code>https://host/tiny.zip</code></td><td><code>/vsisubfile/375_8,/vsicurl/https://host/tiny.zip</code></td></tr>
+        <tr><td><code>s3://bucket/tiny.zip</code>, <code>gs://</code>, <code>az://</code></td><td><code>/vsisubfile/375_8,/vsis3/bucket/tiny.zip</code>, and <code>/vsigs/</code>, <code>/vsiaz/</code></td></tr>
+        <tr><td><code>hf://datasets/org/repo/tiny.zip</code></td><td><code>/vsisubfile/375_8,/vsihf/datasets/org/repo/tiny.zip</code></td></tr>
+        <tr><td><code>source://account/product/tiny.zip</code></td><td><code>/vsisubfile/375_8,/vsisource/account/product/tiny.zip</code></td></tr>
+        <tr><td><code>file:///home/me/my%20data/tiny.zip</code></td><td><code>/vsisubfile/375_8,/home/me/my data/tiny.zip</code>, the local path the URI names, percent-decoded</td></tr>
         <tr><td>a FOLDER, such as <code>tiny/</code></td><td><code>/home/me/tiny/DATA/0/before/B02.tif</code></td></tr>
       </table>
       <p>Opening a remote dataset downloads metadata only. For a ZIP, the reader starts with the index at byte 0, then fetches <code>COLLECTION.json</code> and the Parquet ranges in one batch. For a remote FOLDER or TACOCAT, it fetches the files named by <code>taco:metadata</code>. Local ZIP metadata goes to a process-owned temporary directory; local FOLDER and TACOCAT metadata is read in place.</p>
@@ -407,6 +408,7 @@ dem.shape, dem.min(), dem.max()</code></pre>
         <tr><td><code>taco.consolidate(sources, out)</code></td><td>Joins separately written ZIPs into a TACOCAT. It checks collection IDs, contracts, metadata and sample ID uniqueness, and requires every ZIP to be inside the catalog directory.</td></tr>
       </table>
       <p>A reader also refuses what it meets that breaks the specification, but it does not read every file before it answers a query, so <code>validate</code> is the check to run before publishing.</p>
+      <p>Every writer produces TACO 4.0.0. The readers still open a TACO 3.0.0 dataset until <code>taco</code> 1.0.0, under the 4.0.0 level names, and warn when they do. <code>validate</code>, <code>consolidate</code> and appends reject one; <code>taco.export(source, out, sql="SELECT * FROM samples")</code> converts it (<a href="spec/index.html#12-earlier-versions">spec 1.2</a>).</p>
 
       <h2 class="part" id="errors">Errors</h2>
       <p>Python raises a subclass of <code>taco.TacoError</code> for problems with a container, a contract or a sample, and DuckDB's own errors for a bad query. R raises plain errors and Julia raises <code>ArgumentError</code> or <code>ErrorException</code>, with the same messages as Python. JavaScript raises a <code>TacoError</code> that carries a code. Each language page lists them.</p>

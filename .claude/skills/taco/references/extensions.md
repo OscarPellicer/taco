@@ -13,7 +13,9 @@ Built-ins are inferred from their namespaces (`stac`, `spatial`, `temporal`, `ru
 `extensions=[schema_url, ...]` for another published extension. Under
 `https://asterisk.coop/taco/spec/extensions/`, only bundled identifiers are
 accepted. Labels accepts versions 1.0.0 and 1.1.0; new datasets use 1.1.0, while
-existing 1.0.0 datasets keep their identifier and schema.
+existing 1.0.0 datasets keep their identifier and schema. Split is 2.0.0
+(`.../split/v2.0.0/schema.json`), keyed on the `samples` level; split 1.0.0 is valid
+only in a TACO 3.0.0 dataset, and `collection.replace()` upgrades it to 2.0.0.
 
 The dependency graph and runtime configuration exist only in the Python contract.
 `COLLECTION.json` stores the resulting columns and semantic collection metadata, not
@@ -37,7 +39,7 @@ publish the matching schema and example under `docs/spec/extensions/`.
 | `rumi.Rumi(header=True, stats=False)` | nothing | `rumi:header` and optional statistics | sample |
 | `MajorTOM(dist_km=100, extra=(), latitude_range=(-85, 85), longitude_range=(-180, 180), sep="_", centroid="stac:centroid")` | the centroid field | `majortom:code` plus one per extra grid; a centroid outside either range, or south of a grid's first row, fails its sample, and every other one gets the cell of the whole grid that contains it (edges go south and west) | sample |
 | `GeoEnrich(variables=None, backend="majortom-index", scale_m=5120, batch_size=250, max_concurrency=8, centroid="stac:centroid", code="majortom:code", index_url=...)` | the 10 km MajorTOM code by default; the centroid field for `earthengine` | one column per variable | sample |
-| `split.Split` (the class) | nothing | `split:split`: `train`, `validation`, `test` or `excluded`, at the `sample` level only; summarized as `split:counts` with all four keys | sample |
+| `split.Split` (the class) | nothing | `split:split`: `train`, `validation`, `test` or `excluded`, at the `samples` level only; summarized as `split:counts` with all four keys | sample |
 | `collection.instrument.Instrument(files=..., instruments=...)` | nothing | `instrument:files` from the producer; `instrument:instruments` (AEOI records with only the used bands) and `instrument:catalogue` from the writer | collection |
 | `collection.labels.Labels(files=..., columns=...)` | nothing | Maps file or integer metadata codes to `Label(name, description)`; at least one map is required, and `validate()` checks stored column codes | collection |
 | `collection.ml.ML(inputs=..., targets=...)` | nothing | `ml:inputs` and `ml:targets`: structure declarations or metadata fields; at least one target, with no entry in both lists | collection |
@@ -46,7 +48,7 @@ publish the matching schema and example under `docs/spec/extensions/`.
 An extension or Pydantic model may declare `__taco_levels__` to restrict its levels
 (empty means any level), and `__taco_nullable__ = False` to require a value in
 every row. `taco.Level` checks both rules when building the contract. MajorTOM
-and Split allow only `sample` and cannot be optional; invalid declarations raise
+and Split allow only `samples` and cannot be optional; invalid declarations raise
 `ContractError`.
 
 The same profile class is used in a level and its rows. `Spatial` and `STAC` fill a
@@ -57,10 +59,10 @@ optional. Extra fields belong in another namespace.
 class Quality(BaseModel):
     cloud_cover: float
 
-taco.Level("sample", stac=taco.extensions.sample.stac.STAC, quality=Quality)
+taco.Level("samples", stac=taco.extensions.sample.stac.STAC, quality=Quality)
 ```
 
-A subclass that adds a field fails with `STAC metadata at level 'sample' has fields
+A subclass that adds a field fails with `STAC metadata at level 'samples' has fields
 the STAC extension does not define ['cloud_cover']; store them in your own
 namespace`. Every built-in must be bound to the namespace it owns: `STAC must use
 metadata namespace 'stac', got 'st'`, and likewise `majortom` and `geoenrich`.
@@ -103,7 +105,7 @@ taco.extensions.sample.rumi.Rumi(stats={
 ```
 
 The simple boolean, string, and list forms configure every `.rumi` file at the level.
-A mapping is bound at the `children/...` level that owns the assets and uses complete
+A mapping is bound at the `sample` or `sample/...` level that owns the assets and uses complete
 structure declarations as keys. Its values may be `True`, a statistic name, or a
 non-empty list of names. Omit a declaration to store no statistics for that file. A
 variable sequence key is the declaration itself, such as `rumi/image*[1,4].rumi`.
@@ -191,7 +193,7 @@ class Area(Extension):
                            for s, t in zip(shapes, transforms)]}
 
 
-taco.Level("sample", stac=taco.extensions.sample.stac.STAC, area=Area())
+taco.Level("samples", stac=taco.extensions.sample.stac.STAC, area=Area())
 ```
 
 If `area` is a published format extension rather than a private user namespace, pass
@@ -231,14 +233,14 @@ The writer sorts extensions by their `requires`, so declaration order does not m
 Three failures are contract errors:
 
 ```
-extensions at 'sample' require missing fields ['stac:centroid']
-extensions at 'sample' contain a dependency cycle
-extensions at 'sample' produce a field more than once
+extensions at 'samples' require missing fields ['stac:centroid']
+extensions at 'samples' contain a dependency cycle
+extensions at 'samples' produce a field more than once
 ```
 
 Runtime failures are sample errors: a non-mapping return, wrong field names
 (`extension group 'area' returned ['area'], expected ['units2']`), a wrong row count, or
-a value that will not coerce (`invalid extension output 'area:units2' at 'sample': ...`).
+a value that will not coerce (`invalid extension output 'area:units2' at 'samples': ...`).
 
 ### Configuration versus collection metadata
 

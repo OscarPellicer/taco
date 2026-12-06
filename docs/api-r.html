@@ -88,21 +88,22 @@ dataset &lt;- open_dataset(url)
 dataset</code></pre>
 <pre class="output"><code>taco.Dataset(major-tom-core-dem, sources=1)</code></pre>
       <p>This partition of Major TOM Core-DEM holds 50,178 samples. Later opens can reuse its <a href="#cache">cached metadata</a>.</p>
+      <p>Core-DEM is a TACO 3.0.0 dataset. The package reads such a dataset until <code>taco</code> 1.0.0, under the 4.0.0 level names, and <code>open_dataset</code> raises a <code>warning()</code>: <code>&lt;source&gt; is a TACO 3.0.0 dataset, which taco reads only until version 1.0.0</code>, followed by the <code>taco.export</code> call that converts it to TACO 4.0.0 (<a href="spec/index.html#12-earlier-versions">spec 1.2</a>).</p>
 
       <h3 id="dataset">taco_dataset</h3>
       <p>A list of class <code>c("taco_dataset", "list")</code>. There is no <code>dataset$read()</code>: pass it to <code>read</code> and <code>sql</code>.</p>
       <table class="spec">
         <tr><th>sources</th><td>The character vector given to <code>open_dataset</code>, with a leading <code>~</code> expanded.</td></tr>
-        <tr><th>collection</th><td><code>COLLECTION.json</code> parsed by jsonlite into nested lists, so <code>collection$extent$spatial</code> is a list of four numbers. For a source list, the collection of the first source with the extents of all of them merged and their <code>split:counts</code> added up.</td></tr>
+        <tr><th>collection</th><td><code>COLLECTION.json</code> parsed by jsonlite into nested lists, so <code>collection$extent$spatial</code> is a list of four numbers. For a source list, the collection of the first source with the extents of all of them merged and their <code>split:counts</code> added up. For a TACO 3.0.0 dataset, <code>taco:metadata</code> has the 4.0.0 level names, while <code>taco:version</code> stays <code>"3.0.0"</code>.</td></tr>
         <tr><th>contract</th><td>A list of class <code>taco_contract</code>: <code>structure</code>, a character vector of declarations; <code>metadata</code>, the <code>taco:metadata</code> object, a named list per level whose fields hold <code>type</code>, <code>nullable</code> and <code>description</code>; and <code>levels</code>, the level names in the order of <code>COLLECTION.json</code>.</td></tr>
         <tr><th>_opened</th><td>The native handles, one per source, which <code>read</code> and <code>sql</code> reuse. They close when the dataset is garbage collected.</td></tr>
       </table>
 <pre><code class="language-r">dataset$contract$structure
 dataset$contract$levels
-names(dataset$contract$metadata$children)
+names(dataset$contract$metadata$sample)
 dataset$collection$title</code></pre>
 <pre class="output"><code>[1] "dem.rumi"
-[1] "sample"   "children"
+[1] "samples" "sample"
 [1] "rumi:header"  "rumi:minimum" "rumi:maximum" "rumi:mean"    "rumi:stddev"
 [6] "rumi:p2"      "rumi:p98"
 [1] "Major TOM Core-DEM"</code></pre>
@@ -155,7 +156,7 @@ peaks[1:3, 1:2]</code></pre>
       <p>A level relation keeps the internal columns and has no locations:</p>
 <pre><code class="language-r">sql(dataset, '
   SELECT "internal:current_id", "internal:offset", "internal:size", "rumi:mean"
-  FROM children
+  FROM sample
   ORDER BY "internal:current_id"
   LIMIT 2
 ')</code></pre>
@@ -172,7 +173,7 @@ peaks[1:3, 1:2]</code></pre>
       <p>Reads one part of a dataset without reading its rows. <code>source</code> is one path or URL; a vector of two or a <code>taco_dataset</code> stops with an error, and every call opens the source again. <code>query</code> is one of these strings, and any other stops with an error:</p>
       <table class="spec">
         <tr><th>"structure"</th><td>A character vector of the structure declarations.</td></tr>
-        <tr><th>"levels"</th><td>A character vector of the levels, sorted by the core. It can differ from <code>contract$levels</code>: for a dataset with <code>before/</code> and <code>after/</code> folders it lists <code>children/after</code> before <code>children/before</code>. Look levels up by name.</td></tr>
+        <tr><th>"levels"</th><td>A character vector of the levels, sorted by the core. It can differ from <code>contract$levels</code>: for a dataset with <code>before/</code> and <code>after/</code> folders it lists <code>sample/after</code> before <code>sample/before</code>. Look levels up by name.</td></tr>
         <tr><th>"contract"</th><td>A tibble of <code>kind</code> and <code>value</code> rows.</td></tr>
         <tr><th>"collection"</th><td>A list, <code>COLLECTION.json</code> parsed as in <code>open_dataset</code>.</td></tr>
         <tr><th>"profile"</th><td>One string, the cozip profile of an archive: <code>"taco"</code> for a TACO ZIP.</td></tr>
@@ -184,8 +185,8 @@ inspect(url, "profile")</code></pre>
   kind      value
   &lt;chr&gt;     &lt;chr&gt;
 1 structure dem.rumi
-2 level     sample
-3 level     children
+2 level     samples
+3 level     sample
 [1] "taco"</code></pre>
 
       <h2 class="part" id="types">Column types</h2>
@@ -276,7 +277,7 @@ could not open missing.zip: missing.zip: No such file or directory
 taco: `source` paths must be unique
 taco: a source list cannot contain TACOCAT datasets
 Parser Error: syntax error at or near ":"
-Catalog Error: Table with name children/missing does not exist!</code></pre>
+Catalog Error: Table with name sample/missing does not exist!</code></pre>
       <p>The parser error comes from an unquoted field, <code>WHERE geoenrich:elevation &gt; 4500</code>, and the catalog error from a level that does not exist.</p>
 
       <h3 id="locale">Locale</h3>

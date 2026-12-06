@@ -105,10 +105,11 @@ dataset = taco.open_dataset(url)
 dataset</code></pre>
 <pre class="output"><code>Dataset('major-tom-core-dem', source='https://data.source.coop/major-tom/core-dem/core-dem_MT3000km_0001D_0003L.zip')</code></pre>
       <p>This partition of Major TOM Core-DEM holds 50,178 samples in 1,231,271,133 bytes. The open fetched 2,697,870 bytes of metadata, and a later open reads them from the <a href="#cache">cache</a>. The <code>Dataset</code> keeps one native handle per source and reuses it for every later query. It is a snapshot of the metadata it loaded, except a local FOLDER or TACOCAT, which is read in place (<a href="api.html#sources">Sources and cache</a>).</p>
+      <p>Core-DEM is a TACO 3.0.0 dataset. taco reads such a dataset until version 1.0.0, under the 4.0.0 level names, and <code>open_dataset</code> warns with a <code>FutureWarning</code>: <code>&lt;source&gt; is a TACO 3.0.0 dataset, which taco reads only until version 1.0.0</code>, followed by the <a href="#export"><code>taco.export</code></a> call that converts it (<a href="spec/index.html#12-earlier-versions">spec 1.2</a>).</p>
 
       <h3 id="dataset">Dataset</h3>
       <table class="spec">
-        <tr><th>collection</th><td>A <a href="#collection"><code>taco.Collection</code></a> parsed from <code>COLLECTION.json</code>. For a source list, the collection of the first source with the extents of all of them merged and their <code>split:counts</code> added up.</td></tr>
+        <tr><th>collection</th><td>A <a href="#collection"><code>taco.Collection</code></a> parsed from <code>COLLECTION.json</code>. For a source list, the collection of the first source with the extents of all of them merged and their <code>split:counts</code> added up. A source list cannot mix TACO 3.0.0 and 4.0.0 sources.</td></tr>
         <tr><th>contract</th><td>A <a href="#contract"><code>taco.Contract</code></a>, the same as <code>collection.contract</code>.</td></tr>
         <tr><th>sources</th><td>A <code>tuple</code> of the normalized sources: <code>str</code> for a remote location and <code>pathlib.Path</code> for a local one.</td></tr>
         <tr><th>read, sql</th><td>The methods described under <a href="#read"><code>read</code></a> and <a href="#sql"><code>sql</code></a>.</td></tr>
@@ -119,7 +120,7 @@ dataset.contract.levels
 dataset.sources</code></pre>
 <pre class="output"><code>'Major TOM Core-DEM'
 ('dem.rumi',)
-('sample', 'children')
+('samples', 'sample')
 ('https://data.source.coop/major-tom/core-dem/core-dem_MT3000km_0001D_0003L.zip',)</code></pre>
       <p><code>repr</code> gives the collection <code>id</code> and the source, or <code>sources=N</code> for a list. In Jupyter the dataset renders as a card from the collection alone, without reading rows: the container, the counts of leaves, levels and fields, a structure graph, and folded Metadata, Collection and Sources sections. For the Core-DEM TACOCAT the card reads <code>TACOCAT</code>, <code>1,735,044 samples</code>, <code>1 leaves</code>, <code>2 levels</code>, <code>30 fields</code>.</p>
 
@@ -138,7 +139,7 @@ table.column_names[-8:]</code></pre>
 ['taco:sample_index', 'id', 'spatial:geometry', 'spatial:bbox']
 ['dem.rumi::location', 'dem.rumi::header', 'dem.rumi::minimum', 'dem.rumi::maximum',
  'dem.rumi::mean', 'dem.rumi::stddev', 'dem.rumi::p2', 'dem.rumi::p98']</code></pre>
-      <p>The columns keep their Arrow types: <code>taco:sample_index</code> is <code>uint64</code>, <code>id</code> and each <code>::location</code> are <code>string</code>, the location of a variable sequence is a <code>list&lt;string&gt;</code>, <code>spatial:centroid</code> is <code>struct&lt;lon: float, lat: float&gt;</code> and <code>dem.rumi::header</code> is <code>binary</code>. <code>table.to_pandas()</code> converts the table and needs pandas. A location opens as <a href="api.html#files">Open a file</a> describes.</p>
+      <p>The columns keep their Arrow types: <code>taco:sample_index</code> is <code>uint64</code>, <code>id</code> and each <code>::location</code> are <code>string</code>, the location of a variable sequence is a <code>list&lt;string&gt;</code>, empty for a sample that holds none of its files, <code>spatial:centroid</code> is <code>struct&lt;lon: float, lat: float&gt;</code> and <code>dem.rumi::header</code> is <code>binary</code>. <code>table.to_pandas()</code> converts the table and needs pandas. A location opens as <a href="api.html#files">Open a file</a> describes.</p>
 
       <h3 id="sql">sql</h3>
 <pre><code class="sig language-python">Dataset.sql(query) -&gt; pyarrow.Table</code></pre>
@@ -159,7 +160,7 @@ peaks.slice(0, 1).to_pylist()</code></pre>
   'geoenrich:elevation': 5634.9560546875,
   'dem.rumi::location': '/vsisubfile/764362320_42283,/vsicurl/https://data.source.coop/major-tom/core-dem/core-dem_MT3000km_0001D_0003L.zip'}]</code></pre>
       <p>A level relation keeps the internal columns and has no locations:</p>
-<pre><code class="language-python">dataset.sql("SELECT * FROM children LIMIT 1").column_names</code></pre>
+<pre><code class="language-python">dataset.sql("SELECT * FROM sample LIMIT 1").column_names</code></pre>
 <pre class="output"><code>['internal:current_id', 'internal:parent_id', 'internal:relative_path', 'internal:offset',
  'internal:size', 'rumi:header', 'rumi:minimum', 'rumi:maximum', 'rumi:mean', 'rumi:stddev',
  'rumi:p2', 'rumi:p98']</code></pre>
@@ -182,9 +183,9 @@ len(dem), dem[:4], sum(map(len, dems))</code></pre>
       <p>Reads one part of a dataset without reading its rows. <code>source</code> is one path or URL, not a list, and every call opens it again. <code>query</code> is one of these strings; any other raises <code>ValueError</code>.</p>
       <table class="spec">
         <tr><th>"structure"</th><td><code>list[str]</code>, the structure declarations.</td></tr>
-        <tr><th>"levels"</th><td><code>list[str]</code>, the levels sorted by the core. Parents come first, but the order can differ from <code>Contract.levels</code>, which follows the structure: <code>['sample', 'children', 'children/after', 'children/before']</code> against <code>('sample', 'children', 'children/before', 'children/after')</code>. Look levels up by name.</td></tr>
+        <tr><th>"levels"</th><td><code>list[str]</code>, the levels sorted by the core. Parents come first, but the order can differ from <code>Contract.levels</code>, which follows the structure: <code>['samples', 'sample', 'sample/after', 'sample/before']</code> against <code>('samples', 'sample', 'sample/before', 'sample/after')</code>. Look levels up by name.</td></tr>
         <tr><th>"contract"</th><td>A <code>pyarrow.Table</code> of <code>kind</code> and <code>value</code> rows.</td></tr>
-        <tr><th>"collection"</th><td><code>dict</code>, the parsed <code>COLLECTION.json</code>.</td></tr>
+        <tr><th>"collection"</th><td><code>dict</code>, the parsed <code>COLLECTION.json</code>. For a TACO 3.0.0 dataset, <code>taco:metadata</code> has the 4.0.0 level names, while <code>taco:version</code> stays <code>'3.0.0'</code>.</td></tr>
         <tr><th>"profile"</th><td><code>str</code>, the cozip profile of an archive: <code>'taco'</code> for a TACO ZIP. A directory raises <code>ContainerError</code>.</td></tr>
         <tr><th>"native_sql"</th><td><code>str</code>, the SQL the core generates for the <code>dataset</code> view, for debugging only.</td></tr>
       </table>
@@ -194,12 +195,12 @@ taco.inspect(url, "profile")
 taco.inspect(url, "collection")["taco:version"]
 taco.inspect(url, "contract").to_pylist()</code></pre>
 <pre class="output"><code>['dem.rumi']
-['sample', 'children']
+['samples', 'sample']
 'taco'
 '3.0.0'
 [{'kind': 'structure', 'value': 'dem.rumi'},
- {'kind': 'level', 'value': 'sample'},
- {'kind': 'level', 'value': 'children'}]</code></pre>
+ {'kind': 'level', 'value': 'samples'},
+ {'kind': 'level', 'value': 'sample'}]</code></pre>
       <p>Each call opens the dataset again, from the cache. For repeated questions, open a <code>Dataset</code> once.</p>
 
       <h3 id="sources">Source lists and TACOCAT</h3>
@@ -239,7 +240,7 @@ class Quality(BaseModel):
 
 contract = taco.Contract(
     structure=["image.bin", "mask.bin"],
-    metadata=[taco.Level("sample", split=Split, quality=Quality)],
+    metadata=[taco.Level("samples", split=Split, quality=Quality)],
 )
 collection = taco.Collection(
     contract=contract,
@@ -285,18 +286,18 @@ tiny.collection.to_dict()["split:counts"]</code></pre>
         <tr><th>structure</th><td>An iterable of <code>str</code>: the declarations, each a fixed file or a variable sequence. A bare <code>str</code> or an empty list raises <code>ContractError</code>.</td></tr>
         <tr><th>metadata</th><td><code>None</code>, a list of <a href="#level"><code>taco.Level</code></a>, or a mapping from level name to <code>{field: declaration}</code> in the form <code>COLLECTION.json</code> stores. A level the structure does not imply raises <code>ContractError</code>.</td></tr>
       </table>
-      <p><code>structure</code> is a tuple of declarations. <code>levels</code> starts with <code>sample</code> and <code>children</code>, then lists <code>children/&lt;folder&gt;</code> levels from shallowest to deepest in declaration order. <code>metadata</code> maps each level to its <code>Field(type, nullable, description, files)</code> values. <code>operations</code> holds the Python extension graph and is empty for a contract loaded from a dataset.</p>
+      <p><code>structure</code> is a tuple of declarations. <code>levels</code> starts with <code>samples</code> and <code>sample</code>, then lists <code>sample/&lt;folder&gt;</code> levels from shallowest to deepest in declaration order. <code>metadata</code> maps each level to its <code>Field(type, nullable, description, files)</code> values. <code>operations</code> holds the Python extension graph and is empty for a contract loaded from a dataset.</p>
       <p><code>to_dict()</code> serializes the contract and <code>Contract.from_dict()</code> parses it. Contracts compare equal when their serialized forms match.</p>
 <pre><code class="language-python">contract.levels
-contract.metadata["sample"]["quality:cloud_cover"]
-contract.to_dict()["taco:metadata"]["sample"]["quality:cloud_cover"]</code></pre>
-<pre class="output"><code>('sample', 'children')
+contract.metadata["samples"]["quality:cloud_cover"]
+contract.to_dict()["taco:metadata"]["samples"]["quality:cloud_cover"]</code></pre>
+<pre class="output"><code>('samples', 'sample')
 Field(type='double', nullable=False, description='Cloud cover in percent', files=None)
 {'type': 'double', 'nullable': False, 'description': 'Cloud cover in percent'}</code></pre>
       <p>The mapping form needs no Pydantic. A declaration takes one of three forms: a dict with <code>type</code>, <code>nullable</code> and an optional <code>description</code>; a canonical type string or <code>pyarrow.DataType</code>, for a field that is not nullable; or a <code>(type, description)</code> pair, for a nullable one:</p>
 <pre><code class="language-python">taco.Contract(
     structure=["image.bin", "mask.bin"],
-    metadata={"sample": {"quality:cloud_cover": {"type": "double", "nullable": False, "description": "Cloud cover in percent"}}},
+    metadata={"samples": {"quality:cloud_cover": {"type": "double", "nullable": False, "description": "Cloud cover in percent"}}},
 )</code></pre>
 
       <h3 id="level">Level</h3>
@@ -314,7 +315,7 @@ Field(type='double', nullable=False, description='Cloud cover in percent', files
         <tr><th>Literal[...]</th><td>The type shared by its values</td></tr>
         <tr><th>a BaseModel</th><td><code>struct&lt;...&gt;</code> of its fields</td></tr>
       </table>
-      <p>A plain <code>datetime</code> field then refuses a timezone-aware value: <code>SampleError: invalid scene:date at 'children': timezone-aware datetime needs a timestamp with a timezone (expected timestamp[us], got datetime)</code>. Annotate it as the spatial and temporal profiles do. This contract binds a group to the folders and files under the sample, and another to the files in each folder:</p>
+      <p>A plain <code>datetime</code> field then refuses a timezone-aware value: <code>SampleError: invalid scene:date at 'sample': timezone-aware datetime needs a timestamp with a timezone (expected timestamp[us], got datetime)</code>. Annotate it as the spatial and temporal profiles do. This contract binds a group to the folders and files under the sample, and another to the files in each folder:</p>
 <pre><code class="language-python">from datetime import datetime, timezone
 from typing import Annotated
 
@@ -334,13 +335,13 @@ class Band(BaseModel):
 pairs = taco.Contract(
     structure=["before/B02.bin", "after/B02.bin", "mask.bin"],
     metadata=[
-        taco.Level("children", scene=Scene | None),
-        taco.Level("children/before", band=Band),
-        taco.Level("children/after", band=Band),
+        taco.Level("sample", scene=Scene | None),
+        taco.Level("sample/before", band=Band),
+        taco.Level("sample/after", band=Band),
     ],
 )
 pairs.levels</code></pre>
-<pre class="output"><code>('sample', 'children', 'children/before', 'children/after')</code></pre>
+<pre class="output"><code>('samples', 'sample', 'sample/before', 'sample/after')</code></pre>
 
       <h3 id="collection">Collection</h3>
 <pre><code class="sig language-python">taco.Collection(*, contract, id, description, licenses, providers, tasks=None, title=None,
@@ -364,6 +365,7 @@ pairs.levels</code></pre>
       <p>Invalid collection data raises <code>CollectionError</code>. An invalid contract raises <code>ContractError</code>; a missing required Python argument raises <code>TypeError</code>.</p>
 <pre><code class="sig language-python">Collection.replace(**changes) -&gt; taco.Collection</code></pre>
       <p>Returns a copy with some arguments or groups replaced. A group set to <code>None</code> is removed. Replacing the contract also drops the groups of built-in extensions the new contract does not use.</p>
+      <p>A collection read from a TACO 3.0.0 dataset keeps <code>version</code> <code>"3.0.0"</code>, and <code>open_writer</code> refuses it. <code>replace()</code> returns it as a 4.0.0 collection, with the 4.0.0 extension identifiers, such as Split 2.0.0, and raises <code>CollectionError</code> when its contract breaks a 4.0.0 rule, such as a folder name ending in <code>.parquet</code>.</p>
 <pre><code class="language-python">renamed = collection.replace(title="Tiny", source={"mission": "Sentinel-2"})
 renamed.title, renamed.metadata, collection.title</code></pre>
 <pre class="output"><code>('Tiny', {'source': {'mission': 'Sentinel-2'}}, None)</code></pre>
@@ -373,7 +375,7 @@ renamed.title, renamed.metadata, collection.title</code></pre>
 taco.Asset(source, *, path=None, metadata=None)
 taco.Folder(path, *, metadata)
 taco.Metadata(**groups)</code></pre>
-      <p>Immutable objects that describe one sample. Metadata goes on the object it describes, and the writer stores it at that object's level: <code>Sample.metadata</code> at <code>sample</code>, a file or folder directly under the sample at <code>children</code>, and a file inside <code>before/</code> at <code>children/before</code>.</p>
+      <p>Immutable objects that describe one sample. Metadata goes on the object it describes, and the writer stores it at that object's level: <code>Sample.metadata</code> at <code>samples</code>, a file or folder directly under the sample at <code>sample</code>, and a file inside <code>before/</code> at <code>sample/before</code>.</p>
       <table class="spec">
         <tr><th>Sample.id</th><td>A non-empty <code>str</code>, unique in the dataset. It is the identity that export and consolidation keep, unlike <code>taco:sample_index</code>.</td></tr>
         <tr><th>Sample.assets</th><td>An <code>Asset</code>, a source, or a sequence of them.</td></tr>
@@ -405,7 +407,7 @@ with taco.open_writer(pairs_collection, "pairs.zip", overwrite=True) as writer:
     writer.add(sample)
     writer.run()
 
-taco.open_dataset("pairs.zip").sql('SELECT "internal:relative_path", "scene:date" FROM children').to_pylist()</code></pre>
+taco.open_dataset("pairs.zip").sql('SELECT "internal:relative_path", "scene:date" FROM sample').to_pylist()</code></pre>
 <pre class="output"><code>[{'internal:relative_path': '0/before',
   'scene:date': datetime.datetime(2024, 1, 5, 0, 0, tzinfo=zoneinfo.ZoneInfo(key='UTC'))},
  {'internal:relative_path': '0/after',
@@ -435,7 +437,7 @@ taco.open_dataset("pairs.zip").sql('SELECT "internal:relative_path", "scene:date
         <tr><th>batch_size</th><td>A positive <code>int</code>, the rows each level buffers before its extensions run. Finished batches are gathered into row groups of <code>row_group_size</code> rows.</td></tr>
         <tr><th>parquet_options</th><td>A mapping of <code>pyarrow.parquet.ParquetWriter</code> arguments, merged over <code>compression="zstd"</code>, level 9, and <code>write_statistics=True</code>. <code>row_group_size</code> is not accepted here and raises <code>ValueError</code> from <code>run()</code>.</td></tr>
         <tr><th>partition_size</th><td>ZIP only. Payload bytes per partition, an <code>int</code> or text such as <code>"4GB"</code>. Units are binary: <code>"4GB"</code> is 4 &times; 1024<sup>3</sup> bytes.</td></tr>
-        <tr><th>partition_by</th><td>ZIP only. A <code>sample</code>-level field other than <code>id</code>, one partition per value. It may be a field an extension produces.</td></tr>
+        <tr><th>partition_by</th><td>ZIP only. A field of the <code>samples</code> level other than <code>id</code>, one partition per value. It may be a field an extension produces.</td></tr>
         <tr><th>progress</th><td>Shows tqdm bars while a ZIP build plans, writes metadata and packs, or while a FOLDER build writes. They stay silent when the output is not a terminal.</td></tr>
         <tr><th>workers</th><td>A positive <code>int</code>, the processes that build partitions; above 1 only with <code>partition_size</code> or <code>partition_by</code>. Workers start with <code>spawn</code>, so the collection, its models and extensions must be picklable and importable, not defined in a notebook, and a script needs an <code>if __name__ == "__main__":</code> guard.</td></tr>
       </table>
@@ -507,7 +509,7 @@ taco.read("growing").select(["taco:sample_index", "id"]).to_pylist()</code></pre
  {'taco:sample_index': 2, 'id': 'b0'}]</code></pre>
       <p>New samples continue the existing indices. An append stages samples, Parquet levels and <code>COLLECTION.json</code> under <code>.taco-append/</code>. It moves the samples into <code>DATA/</code>, switches <code>METADATA/</code> to commit, in one step where the system can swap two directories, as Linux and macOS can, and with two renames elsewhere, then publishes <code>COLLECTION.json</code>. Readers ignore the staging folder.</p>
       <p>If the writer stops, the next append rolls back work before the metadata switch or completes work after it. Until recovery, <code>validate</code> may report extra samples in <code>DATA/</code>. A concurrent append raises <code>WriterError: another writer is appending to &lt;dataset&gt;</code>. An append also raises <code>WriterError</code> if the collection <code>id</code>, contract or extension parameters change, or if sample IDs repeat. To publish the folder as one archive, export it:</p>
-<pre><code class="language-python">taco.export("growing", "growing.zip", sql="SELECT * FROM sample", overwrite=True).samples</code></pre>
+<pre><code class="language-python">taco.export("growing", "growing.zip", sql="SELECT * FROM samples", overwrite=True).samples</code></pre>
 <pre class="output"><code>3</code></pre>
 
       <h3 id="partitions">Partitions and TACOCAT</h3>
@@ -529,7 +531,7 @@ taco.read("parts").select(["source_file", "taco:sample_index", "id"]).to_pylist(
 <pre><code class="language-python">import taco
 from taco.extensions.sample.split import Split
 
-contract = taco.Contract(structure=["data.bin"], metadata=[taco.Level("sample", split=Split)])
+contract = taco.Contract(structure=["data.bin"], metadata=[taco.Level("samples", split=Split)])
 collection = taco.Collection(contract=contract, id="sized", description="Partitions by size",
                              licenses=["MIT"], providers=["Example Lab"])
 
@@ -561,13 +563,13 @@ dem = taco.Contract(
     structure=["dem.rumi", "mask.tif"],
     metadata=[
         taco.Level(
-            "sample",
+            "samples",
             spatial=Spatial,
             split=Split,
             majortom=MajorTOM(dist_km=10, centroid="spatial:centroid"),
             geoenrich=GeoEnrich(["elevation", "admin_countries"]),
         ),
-        taco.Level("children", rumi=Rumi(stats=["mean", "p98"])),
+        taco.Level("sample", rumi=Rumi(stats=["mean", "p98"])),
     ],
 )
 dem_collection = taco.Collection(
@@ -579,8 +581,8 @@ dem_collection = taco.Collection(
     labels=Labels(files={"mask.tif": {0: Label("land", "Dry ground"), 1: Label("water", "Open water")}}),
     ml=ML(inputs=["dem.rumi"], targets=["mask.tif"]),
 )
+list(dem.metadata["samples"])
 list(dem.metadata["sample"])
-list(dem.metadata["children"])
 [url.split("/")[-3] for url in dem_collection.extensions]</code></pre>
 <pre class="output"><code>['spatial:geometry', 'spatial:bbox', 'spatial:centroid', 'spatial:proj_code', 'spatial:proj_shape',
  'spatial:proj_transform', 'split:split', 'majortom:code', 'geoenrich:elevation',
@@ -588,14 +590,14 @@ list(dem.metadata["children"])
 ['rumi:header', 'rumi:mean', 'rumi:p98']
 ['geoenrich', 'labels', 'majortom', 'ml', 'rumi', 'split', 'stac']</code></pre>
       <p><code>Collection.extensions</code> records schema URLs for extensions in use; <code>Spatial</code> belongs to STAC. <code>MajorTOM</code> reads <code>stac:centroid</code> unless <code>centroid=</code> selects another field. <code>GeoEnrich</code> uses the 10 km <code>majortom:code</code> by default, or the centroid with <code>backend="earthengine"</code>.</p>
-      <p>The writer orders extensions by their required inputs. Missing inputs fail when the contract is built: <code>ContractError: extensions at 'sample' require missing fields ['stac:centroid']</code>. Binding a built-in to the wrong namespace also fails: <code>ContractError: MajorTOM must use metadata namespace 'majortom', got 'mt'</code>.</p>
+      <p>The writer orders extensions by their required inputs. Missing inputs fail when the contract is built: <code>ContractError: extensions at 'samples' require missing fields ['stac:centroid']</code>. Binding a built-in to the wrong namespace also fails: <code>ContractError: MajorTOM must use metadata namespace 'majortom', got 'mt'</code>.</p>
       <p>Some extensions do work at <code>run()</code>. <code>Rumi</code> reads each local <code>.rumi</code> file and needs <code>taco-eo[rumi]</code>. <code>GeoEnrich</code> with the default <code>majortom-index</code> backend downloads the Major TOM index into the <a href="#cache">cache</a> and revalidates it on every build, and with <code>backend="earthengine"</code> it needs <code>taco-eo[geoenrich]</code> and Earth Engine credentials.</p>
 
       <h3 id="custom">Writing an extension</h3>
       <p>Subclass <code>taco.Extension</code> and bind an instance in a <code>Level</code>. <a href="api-extensions.html#custom">Writing an extension</a> lists what it defines, with a worked example.</p>
 
       <h2 class="part" id="tools">Validate, export and consolidate</h2>
-      <p>The overview sums up these three calls under <a href="api.html#validate">Validate, export, consolidate</a>. They need the writer extra.</p>
+      <p>The overview sums up these three calls under <a href="api.html#validate">Validate, export, consolidate</a>. They need the writer extra. <code>validate</code> reports a TACO 3.0.0 dataset as an error, and <code>consolidate</code> and an append refuse one, since only the readers and <code>export</code> take that version.</p>
 
       <h3 id="validate">validate</h3>
 <pre><code class="sig language-python">taco.validate(path, *, check_data=True) -&gt; taco.validate.ValidationReport</code></pre>
@@ -631,7 +633,7 @@ Issue(severity='error', code='data', message='1 data files referenced by metadat
       <table class="spec">
         <tr><th>source</th><td>One source, or an open <code>Dataset</code> whose native handle is reused. A source list raises <code>ValueError: export reads one dataset</code>.</td></tr>
         <tr><th>output</th><td>A <code>.zip</code> path, or any other path for a FOLDER.</td></tr>
-        <tr><th>sql</th><td>A query over <code>dataset</code>, <code>sample</code> or any level, as in <a href="#sql"><code>sql</code></a>. It must return <code>taco:sample_index</code>, which every relation carries during the export. Its values must be integers, HUGEINT and DECIMAL included; NULL, negative values and indices past the last sample are ignored, and any other type raises <code>ValueError</code>.</td></tr>
+        <tr><th>sql</th><td>A query over <code>dataset</code>, <code>samples</code> or any other level, as in <a href="#sql"><code>sql</code></a>. It must return <code>taco:sample_index</code>, which every relation carries during the export. Its values must be integers, HUGEINT and DECIMAL included; NULL, negative values and indices past the last sample are ignored, and any other type raises <code>ValueError</code>.</td></tr>
         <tr><th>overwrite</th><td>Replaces an existing output.</td></tr>
         <tr><th>**fields</th><td>Collection arguments or groups to replace, as in <a href="#collection"><code>Collection.replace</code></a>, except <code>contract</code> and <code>sources</code>.</td></tr>
       </table>
@@ -657,7 +659,7 @@ taco.read("tiny-train.zip").select(["taco:sample_index", "id"]).to_pylist()</cod
 )
 peaks.samples, peaks.size</code></pre>
 <pre class="output"><code>(2, 102681)</code></pre>
-      <p><code>export</code> always shows its progress bars in an interactive terminal.</p>
+      <p>The output is always a TACO 4.0.0 dataset, so exporting with <code>sql="SELECT * FROM samples"</code> converts a whole 3.0.0 source. <code>export</code> always shows its progress bars in an interactive terminal.</p>
 
       <h3 id="consolidate">consolidate</h3>
 <pre><code class="sig language-python">taco.consolidate(archives, output=None, *, name=".tacocat", overwrite=False,
@@ -694,16 +696,16 @@ ConsolidationError: partitions live in different directories; pass output= expli
       <p>Argument checks raise plain <code>ValueError</code> or <code>TypeError</code>, an existing output raises <code>FileExistsError</code>, and a model value raises Pydantic's <code>ValidationError</code>. <code>Dataset.sql</code> raises DuckDB exceptions, all subclasses of <code>duckdb.Error</code>: <code>ParserException</code> for a syntax error such as an unquoted field, <code>CatalogException</code> for an unknown relation and <code>BinderException</code> for an unknown column.</p>
 <pre class="output"><code>SampleError: required asset 'mask.bin' is missing
 SampleError: sample id 's1' appears more than once
-SampleError: metadata group 'quality' is required at 'sample'
+SampleError: metadata group 'quality' is required at 'samples'
 SampleError: inline assets need an explicit contract path
-ContractError: metadata has unknown levels ['children/x']; valid levels are ['sample', 'children']
+ContractError: metadata has unknown levels ['sample/x']; valid levels are ['samples', 'sample']
 CollectionError: collection id is invalid
 WriterError: append would duplicate sample ids: ['a0']
 ContainerError: taco: files contains unknown structure leaf: nope.bin
 ValueError: partition_by cannot be 'id'; it is unique, so every sample would be its own partition
 ValueError: workers requires a partitioned ZIP dataset
 ParserException: Parser Error: syntax error at or near ":"
-CatalogException: Catalog Error: Table with name children/missing does not exist!</code></pre>
+CatalogException: Catalog Error: Table with name sample/missing does not exist!</code></pre>
 
       <nav class="pager" aria-label="Pages">
         <a class="prev" href="api-extensions.html"><span>Previous</span>Extensions</a>

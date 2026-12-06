@@ -116,18 +116,27 @@ do not interrupt downloads.
 - anything else is probed as a CoZIP archive and must report profile 2.
 
 The contract is then checked: a supported `taco:version`, a non-empty
-`taco:structure` of strings with parseable variable leaves, a `taco:metadata` object
-whose levels map one to one onto the Parquet files, `sample` present, `children` present
-whenever child levels exist, every `children/...` level preceded by its parent, and
-`rumi` fields limited to the header and statistics. Their types and optional file
+`taco:structure` of strings with parseable variable leaves and no folder ending in
+`.parquet`, a `taco:metadata` object whose levels map one to one onto the Parquet
+files, `samples` present, `sample` present whenever folder levels exist, every
+`sample/...` level preceded by its parent, and `rumi` fields limited to the header
+and statistics. Their types and optional file
 selections are checked here as well. `core/src/rumi.hpp` holds the statistic grammar
 shared with the SQL builder.
 
-`declared_levels` takes the levels from `taco:metadata` and computes each filename
-with `level_to_file`. It never reads a level back from a filename, because
-`children/a_/b` and `children/a/_b` share one, and it refuses two levels whose
-filenames are equal ignoring case. `match_files` then fails on a missing or a stray
-Parquet.
+`declared_levels` takes the levels from `taco:metadata` and computes each file with
+`level_to_file` (`core/src/paths.cpp`): `sample/before` is `sample/before.parquet`
+below `METADATA/` or `.tacocat/`. It never reads a level back from a filename, and it
+refuses two levels whose files are equal ignoring case. `match_files` then fails on a
+missing or a stray Parquet.
+
+The core accepts `taco:version` 4.0.0 and 3.0.0. For 3.0.0 (`Contract::legacy`) it
+renames the levels to their 4.0.0 names (`upgraded_level`), keeps the old files
+through `legacy_level_file` (`sample/before` is `children__before.parquet`), applies
+the 3.0.0 rule that a sequence needs `min >= 1`, and returns a `COLLECTION.json` whose
+`taco:metadata` carries the 4.0.0 names while `taco:version` stays `3.0.0`. The
+bindings read that version to emit their warning. `sources.cpp` refuses a source list
+that mixes the two versions.
 
 For a ZIP the core reads the byte-zero index and fetches `COLLECTION.json` plus every
 indexed Parquet range in one batch. For a remote directory it fetches the files named
@@ -186,11 +195,11 @@ folder such as `id=7/` in the path would replace the `id` column. Three shapes c
 out:
 
 - **level**: `SELECT <projection> FROM read_parquet('<level>.parquet', hive_partitioning = false)`, the raw view.
-- **flat (long)**: one `UNION ALL BY NAME` branch per child level, each joined up to
-  the sample level, projecting `path`, `taco:location` and the ancestor columns.
+- **flat (long)**: one `UNION ALL BY NAME` branch per level below `samples`, each joined up to
+  the `samples` level, projecting `path`, `taco:location` and the ancestor columns.
   `ancestor_projection` walks child to sample and keeps the first occurrence of each
   field name, so a deeper level shadows a shallower one; the result is sorted by name.
-- **pivot (wide)**: the sample level plus a `LEFT JOIN LATERAL` that pivots the child
+- **pivot (wide)**: the `samples` level plus a `LEFT JOIN LATERAL` that pivots the child
   branches for that one sample. A fixed leaf becomes
   `MAX(CASE WHEN path = '<decl>' THEN "taco:location" END)`; a variable leaf becomes
   `list(... ORDER BY TRY_CAST(regexp_extract(path, '^prefix(0|[1-9][0-9]*)suffix$', 1)

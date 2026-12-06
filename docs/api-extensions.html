@@ -70,20 +70,20 @@
       <p>The keyword is the namespace. A profile such as <a href="#stac"><code>STAC</code></a> or <a href="#split"><code>Split</code></a> is passed as a class, and its values row by row in <a href="api-python.html#sample"><code>taco.Metadata</code></a>. An operation such as <a href="#majortom"><code>MajorTOM(dist_km=10)</code></a> is passed as an instance, and <a href="api-python.html#open_writer">the writer</a> computes its columns. Collection extensions, such as <a href="#labels"><code>Labels</code></a>, are instances.</p>
       <figure class="steps" data-step="1">
         <div class="steps-say">
-          <p data-k="1" data-name="levels"><b>Levels.</b> A sample extension binds to a <code>Level</code> and <mark class="steps-mark">writes columns of that level</mark>, one value per row. Here <a href="#stac">STAC</a>, <a href="#majortom">MajorTOM</a> and <a href="#split">Split</a> fill the <code>sample</code> table, and <a href="#rumi">Rumi</a> fills <code>children</code>.</p>
+          <p data-k="1" data-name="levels"><b>Levels.</b> A sample extension binds to a <code>Level</code> and <mark class="steps-mark">writes columns of that level</mark>, one value per row. Here <a href="#stac">STAC</a>, <a href="#majortom">MajorTOM</a> and <a href="#split">Split</a> fill the <code>samples</code> table, and <a href="#rumi">Rumi</a> fills <code>sample</code>.</p>
           <p data-k="2" data-name="collection"><b>Collection.</b> A collection extension binds to <code>Collection</code> and <mark class="steps-mark">writes keys of <code>COLLECTION.json</code></mark>. The writer adds the counts and parameters of the sample extensions there too.</p>
           <p data-k="3" data-name="order"><b>Order.</b> The writer runs extensions <mark class="steps-mark">in the order of the fields they read</mark>. <a href="#stac">STAC</a> writes the centroid, <a href="#majortom">MajorTOM</a> reads it, and <a href="#geoenrich">GeoEnrich</a> reads the MajorTOM code. A missing input fails when the contract is built.</p>
         </div>
         <div class="steps-view">
-        <svg viewBox="0 0 660 236" role="img" aria-label="Three views of where extensions write. Sample extensions write columns of the level they bind to: stac:centroid, majortom:code and split:split in the sample table, rumi:header and rumi:mean in the children table. Collection extensions write keys of COLLECTION.json such as labels:files, ml:inputs and scientific:doi, beside split:counts and the MajorTOM parameters. Extensions run in the order of the fields they read: STAC writes stac:centroid, MajorTOM reads it and writes majortom:code, GeoEnrich reads that.">
+        <svg viewBox="0 0 660 236" role="img" aria-label="Three views of where extensions write. Sample extensions write columns of the level they bind to: stac:centroid, majortom:code and split:split in the samples table, rumi:header and rumi:mean in the sample table. Collection extensions write keys of COLLECTION.json such as labels:files, ml:inputs and scientific:doi, beside split:counts and the MajorTOM parameters. Extensions run in the order of the fields they read: STAC writes stac:centroid, MajorTOM reads it and writes majortom:code, GeoEnrich reads that.">
           <defs><marker id="ext-head" markerWidth="8" markerHeight="8" refX="6.5" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#492ae8"></path></marker></defs>
 
           <g data-k="1">
             <rect x="0" y="8" width="660" height="58" fill="#f6f6f4"></rect>
-            <text class="tc-mono" x="16" y="32">taco.Level("sample", stac=STAC, majortom=MajorTOM(dist_km=10), split=Split)</text>
-            <text class="tc-mono" x="16" y="52">taco.Level("children", rumi=Rumi(stats=["mean"]))</text>
+            <text class="tc-mono" x="16" y="32">taco.Level("samples", stac=STAC, majortom=MajorTOM(dist_km=10), split=Split)</text>
+            <text class="tc-mono" x="16" y="52">taco.Level("sample", rumi=Rumi(stats=["mean"]))</text>
 
-            <text class="tc-title" x="0" y="96">sample</text>
+            <text class="tc-title" x="0" y="96">samples</text>
             <rect class="tc-box" x="0" y="106" width="380" height="66"></rect>
             <text class="tc-mono is-head" x="10" y="122">id</text>
             <text class="tc-mono is-head" x="64" y="122">stac:centroid</text>
@@ -92,7 +92,7 @@
             <text class="tc-mono" x="10" y="142">lima-a</text><text class="tc-mono" x="64" y="142">-77.05, -12.05</text><text class="tc-mono" x="170" y="142">MT10km_0135D_0839L</text><text class="tc-mono" x="306" y="142">train</text>
             <text class="tc-mono" x="10" y="160">lima-b</text><text class="tc-mono" x="64" y="160">-76.95, -12.05</text><text class="tc-mono" x="170" y="160">MT10km_0135D_0838L</text><text class="tc-mono" x="306" y="160">test</text>
 
-            <text class="tc-title" x="400" y="96">children</text>
+            <text class="tc-title" x="400" y="96">sample</text>
             <rect class="tc-box" x="400" y="106" width="260" height="66"></rect>
             <text class="tc-mono is-head" x="410" y="122">path</text>
             <text class="tc-mono is-head" x="500" y="122">rumi:header</text>
@@ -133,7 +133,7 @@
             <path class="tc-arrow" d="M534 80 H570" marker-end="url(#ext-head)"></path>
             <text class="tc-mono" x="578" y="84">geoenrich:*</text>
             <text class="tc-say" x="0" y="150">each extension runs after the fields it reads exist</text>
-            <text class="tc-note" x="0" y="176">without STAC: ContractError: extensions at 'sample' require missing fields ['stac:centroid']</text>
+            <text class="tc-note" x="0" y="176">without STAC: ContractError: extensions at 'samples' require missing fields ['stac:centroid']</text>
           </g>
         </svg>
         </div>
@@ -185,7 +185,7 @@ def build(path, contract, samples, **collection):
       <h3 id="stac">STAC</h3>
 <pre><code class="sig language-python">STAC(*, geometry=None, bbox=None, centroid=None, datetime=None, start_datetime=None, end_datetime=None, proj_code=None, proj_shape=None, proj_transform=None)</code></pre>
       <p>Where and when a sample was taken. Give a grid, as <code>proj_code</code>, <code>proj_shape</code> as <code>(height, width)</code> and a rasterio <code>proj_transform</code>, or an EPSG:4326 WKB <code>geometry</code>; and a <code>datetime</code> or an inclusive <code>start_datetime</code> and <code>end_datetime</code>. The writer fills the float32 <code>centroid</code>. <code>Spatial</code> keeps only the location fields and <code>Temporal</code> only the time fields. A level has at most one of the three.</p>
-<pre><code class="language-python">contract = taco.Contract(structure=["image.tif"], metadata=[taco.Level("sample", stac=STAC)])
+<pre><code class="language-python">contract = taco.Contract(structure=["image.tif"], metadata=[taco.Level("samples", stac=STAC)])
 samples = [
     taco.Sample(id="lima-a", assets=b"a", metadata=taco.Metadata(stac=grid(-77.1))),
     taco.Sample(id="lima-b", assets=b"b", metadata=taco.Metadata(stac=grid(-77.0, day=2))),
@@ -216,7 +216,7 @@ lima.read().select(["id", "stac:centroid", "stac:datetime"]).to_pylist()</code><
 
 contract = taco.Contract(
     structure=["image.tif"],
-    metadata=[taco.Level("sample", stac=STAC, majortom=MajorTOM(dist_km=10, extra={"code_100km": 100}))],
+    metadata=[taco.Level("samples", stac=STAC, majortom=MajorTOM(dist_km=10, extra={"code_100km": 100}))],
 )
 lima = build("majortom.zip", contract, samples)
 lima.read().select(["id", "majortom:code", "majortom:code_100km"]).to_pylist()
@@ -251,14 +251,14 @@ contract = taco.Contract(
     structure=["image.tif"],
     metadata=[
         taco.Level(
-            "sample",
+            "samples",
             stac=STAC,
             majortom=MajorTOM(dist_km=10),
             geoenrich=GeoEnrich(["elevation", "population", "admin_countries"]),
         )
     ],
 )
-{name: str(field.type) for name, field in contract.metadata["sample"].items() if name.startswith("geoenrich:")}</code></pre>
+{name: str(field.type) for name, field in contract.metadata["samples"].items() if name.startswith("geoenrich:")}</code></pre>
 <pre class="output"><code>{'geoenrich:elevation': 'float',
  'geoenrich:population': 'float',
  'geoenrich:admin_countries': 'string'}</code></pre>
@@ -271,18 +271,18 @@ contract = taco.Contract(
 
 contract = taco.Contract(
     structure=["dem.rumi"],
-    metadata=[taco.Level("sample", rumi=Rumi(stats=["mean", "p98", "maximum_b1"]))],
+    metadata=[taco.Level("samples", rumi=Rumi(stats=["mean", "p98", "maximum_b1"]))],
 )
-{name: str(field.type) for name, field in contract.metadata["sample"].items()}</code></pre>
+{name: str(field.type) for name, field in contract.metadata["samples"].items()}</code></pre>
 <pre class="output"><code>{'rumi:header': 'binary', 'rumi:mean': 'double', 'rumi:p98': 'double', 'rumi:maximum_b1': 'double'}</code></pre>
       <p>Fields and rules: <a href="spec/extensions/rumi.html">Rumi extension</a>.</p>
 
       <h3 id="split">Split</h3>
 <pre><code class="sig language-python">Split(*, split: Literal["train", "validation", "test", "excluded"])</code></pre>
-      <p>The partition of each sample, at the <code>sample</code> level only and never null. The writer counts the samples of each partition in <code>split:counts</code>, and <a href="api-python.html#partitions"><code>partition_by="split:split"</code></a> writes one ZIP per partition.</p>
+      <p>The partition of each sample, at the <code>samples</code> level only and never null. The writer counts the samples of each partition in <code>split:counts</code>, and <a href="api-python.html#partitions"><code>partition_by="split:split"</code></a> writes one ZIP per partition. Its identifier is <code>https://asterisk.coop/taco/spec/extensions/split/v2.0.0/schema.json</code>; version 1.0.0, written for the levels of TACO 3.0.0, belongs to 3.0.0 datasets only, and a 4.0.0 collection that lists it raises <code>CollectionError</code>.</p>
 <pre><code class="language-python">from taco.extensions.sample.split import Split
 
-contract = taco.Contract(structure=["image.tif"], metadata=[taco.Level("sample", split=Split)])
+contract = taco.Contract(structure=["image.tif"], metadata=[taco.Level("samples", split=Split)])
 lima = build(
     "split.zip",
     contract,
@@ -337,7 +337,7 @@ class Scene(BaseModel):
 
 contract = taco.Contract(
     structure=["mask.tif"],
-    metadata=[taco.Level("sample", scene=Scene)],
+    metadata=[taco.Level("samples", scene=Scene)],
 )
 lima = build(
     "labels.zip",
@@ -406,7 +406,7 @@ lima.collection.metadata["scientific"]</code></pre>
         <tr><th>__taco_complete_level__</th><td>Class variable, <code>True</code> to receive the whole level as one batch.</td></tr>
         <tr><th>__taco_row_local__</th><td>Class variable, <code>True</code> to skip the check that the output of a row depends only on that row.</td></tr>
       </table>
-      <p><code>taco.ExtensionContext</code> has <code>level</code>, a <code>str</code>; <code>columns</code>, a mapping from qualified field to the values of the batch; and <code>assets</code>, a tuple with the local <code>Path</code> of each row's file, or <code>None</code> for a folder row and for <code>sample</code> rows unless the structure is one fixed file.</p>
+      <p><code>taco.ExtensionContext</code> has <code>level</code>, a <code>str</code>; <code>columns</code>, a mapping from qualified field to the values of the batch; and <code>assets</code>, a tuple with the local <code>Path</code> of each row's file, or <code>None</code> for a folder row and for <code>samples</code> rows unless the structure is one fixed file.</p>
 <pre><code class="language-python">from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, ClassVar
@@ -437,7 +437,7 @@ class Pixels(taco.Extension):
 tiles = taco.Collection(
     contract=taco.Contract(
         structure=["image.bin"],
-        metadata=[taco.Level("sample", stac=STAC, majortom=MajorTOM(dist_km=10), pixels=Pixels())],
+        metadata=[taco.Level("samples", stac=STAC, majortom=MajorTOM(dist_km=10), pixels=Pixels())],
     ),
     id="lima-tiles",
     description="Two 256 by 256 tiles over Lima",

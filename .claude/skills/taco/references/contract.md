@@ -14,7 +14,7 @@ contract = taco.Contract(
     structure=["before/B02.tif", "before/B03.tif", "after/B02.tif", "mask.tif"],
     metadata=[...],   # taco.Level objects, or a plain mapping, see metadata.md
 )
-contract.levels      # ('sample', 'children', 'children/before', 'children/after')
+contract.levels      # ('samples', 'sample', 'sample/before', 'sample/after')
 contract.leaves      # parsed Leaf objects, in declaration order
 contract.folders     # frozenset of folder tuples
 contract.to_dict()   # the serialized form used for equality and COLLECTION.json
@@ -29,16 +29,27 @@ component is printable ASCII so one contract is valid in FOLDER and ZIP.
 A **fixed file** appears exactly once per sample and is written literally:
 `s2_l1c.tif`, `before/B02.tif`.
 
-A **variable sequence** is `prefix*[min,max].ext` with `1 <= min <= max <= 2^53 - 1`,
-the bounds plain decimal integers with no sign, spaces or leading zeros (the core,
-Python and JavaScript share this rule). The prefix is checked only through the names
-it produces, so `img.*[1,3].tif` and `img *[1,3].tif` are valid, `img*[ 1,3].tif` is not. A sample
-holding `k` files names them `prefix0.ext` to `prefix{k-1}.ext`, contiguous, with
-`min <= k <= max`.
+A **variable sequence** is `prefix*[min,max].ext` with `0 <= min <= max`,
+`1 <= max <= 2^53 - 1`, the bounds plain decimal integers with no sign, spaces or
+leading zeros (the core, Python and JavaScript share this rule). The prefix is checked
+only through the names it produces, so `img.*[1,3].tif` and `img *[1,3].tif` are
+valid, `img*[ 1,3].tif` is not. A sample holding `k` files names them `prefix0.ext` to
+`prefix{k-1}.ext`, contiguous, with `min <= k <= max`.
 
 ```python
 taco.Contract(structure=["img*[4,16].tif"])       # img0.tif .. img15.tif
 taco.Contract(structure=["before/mask*[1,5].tif"])
+taco.Contract(structure=["image.tif", "alpha/a*[0,1].tif"])   # optional band
+```
+
+`min = 0` makes a sequence **optional**. A sample without its files reads as `[]` in
+the `<prefix>::location` column, never null. A folder whose sequences are all empty
+in a sample keeps its row in the metadata but has no directory under `DATA/`. A
+sample must still hold at least one file, and `[0,0]` is refused:
+
+```
+ContractError: variable leaf 'a*[0,0].tif' must allow at least one file
+SampleError: a sample must contain at least one file
 ```
 
 The `*` is a **cardinal index, not a glob**. `Leaf.match_index` rejects a non-digit
@@ -88,34 +99,34 @@ position with a digit-width automaton rather than sampling names, so it is exact
 | --- | --- |
 | `:` | Exactly one in every user field. Never in a folder name, file name or level key. |
 | `/` | Separates path and level segments. Never inside a component. |
-| `__` | Replaces `/` in Parquet filenames. Never in a name, namespace or field. |
 
-A component may not contain `<>:"\|?*[]`, may not end with a space or a dot, and may
-not be `.` or `..`. `*`, `[` and `]` are freed only in the last component of a
-structure declaration, where a variable sequence may use them.
+`__` is an ordinary sequence of characters, allowed in folder names, file names and
+field names. A component may not contain `<>:"\|?*[]`, may not end with a space or a
+dot, and may not be `.` or `..`. `*`, `[` and `]` are freed only in the last
+component of a structure declaration, where a variable sequence may use them.
+
+A folder's table is `<folder>.parquet` beside the directory of its sibling folders,
+so a **folder name** must not end with `.parquet` in any case, and is at most 247
+bytes so its table name fits in 255:
 
 ```
-ContractError: structure path component 'a__b.tif' must not contain '__'
 ContractError: structure path must use '/' as separator: 'a\\b.tif'
-```
-
-The filename mapping cannot be reversed, since a folder name may start or end with
-`_`. Two levels whose filenames are equal ignoring case are refused, by
-`taco.Contract` and by the core when it opens the collection:
-
-```
-ContractError: levels 'children/a_/b' and 'children/a/_b' both map to METADATA/children__a___b.parquet
+ContractError: folder 'x.parquet' in 'x.parquet/a.tif' must not end with '.parquet'
+ContractError: folder 'aaaaaaaaaaaaaaaa'... in '<path>' is longer than 247 bytes
 ```
 
 ## Levels come from folders
 
-`Contract._derive_levels` walks the folder tree: `sample`, `children`, then one
-`children/<folder-path>` per folder, shallowest first and, within a depth, in
-declaration order. A structure with no folders has exactly `sample` and `children`.
+`Contract._derive_levels` walks the folder tree: `samples`, `sample`, then one
+`sample/<folder-path>` per folder, shallowest first and, within a depth, in
+declaration order. A structure with no folders has exactly `samples` and `sample`.
+Each level is named after the directory it lists, with the sample index replaced by
+`sample`: `DATA/42/before/` is `sample/before`, stored in
+`METADATA/sample/before.parquet`.
 
-`children/before` holds one row per direct child of every `before/` folder, across all
-samples. A nested folder adds `children/before/bands`, whose parent is
-`children/before`.
+`sample/before` holds one row per direct child of every `before/` folder, across all
+samples. A nested folder adds `sample/before/bands`, whose parent is
+`sample/before`.
 
 Note the two orders: `Contract.levels` is declaration order, while the core sorts its
 own list. See reading.md.
@@ -126,7 +137,7 @@ own list. See reading.md.
 sample = taco.Sample(
     id="lima-0001",                                  # non-empty, unique in the dataset
     assets=[...],                                    # Asset, a source, or a sequence
-    metadata=taco.Metadata(split=Split(split="train")),  # sample-level groups
+    metadata=taco.Metadata(split=Split(split="train")),  # groups of the samples level
     folders=[taco.Folder("before", metadata=...)],   # only folders that carry metadata
 )
 ```
@@ -164,10 +175,11 @@ That order becomes `internal:current_id` in the child tables.
 | `assets do not match the structure: ['zzz.tif']` | An asset satisfies no declaration |
 | `duplicate asset path 'mask.tif'` | Two assets claim the same declaration |
 | `zero-byte assets are not allowed: <path>` | Every stored file needs one byte |
+| `a sample must contain at least one file` | Every optional sequence was left empty |
 | `sample id must be a non-empty string` | `id` missing or blank |
 | `sample id 's0' appears more than once` | Duplicate within one writer |
-| `metadata group 'ml' is required at 'sample'` | A non-optional group was omitted |
-| `metadata groups at 'children' are not declared: ['x']` | A group the level does not declare |
+| `metadata group 'ml' is required at 'samples'` | A non-optional group was omitted |
+| `metadata groups at 'sample' are not declared: ['x']` | A group the level does not declare |
 | `generated extension groups cannot be supplied: ['rumi']` | An output-only extension was passed a value |
 
 ## From and to `COLLECTION.json`

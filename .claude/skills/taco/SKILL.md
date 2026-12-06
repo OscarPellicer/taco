@@ -32,9 +32,10 @@ Trust the source and `docs/spec/SPEC.md` for current behavior.
 - **The contract is frozen.** `taco.Contract(structure=[...], metadata=...)` declares
   every file a sample may hold and every field each level stores. Changing it makes a
   different dataset that needs a new `id`; an append re-checks it.
-- **Levels are rows, not depth.** `sample` has one row per sample, `children` one row
-  per direct child of a sample, `children/<folder>` one row per direct child of that
-  folder in every sample. One Parquet each, joined by
+- **Levels mirror `DATA/`.** `samples` has one row per sample, `sample` one row per
+  entry directly inside a sample, `sample/<folder>` one row per entry directly inside
+  that folder in every sample. One Parquet each at `METADATA/<level>.parquet`
+  (`sample/before` is `METADATA/sample/before.parquet`), joined by
   `child."internal:parent_id" = parent."internal:current_id"`.
 - **The writer is Python; the reader is C++.** `taco.open_writer` is the only
   conforming writer. Python, R and Julia all load `libtaco`, which generates DuckDB
@@ -62,7 +63,7 @@ from taco.extensions.sample.split import Split
 contract = taco.Contract(
     structure=["before/B02.tif", "after/B02.tif", "mask.tif", "extra*[1,3].png"],
     metadata=[
-        taco.Level("sample", stac=taco.extensions.sample.stac.STAC, split=Split),
+        taco.Level("samples", stac=taco.extensions.sample.stac.STAC, split=Split),
     ],
 )
 collection = taco.Collection(
@@ -131,14 +132,16 @@ and only ZIP metadata carries the byte offsets that make random access possible.
   "part-b.zip"])` will return both under distinct indices. Repeating a source, even
   spelled another way (`./a.zip`, `file://`, another case on macOS), is rejected. `consolidate` rejects duplicate ids across partitions.
 - **Two level orders exist.** `Dataset.contract.levels` follows structure declaration
-  order (`children/before`, `children/after`); `inspect(path, "levels")` and the native
-  handle return the core's sorted order. Both put parents before children. Do not zip
-  them together; look levels up by name.
+  order (`sample/before`, `sample/after`); `inspect(path, "levels")` and the native
+  handle return the core's sorted order. Both put parents first. Do not zip them
+  together; look levels up by name.
 - **Variable sequences are cardinal, not globs.** `img*[2,4].png` matches `img0.png` to
   `img{k-1}.png`, contiguous, no leading zeros, `2 <= k <= 4`. A sample containing
   `img0.png` and `img01.png` reports the matched indices as `got [0]`, because the
   leading-zero name does not match the sequence. Its rows land in one LIST column
-  named after the prefix.
+  named after the prefix. A minimum of 0 makes the sequence optional: a sample without
+  its files reads as `[]`, and a folder left with no file keeps its metadata row but
+  has no directory under `DATA/`.
 - **Generated columns carry `::`.** The name is the structure path plus `::location`,
   followed by `::header` when declared and the Rumi statistics that apply to that
   declaration, such as `::mean_b10`. `Rumi(stats={...})` selects them per file. User
@@ -149,7 +152,7 @@ and only ZIP metadata carries the byte offsets that make random access possible.
   accepts only `header` and the statistic columns.
 - **Every user field needs double quotes in SQL.** `WHERE split:split = 'train'` is a
   DuckDB parser error; write `WHERE "split:split" = 'train'`. So does a level relation
-  with `/`: `FROM "children/before"`.
+  with `/`: `FROM "sample/before"`.
 - **`Dataset.sql` raises DuckDB exceptions, not `TacoError`.** A wrong relation is
   `CatalogException`, bad syntax is `ParserException`. Only opening, contract and
   sample problems raise `TacoError` subclasses.
@@ -170,13 +173,18 @@ and only ZIP metadata carries the byte offsets that make random access possible.
   `centroid`; grid footprints are computed on demand. Mixing profiles or using
   `timestamp[ms]` is a `ContractError`; `temporal` is not an extension.
 - **Names are deliberately restricted.** The `taco`, `internal` and `cozip`
-  namespaces and `__` in names are reserved. Path components reject `<>:"\|?` and a
-  trailing space or dot. `*`, `[` and `]` are allowed only in the final component of a
-  valid variable-sequence declaration. Structure paths are normalized relative POSIX
-  and printable ASCII. Names that differ only in letter case are rejected, and so
-  are folder paths whose levels share a Parquet filename, such as `a_/b` and `a/_b`.
+  namespaces are reserved. Path components reject `<>:"\|?` and a trailing space or
+  dot. `*`, `[` and `]` are allowed only in the final component of a valid
+  variable-sequence declaration. Structure paths are normalized relative POSIX and
+  printable ASCII. Names that differ only in letter case are rejected. A folder name
+  must not end with `.parquet` and must be at most 247 bytes, so its level file fits
+  in 255.
 - **Empty data is refused.** Every dataset needs a sample, every sample a declared
-  file, and every stored file at least one byte.
+  file (`a sample must contain at least one file`), and every stored file at least
+  one byte.
+- **TACO 3.0.0 is read, never written.** Readers open 3.0.0 until taco 1.0.0, with the
+  4.0.0 level names, and warn (`FutureWarning` in Python). Writers, append, `validate`
+  and `consolidate` reject it; `taco.export` converts it. See compatibility.md.
 - **Remote metadata is cached, payloads are not.** Entries live under `TACO_CACHE_DIR`
   (default `~/.cache/taco`), with a 5 GiB default cap set by `TACO_CACHE_SIZE`.
   Each open checks a ZIP's CoZIP integrity hash or a FOLDER or TACOCAT's metadata
@@ -204,5 +212,5 @@ repository.
 | Physical layout, internal columns, ZIP and CoZIP profile, FOLDER, TACOCAT, VSI | [references/format.md](references/format.md) |
 | The C++ core: C API, container detection, SQL generation, cache, transport, build | [references/core.md](references/core.md) |
 | R, Julia and JavaScript readers: coverage, library loading, the viewer | [references/bindings.md](references/bindings.md) |
-| Spec and implementation versions, release process across five packages | [references/compatibility.md](references/compatibility.md) |
+| Spec and implementation versions, reading TACO 3.0.0, release process across five packages | [references/compatibility.md](references/compatibility.md) |
 | Error message lookup, library loading, remote failures, repository and test layout | [references/debugging.md](references/debugging.md) |

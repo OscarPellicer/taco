@@ -5,10 +5,43 @@ Sources: `CHANGELOG.md`, `docs/RELEASING.md`, `.github/workflows/`,
 
 ## Two version lines
 
-The **specification** is versioned on its own: this is spec `3.0.0`, stored in every
+The **specification** is versioned on its own: this is spec `4.0.0`, stored in every
 dataset as `taco:version`, and a reader must reject a version it does not support.
 The **implementations** share one release number and declare which specification they
-support.
+support. Writers always write 4.0.0.
+
+## Reading TACO 3.0.0
+
+4.0.0 renamed the levels and moved their files (SPEC 1.2). The Python, R, Julia and
+JavaScript readers still open a 3.0.0 dataset until taco 1.0.0. The core renames its
+levels and keeps the old Parquet files, so SQL, `Level` names and `taco:metadata`
+use the 4.0.0 names for both versions:
+
+| 3.0.0 level | 4.0.0 level | 3.0.0 file |
+| --- | --- | --- |
+| `sample` | `samples` | `sample.parquet` |
+| `children` | `sample` | `children.parquet` |
+| `children/<folder>` | `sample/<folder>` | `children__<folder with / as __>.parquet` |
+
+Opening one warns, as a `FutureWarning` in Python, a `warning()` in R, `@warn` in
+Julia and `console.warn` in JavaScript:
+
+```
+<source> is a TACO 3.0.0 dataset, which taco reads only until version 1.0.0. Convert it to TACO 4.0.0 with taco.export('<source>', output, sql='SELECT * FROM samples').
+```
+
+`dataset.collection.version` stays `"3.0.0"`. Everything that writes or checks a
+dataset needs 4.0.0:
+
+- `open_writer` refuses the collection: `a writer needs a TACO 4.0.0 collection;
+  collection.replace() converts this TACO 3.0.0 one`. `replace()` returns a 4.0.0
+  collection and upgrades split 1.0.0 to 2.0.0.
+- Append, `taco.validate` and `taco.consolidate` reject it: `TACO 3.0.0 datasets can
+  be read until taco 1.0.0 but not written, appended to, validated or consolidated`.
+- `taco.export(source, output, sql='SELECT * FROM samples')` converts it, without
+  the warning.
+- A source list mixing 3.0.0 and 4.0.0 is rejected: `source list mixes TACO 3.0.0
+  and 4.0.0; export the 3.0.0 sources to 4.0.0 first`.
 
 The C API is versioned separately by `TACO_API_VERSION`, currently `4`. Adding
 `taco_open_all`, `taco_collection` and `TACO_ERR_ARGUMENT` bumped it from 3; removing

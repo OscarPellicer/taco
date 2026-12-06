@@ -177,10 +177,10 @@
       <path class="dk-line dk-thin" d="M672 120 V128 H666 V136 M672 128 H678 V136 M688 120 V128 H690 V136 M690 128 H702 V136"/>
       <rect class="dk-file" x="662" y="136" width="8" height="8"/><rect class="dk-file" x="674" y="136" width="8" height="8"/><rect class="dk-file is-after" x="686" y="136" width="8" height="8"/><rect class="dk-file is-after" x="698" y="136" width="8" height="8"/>
       <text class="dk-tag" x="718" y="94" text-anchor="middle">…</text>
-      <rect class="dk-parquet" x="736" y="83" width="116" height="14"/><text class="dk-tag is-light" x="794" y="93.5" text-anchor="middle">sample</text>
-      <rect class="dk-parquet" x="736" y="108" width="116" height="14"/><text class="dk-tag is-light" x="794" y="118.5" text-anchor="middle">children</text>
-      <rect class="dk-parquet" x="736" y="128" width="116" height="14"/><text class="dk-tag is-light" x="794" y="138.5" text-anchor="middle">children/before</text>
-      <rect class="dk-parquet" x="736" y="146" width="116" height="14"/><text class="dk-tag is-light" x="794" y="156.5" text-anchor="middle">children/after</text>
+      <rect class="dk-parquet" x="736" y="83" width="116" height="14"/><text class="dk-tag is-light" x="794" y="93.5" text-anchor="middle">samples</text>
+      <rect class="dk-parquet" x="736" y="108" width="116" height="14"/><text class="dk-tag is-light" x="794" y="118.5" text-anchor="middle">sample</text>
+      <rect class="dk-parquet" x="736" y="128" width="116" height="14"/><text class="dk-tag is-light" x="794" y="138.5" text-anchor="middle">sample/before</text>
+      <rect class="dk-parquet" x="736" y="146" width="116" height="14"/><text class="dk-tag is-light" x="794" y="156.5" text-anchor="middle">sample/after</text>
       <path class="dk-line dk-dash" d="M728 90 H732 M712 115 H732 M712 140 H724 M724 135 V153 M724 135 H732 M724 153 H732"/>
       <text class="dk-small" x="729" y="214" text-anchor="middle">a tree per sample, a Parquet per level</text></g>
     </svg>
@@ -201,7 +201,7 @@
       <button type="button" role="tab" data-to="2">metadata</button>
       <button type="button" role="tab" data-to="3">samples</button>
     </div>
-    <svg class="dk-fig" viewBox="0 0 864 276" role="img" aria-label="Three samples go into a contract of two parts. The structure lists the files of every sample: before/B02.tif, after/B02.tif and mask.tif. The metadata gives the fields of each level: split:split and stac:datetime for the sample, quality:cloud_cover for its children. The two samples that fit are written as 0/ and 1/, keeping their ids lima-0001 and lima-0002. The third has no mask.tif and is rejected.">
+    <svg class="dk-fig" viewBox="0 0 864 276" role="img" aria-label="Three samples go into a contract of two parts. The structure lists the files of every sample: before/B02.tif, after/B02.tif and mask.tif. The metadata gives the fields of each level: split:split and stac:datetime for the samples level, quality:cloud_cover for the sample level. The two samples that fit are written as 0/ and 1/, keeping their ids lima-0001 and lima-0002. The third has no mask.tif and is rejected.">
       <g class="dk-sample">
       <rect class="dk-card" x="0" y="28" width="176" height="62"/>
       <text class="dk-tag" x="12" y="46">lima-0001</text>
@@ -235,10 +235,10 @@
       <text class="dk-mono" x="318" y="126">mask.tif</text><rect class="dk-file is-mask" x="532" y="116" width="12" height="12"/></g>
       <g class="dk-half" data-on="2"><rect class="dk-pane" x="304" y="144" width="256" height="118"/>
       <text class="dk-greek" x="318" y="170">μ</text><text class="dk-small" x="340" y="169">metadata</text>
-      <text class="dk-tag is-quiet" x="318" y="190">sample</text>
+      <text class="dk-tag is-quiet" x="318" y="190">samples</text>
       <text class="dk-mono" x="318" y="206">split:split</text><text class="dk-mono-s" x="546" y="206" text-anchor="end">string</text>
       <text class="dk-mono" x="318" y="222">stac:datetime</text><text class="dk-mono-s" x="546" y="222" text-anchor="end">timestamp</text>
-      <text class="dk-tag is-quiet" x="318" y="240">children</text>
+      <text class="dk-tag is-quiet" x="318" y="240">sample</text>
       <text class="dk-mono" x="318" y="256">quality:cloud_cover</text><text class="dk-mono-s" x="546" y="256" text-anchor="end">double</text></g>
       <g data-k="3"><path class="dk-arrow" d="M574 124 H688"/><path class="dk-arrow" d="M574 144 H688"/>
       <rect class="dk-unit" x="690" y="70" width="174" height="128"/><text class="dk-label" x="704" y="94">TACO dataset</text>
@@ -264,12 +264,12 @@
       <button type="button" role="tab" data-to="2">DATA/</button>
       <button type="button" role="tab" data-to="3">METADATA/</button>
     </div>
-    <svg class="dk-fig" viewBox="0 0 864 230" role="img" aria-label="A TACO dataset on disk. COLLECTION.json holds the version, id, licenses, providers and extent, and the contract: taco:structure with before/B02.tif, after/B02.tif and mask.tif, and taco:metadata. DATA/ holds one folder per sample, 0/ and 1/ up to N-1/, each with the same three files. METADATA/ holds one Parquet per level: sample.parquet with a row per sample, children.parquet with a row per before/, after/ and mask.tif, and children__before.parquet and children__after.parquet with a row per file in each folder.">
+    <svg class="dk-fig" viewBox="0 0 864 230" role="img" aria-label="A TACO dataset on disk. COLLECTION.json holds the version, id, licenses, providers and extent, and the contract: taco:structure with before/B02.tif, after/B02.tif and mask.tif, and taco:metadata. DATA/ holds one folder per sample, 0/ and 1/ up to N-1/, each with the same three files. METADATA/ holds one Parquet per level: samples.parquet with a row per sample, sample.parquet with a row per before/, after/ and mask.tif, and sample/before.parquet and sample/after.parquet with a row per file in each folder.">
       <g data-dim="2 3">
       <text class="dk-label" x="0" y="20">COLLECTION.json</text>
       <path class="dk-doc-big" d="M0 34 h196 l20 20 v164 h-216 Z"/>
       <rect class="dk-row" x="8" y="126" width="200" height="84"/>
-      <text class="dk-mono-s" x="14" y="62" xml:space="preserve">"taco:version": "3.0.0"</text>
+      <text class="dk-mono-s" x="14" y="62" xml:space="preserve">"taco:version": "4.0.0"</text>
       <text class="dk-mono-s" x="14" y="77" xml:space="preserve">"id": "lima-change"</text>
       <text class="dk-mono-s" x="14" y="92" xml:space="preserve">"licenses": ["CC-BY-4.0"]</text>
       <text class="dk-mono-s" x="14" y="107" xml:space="preserve">"providers": [...]</text>
@@ -294,19 +294,19 @@
       <g data-dim="1 2">
       <text class="dk-label" x="470" y="20">METADATA/</text>
       <rect class="dk-parquet" x="470" y="34" width="24" height="40"/><path class="dk-pq-lines" d="M470 47 h24 M470 60 h24 M482 34 v40"/>
-      <text class="dk-mono" x="506" y="45">sample.parquet</text>
+      <text class="dk-mono" x="506" y="45">samples.parquet</text>
       <text class="dk-mono-s" x="506" y="59">a row per sample, N rows</text>
       <text class="dk-tag" x="506" y="73" style="fill: var(--violet)">id, split:split, stac:datetime</text>
       <rect class="dk-parquet" x="470" y="83" width="24" height="40"/><path class="dk-pq-lines" d="M470 96 h24 M470 109 h24 M482 83 v40"/>
-      <text class="dk-mono" x="506" y="94">children.parquet</text>
+      <text class="dk-mono" x="506" y="94">sample.parquet</text>
       <text class="dk-mono-s" x="506" y="108">a row per before/, after/ and mask.tif, 3N rows</text>
       <text class="dk-tag" x="506" y="122" style="fill: var(--violet)">quality:cloud_cover, offset, size</text>
       <rect class="dk-parquet" x="470" y="132" width="24" height="40"/><path class="dk-pq-lines" d="M470 145 h24 M470 158 h24 M482 132 v40"/>
-      <text class="dk-mono" x="506" y="143">children__before.parquet</text>
+      <text class="dk-mono" x="506" y="143">sample/before.parquet</text>
       <text class="dk-mono-s" x="506" y="157">a row per file in before/, N rows</text>
       <text class="dk-tag" x="506" y="171" style="fill: var(--violet)">offset, size</text>
       <rect class="dk-parquet" x="470" y="181" width="24" height="40"/><path class="dk-pq-lines" d="M470 194 h24 M470 207 h24 M482 181 v40"/>
-      <text class="dk-mono" x="506" y="192">children__after.parquet</text>
+      <text class="dk-mono" x="506" y="192">sample/after.parquet</text>
       <text class="dk-mono-s" x="506" y="206">a row per file in after/, N rows</text>
       <text class="dk-tag" x="506" y="220" style="fill: var(--violet)">offset, size</text>
       </g>

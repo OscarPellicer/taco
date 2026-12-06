@@ -6,6 +6,32 @@ JavaScript reader are documented here. The format follows
 
 ## Unreleased
 
+### Changed
+
+- TACO 4.0.0 renames the metadata levels after the folders they describe.
+  `samples` has one row per sample, `sample` lists what each sample holds, and
+  `sample/<folder>` lists what that folder holds. The same names are used in
+  `taco:metadata`, in `Dataset.sql` and in `taco.Level`.
+- Each level is stored at `METADATA/<level>.parquet`, so
+  `METADATA/sample/before.parquet` mirrors `DATA/<index>/before/`. Names may
+  contain `__` again. A folder name must not end with `.parquet` and must fit
+  in 247 bytes.
+- A variable sequence may hold no file, as in `alpha/a*[0,2].bin`. An empty
+  sequence reads as an empty list, and a folder of empty sequences keeps its
+  metadata row without a directory under `DATA/`. Every sample still holds at
+  least one file, and `taco.validate()` reports empty directories and samples
+  without files.
+- Split 2.0.0 keys `split:split` on the `samples` level. Split 1.0.0 belongs
+  to TACO 3.0.0 datasets, and `Collection.replace()` upgrades it.
+- Writers produce only TACO 4.0.0.
+
+### Deprecated
+
+- Python, R, Julia and JavaScript still read TACO 3.0.0 datasets, with the
+  4.0.0 level names, until taco 1.0.0. Opening one warns and names the
+  `taco.export()` call that converts it. Writers, append, `taco.validate()` and
+  `taco.consolidate()` reject 3.0.0, and a source list cannot mix both versions.
+
 ## 0.16.1 - 2026-11-29
 
 ### Changed
