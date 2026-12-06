@@ -1206,6 +1206,20 @@ test("a 4.0.0 folder must not end with .parquet in any case", () => {
   parseCollection(structureCollection(["x.parquet"]));
 });
 
+test("a 4.0.0 folder holds at most 247 bytes", () => {
+  parseCollection(structureCollection([`a/${"x".repeat(247)}/c.tif`]));
+  for (const structure of [[`${"x".repeat(248)}/c.tif`], [`a/${"x".repeat(248)}/c.tif`]]) {
+    assert.throws(
+      () => parseCollection(structureCollection(structure)),
+      (error) => error instanceof TacoError &&
+        error.code === "INVALID_CONTRACT" &&
+        /folder in ".*" is longer than 247 bytes/.test(error.message),
+    );
+    // 3.0.0 had no such limit.
+    parseCollection(structureCollection(structure, "3.0.0"));
+  }
+});
+
 test("a 3.0.0 collection with a level that 3.0.0 does not name is rejected", () => {
   const collection = structureCollection(["data.bin"], "3.0.0");
   for (const level of ["samples", "extra", "children/"]) {

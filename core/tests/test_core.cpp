@@ -897,6 +897,16 @@ void test_level_names() {
         CHECK_THROWS(taco::open_dataset(bad.generic_string(), cache), "must not end with .parquet");
     }
 
+    // x.parquet fits in 255 bytes: a folder holds at most 247 (SPEC 5.3).
+    const std::string longest(247, 'x');
+    const fs::path longest_folder = root / "longest-folder";
+    write_folder(longest_folder, dataset_files({longest + "/y.tif"}, {"samples", "sample", "sample/" + longest}));
+    CHECK(taco::open_dataset("file://" + longest_folder.generic_string(), cache).level_names.size() == 3);
+    const std::string too_long(248, 'x');
+    const fs::path long_folder = root / "long-folder";
+    write_folder(long_folder, dataset_files({"a/" + too_long + "/y.tif"}, {"samples", "sample"}));
+    CHECK_THROWS(taco::open_dataset("file://" + long_folder.generic_string(), cache), "is longer than 247 bytes");
+
     // A 3.0.0 name is no 4.0.0 level.
     const fs::path old_name = root / "old-name";
     write_folder(old_name, dataset_files({"x.tif"}, {"samples", "children"}));

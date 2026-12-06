@@ -16,7 +16,8 @@ import { fail } from "../errors.js";
  */
 
 // prefix*[a,b]suffix, with decimal bounds that have no sign, space or leading zero.
-const VARIABLE_LEAF = /^([^*\[\]]+)\*\[(0|[1-9][0-9]*),(0|[1-9][0-9]*)\]([^*\[\]]*)$/;
+const MAX_FOLDER_BYTES = 255 - ".parquet".length;
+const VARIABLE_LEAF =/^([^*\[\]]+)\*\[(0|[1-9][0-9]*),(0|[1-9][0-9]*)\]([^*\[\]]*)$/;
 
 /**
  * Parse one structure declaration. A TACO 3.0.0 sequence needs at least one
@@ -35,9 +36,17 @@ export function parseStructurePath(value, index, legacy = false) {
   const folder = slash < 0 ? "" : declaration.slice(0, slash + 1);
   const name = slash < 0 ? declaration : declaration.slice(slash + 1);
   // The table of folder x is x.parquet, so a sibling folder named x.parquet
-  // would need a directory where that file is (spec 5.3).
-  if (!legacy && folder.split("/").some((part) => part.toLowerCase().endsWith(".parquet"))) {
-    fail("INVALID_CONTRACT", `folder in ${JSON.stringify(declaration)} must not end with .parquet`);
+  // would need a directory where that file is, and x.parquet must fit in 255
+  // bytes (spec 5.3).
+  if (!legacy) {
+    const folders = folder.split("/").slice(0, -1);
+    if (folders.some((part) => part.toLowerCase().endsWith(".parquet"))) {
+      fail("INVALID_CONTRACT", `folder in ${JSON.stringify(declaration)} must not end with .parquet`);
+    }
+    // relativePath admits printable ASCII only, so a character is a byte.
+    if (folders.some((part) => part.length > MAX_FOLDER_BYTES)) {
+      fail("INVALID_CONTRACT", `folder in ${JSON.stringify(declaration)} is longer than ${MAX_FOLDER_BYTES} bytes`);
+    }
   }
   const variable = name.match(VARIABLE_LEAF);
   if (!variable) {

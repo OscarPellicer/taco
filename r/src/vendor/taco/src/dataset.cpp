@@ -83,11 +83,17 @@ bool ends_with_parquet(std::string_view name) {
 }
 
 // The table of folder x is x.parquet, so a sibling folder named x.parquet
-// would need a directory where that file is (SPEC 5.3).
+// would need a directory where that file is, and x.parquet must fit in 255
+// bytes (SPEC 5.3).
 void validate_structure_folders(const std::string& declaration, const std::string& source) {
+    constexpr std::size_t max_folder = 255 - parquet_suffix.size();
     for (std::size_t start = 0, slash; (slash = declaration.find('/', start)) != std::string::npos; start = slash + 1) {
-        if (ends_with_parquet(std::string_view(declaration).substr(start, slash - start)))
+        const auto folder = std::string_view(declaration).substr(start, slash - start);
+        if (ends_with_parquet(folder))
             fail("COLLECTION.json: folder in '" + declaration + "' must not end with .parquet: " + source);
+        if (folder.size() > max_folder)
+            fail("COLLECTION.json: folder in '" + declaration + "' is longer than " + std::to_string(max_folder) +
+                 " bytes: " + source);
     }
 }
 

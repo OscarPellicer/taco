@@ -358,8 +358,9 @@ std::string read_local(const fs::path& path) {
 }
 
 void write_atomically(const fs::path& target, std::string_view bytes) {
-    fs::path temporary = target;
-    temporary += ".tmp-" + unique_suffix();
+    // A short name beside the target: target.tmp-<suffix> could pass the
+    // 255-byte limit of a file name when the target is a 247-byte folder's table.
+    const fs::path temporary = target.parent_path() / (std::string(staging_prefix) + unique_suffix());
     {
         std::ofstream stream(temporary, std::ios::binary | std::ios::trunc);
         stream.write(bytes.data(), static_cast<std::streamsize>(bytes.size()));
