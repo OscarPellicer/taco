@@ -450,7 +450,7 @@ def _check_levels(
         if not prefix_ok:
             collector.error(
                 "relative_path",
-                f"{label}{level}: internal:relative_path entries do not follow '<sample>/{'/'.join(folder) or ''}<name>'",
+                f"{label}{level}: internal:relative_path entries do not follow '<sample>/{''.join(f'{part}/' for part in folder)}<name>'",
             )
         _check_children(contract, level, folder, children, valid_parents, collector, label=label)
 

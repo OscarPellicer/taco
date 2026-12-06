@@ -553,6 +553,24 @@ def test_child_rows_follow_their_parents_and_the_structure(
         assert message in issue.message, report
 
 
+@pytest.mark.parametrize(
+    ("level", "path", "pattern"),
+    [("sample", "0/mask.tif", "'<sample>/<name>'"), ("sample/before", "0/before/B02.tif", "'<sample>/before/<name>'")],
+)
+def test_a_relative_path_outside_its_folder_names_the_pattern(
+    folder_dataset: Path, level: str, path: str, pattern: str
+) -> None:
+    metadata = folder_dataset / "METADATA" / f"{level}.parquet"
+    table = pq.read_table(metadata)
+    paths = [
+        "0/elsewhere/x.tif" if value == path else value for value in table.column("internal:relative_path").to_pylist()
+    ]
+    column = table.schema.get_field_index("internal:relative_path")
+    pq.write_table(table.set_column(column, table.schema.field(column), pa.array(paths, pa.string())), metadata)
+    messages = [issue.message for issue in taco.validate(folder_dataset).errors if issue.code == "relative_path"]
+    assert messages == [f"{level}: internal:relative_path entries do not follow {pattern}"]
+
+
 class Statistic(BaseModel):
     mean: float | None = Field(default=None, description="Mean of all valid values")
 
