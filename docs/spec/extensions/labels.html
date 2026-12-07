@@ -77,7 +77,9 @@
 <li><strong>Owner:</strong> Asterisk Labs</li>
 </ul>
 <p><a href="labels/v1.3.0/schema.json">JSON Schema</a> · <a href="labels/examples/COLLECTION.json">Example</a> · <a href="labels/v1.2.0/schema.json">Version 1.2.0</a> · <a href="labels/v1.1.0/schema.json">Version 1.1.0</a> · <a href="labels/v1.0.0/schema.json">Version 1.0.0</a></p>
-<p>This extension names the codes in a file or metadata column. Version 1.3.0 adds <code>nodata</code> to mark a code that carries no ground truth, and <code>labels:schemes</code> to name the standard legend the codes come from. Version 1.2.0 made the description of a class optional. Version 1.1.0 added column labels and required a description for each class. Version 1.0.0 used plain names for file codes.</p>
+<p>This extension names integer codes in files and metadata columns. Version 1.3.0
+adds <code>nodata</code> for codes without ground truth and <code>labels:legends</code> to identify
+their source legend. Earlier schemas remain available below.</p>
 <h2 class="part" id="collection-fields">Collection fields</h2>
 <table class="spec">
 <thead>
@@ -99,9 +101,9 @@
 <td>For each metadata field, its values and their classes</td>
 </tr>
 <tr>
-<td><code>labels:schemes</code></td>
+<td><code>labels:legends</code></td>
 <td>object</td>
-<td>For a labelled file or field, the standard legend its codes come from</td>
+<td>Source legend for a labelled file or column</td>
 </tr>
 </tbody>
 </table>
@@ -123,8 +125,8 @@
     &quot;1&quot;: {&quot;name&quot;: &quot;urban&quot;, &quot;description&quot;: &quot;Dense urban fabric, more than 80% sealed&quot;}
   }
 },
-&quot;labels:schemes&quot;: {
-  &quot;landcover.tif&quot;: {&quot;name&quot;: &quot;ESA WorldCover&quot;, &quot;version&quot;: &quot;v200&quot;, &quot;url&quot;: &quot;https://esa-worldcover.org/en/data-access&quot;}
+&quot;labels:legends&quot;: {
+  &quot;landcover.tif&quot;: {&quot;name&quot;: &quot;ESA WorldCover&quot;, &quot;version&quot;: &quot;v200&quot;, &quot;url&quot;: &quot;https://esa-worldcover.s3.eu-central-1.amazonaws.com/v200/2021/docs/WorldCover_PUM_V2.0.pdf&quot;}
 }
 </code></pre>
 <p>A dataset MUST store <code>labels:files</code>, <code>labels:columns</code>, or both, and neither may be empty.</p>
@@ -132,11 +134,18 @@
 <p>A code that carries no ground truth, such as unlabelled pixels, areas outside the survey or padding, still gets a class like any other. That class SHOULD set <code>nodata</code> to <code>true</code>, so a reader can leave the code out of a loss or a metric without guessing from its name, as <code>ignore_index</code> does in PyTorch. A missing <code>nodata</code> means <code>false</code>. Several codes MAY be <code>nodata</code>. It marks codes of the labelled file or column, not nodata in the input imagery.</p>
 <p>Every key of <code>labels:files</code> MUST be a declaration in <code>taco:structure</code>. The file contents are not checked.</p>
 <p>Every key of <code>labels:columns</code> MUST be a field in <code>taco:metadata</code>. It may occur at more than one level; its codes have the same meaning at each. Each column MUST store integers or lists of integers, such as <code>list&lt;uint8&gt;</code>. Every non-null code MUST have a class. <code>taco.validate()</code> checks the stored rows.</p>
-<p>Every key of <code>labels:schemes</code> MUST be a key of <code>labels:files</code> or <code>labels:columns</code>. A scheme names a published legend, such as ESA WorldCover, CORINE Land Cover, Dynamic World, the USDA Cropland Data Layer or the IGBP classes, with a non-empty <code>name</code> and, optionally, a non-empty <code>version</code> and an <code>http</code> or <code>https</code> <code>url</code>. No other keys are allowed. The codes and classes stay as the dataset released them; the scheme only says where they come from, so a reader can match datasets that share a legend. It does not check that the codes cover the legend.</p>
+<p>Each key in <code>labels:legends</code> MUST also occur in <code>labels:files</code> or
+<code>labels:columns</code>. A legend has a non-empty <code>name</code>, an optional non-empty
+<code>version</code>, and an optional HTTP or HTTPS <code>url</code> to its code definitions. No
+other fields are allowed.</p>
+<p>Codes MUST retain the legend's original values, though a dataset MAY use only
+some of them. <code>nodata</code> codes MAY fall outside the legend. TACO does not compare
+stored codes with the external definition. Use the publisher's name and version,
+such as ESA WorldCover v200, to identify the same legend across datasets.</p>
 <h2 class="part" id="level-fields">Level fields</h2>
 <p>None.</p>
 <h2 class="part" id="writer">Writer</h2>
-<pre><code class="language-python">from taco.extensions.collection.labels import Label, Labels, Scheme
+<pre><code class="language-python">from taco.extensions.collection.labels import Label, Labels, Legend
 
 taco.Collection(
     ...,
@@ -147,7 +156,11 @@ taco.Collection(
                 1: Label(&quot;thick_cloud&quot;, &quot;Opaque clouds that hide the surface&quot;),
                 255: Label(&quot;unlabeled&quot;, nodata=True),
             },
-            &quot;landcover.tif&quot;: {10: Label(&quot;tree_cover&quot;), 20: Label(&quot;shrubland&quot;), 100: Label(&quot;moss_and_lichen&quot;)},
+            &quot;landcover.tif&quot;: {
+                10: Label(&quot;tree_cover&quot;),
+                20: Label(&quot;shrubland&quot;),
+                100: Label(&quot;moss_and_lichen&quot;),
+            },
         },
         columns={
             &quot;scene:category&quot;: {
@@ -155,7 +168,7 @@ taco.Collection(
                 1: Label(&quot;urban&quot;, &quot;Dense urban fabric, more than 80% sealed&quot;),
             }
         },
-        schemes={&quot;landcover.tif&quot;: Scheme(&quot;ESA WorldCover&quot;, &quot;v200&quot;, &quot;https://esa-worldcover.org/en/data-access&quot;)},
+        legends={&quot;landcover.tif&quot;: Legend(&quot;ESA WorldCover&quot;, &quot;v200&quot;)},
     ),
 )
 </code></pre>

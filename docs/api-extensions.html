@@ -326,9 +326,10 @@ stored["catalogue"]["name"]</code></pre>
       <p>Fields and rules: <a href="spec/extensions/instrument.html">Instrument extension</a>.</p>
 
       <h3 id="labels">Labels</h3>
-<pre><code class="sig language-python">Labels(*, files=None, columns=None)
-Label(name, description=None, nodata=False)</code></pre>
-      <p>Names the integer codes of a file, such as a mask, or of a metadata column. Every code needs a <code>Label</code> with a name, and a description when the source defines the class; names do not repeat within a file or column. <code>nodata=True</code> marks a code without ground truth, such as unlabelled pixels. A column may hold integers or lists of integers, and <a href="api-python.html#validate"><code>taco.validate()</code></a> reports stored codes without a label.</p>
+<pre><code class="sig language-python">Labels(*, files=None, columns=None, legends=None)
+Label(name, description=None, nodata=False)
+Legend(name, version=None, url=None)</code></pre>
+      <p>Maps integer codes in a file or metadata column to <code>Label</code> records. Each code has a unique name within that file or column; descriptions are optional. Set <code>nodata=True</code> for codes without ground truth. Use <code>legends</code> to identify a published source legend, such as ESA WorldCover. <a href="api-python.html#validate"><code>taco.validate()</code></a> reports stored column codes without a label.</p>
 <pre><code class="language-python">from taco.extensions.collection.labels import Label, Labels
 from pydantic import BaseModel
 

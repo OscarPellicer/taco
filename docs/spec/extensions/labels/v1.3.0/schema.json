@@ -67,11 +67,11 @@
         }
       }
     },
-    "labels:schemes": {
+    "labels:legends": {
       "type": "object",
       "minProperties": 1,
       "additionalProperties": {
-        "$ref": "#/$defs/scheme"
+        "$ref": "#/$defs/legend"
       }
     }
   },
@@ -86,7 +86,7 @@
         "enum": [
           "labels:files",
           "labels:columns",
-          "labels:schemes"
+          "labels:legends"
         ]
       }
     ]
@@ -120,7 +120,7 @@
         }
       }
     },
-    "scheme": {
+    "legend": {
       "type": "object",
       "required": [
         "name"
@@ -137,7 +137,10 @@
         },
         "url": {
           "type": "string",
-          "pattern": "^https?://\\S+$"
+          "pattern": "^https?://\\S+$",
+          "not": {
+            "pattern": "\\s"
+          }
         }
       }
     }
