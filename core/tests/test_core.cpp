@@ -1376,12 +1376,17 @@ void test_file_uris() {
 
     // A file:// path that reads like a VSI path still names a local file.
     const std::string vsi = "file:///vsicurl/http://127.0.0.1:9/x.zip";
-    CHECK(taco::canonical_uri(vsi).starts_with("file:///vsicurl/"));
+    const std::string local = taco::canonical_uri(vsi);
+    CHECK(local.starts_with("file:///") && contains(local, "/vsicurl/"));
     CHECK_THROWS(taco::object_size(vsi), "could not open");
-    // file://relative/x names a file under the working directory.
-    const std::string relative = fs::relative(root / "flat.zip").generic_string();
-    CHECK(!relative.starts_with("/"));
-    CHECK(taco::object_size("file://" + taco::encode_uri_path(relative)) == fs::file_size(root / "flat.zip"));
+    // file://relative/x names a file under the working directory, which on
+    // Windows may sit on another drive than the temporary directory.
+    const fs::path under_cwd = fs::current_path() / "taco-core-tests-relative";
+    fs::remove_all(under_cwd);
+    fs::create_directories(under_cwd);
+    fs::copy_file(root / "flat.zip", under_cwd / "flat.zip");
+    CHECK(taco::object_size("file://taco-core-tests-relative/flat.zip") == fs::file_size(root / "flat.zip"));
+    fs::remove_all(under_cwd);
 }
 
 // Sequence bounds are decimal integers from 0 to 2^53 - 1, without a sign,
@@ -1939,32 +1944,48 @@ void test_remote() {
 
 } // namespace
 
+// A test that throws counts as one failure and names itself, so one test
+// cannot hide the rest or end the run without a message.
+void run(const char* name, void (*test)()) {
+    try {
+        test();
+    } catch (const std::exception& error) {
+        ++failures;
+        std::fprintf(stderr, "%s threw: %s\n", name, error.what());
+    } catch (...) {
+        ++failures;
+        std::fprintf(stderr, "%s threw a non-standard exception\n", name);
+    }
+}
+
+#define RUN(test) run(#test, test)
+
 int main() {
-    test_json();
-    test_paths();
-    test_cozip_index();
-    test_open_archives();
-    test_open_directories();
-    test_sql();
-    test_cache();
-    test_level_names();
-    test_legacy_datasets();
-    test_cache_entries();
-    test_cache_races();
-    test_snapshots();
-    test_republished_archive();
-    test_partitions();
-    test_file_uris();
-    test_sequence_bounds();
-    test_collection_json();
-    test_progress();
-    test_fork_while_opening();
-    test_fetch();
-    test_collection_merge();
-    test_source_lists();
-    test_c_api();
+    RUN(test_json);
+    RUN(test_paths);
+    RUN(test_cozip_index);
+    RUN(test_open_archives);
+    RUN(test_open_directories);
+    RUN(test_sql);
+    RUN(test_cache);
+    RUN(test_level_names);
+    RUN(test_legacy_datasets);
+    RUN(test_cache_entries);
+    RUN(test_cache_races);
+    RUN(test_snapshots);
+    RUN(test_republished_archive);
+    RUN(test_partitions);
+    RUN(test_file_uris);
+    RUN(test_sequence_bounds);
+    RUN(test_collection_json);
+    RUN(test_progress);
+    RUN(test_fork_while_opening);
+    RUN(test_fetch);
+    RUN(test_collection_merge);
+    RUN(test_source_lists);
+    RUN(test_c_api);
     if (remote_tests())
-        test_remote();
+        RUN(test_remote);
     taco_shutdown();
     std::printf("%d checks, %d failures\n", checks, failures);
     return failures == 0 ? 0 : 1;
