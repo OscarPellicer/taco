@@ -6,6 +6,14 @@ JavaScript reader are documented here. The format follows
 
 ## Unreleased
 
+### Added
+
+- Instrument 1.2.0 lets an `instrument:files` entry be a list of parts read in
+  order, each with its own instruments and bands, for a file stacked from
+  instruments with different band sets, such as Sentinel-2 bands with
+  Sentinel-1 polarizations. A single entry is still written as before.
+  Datasets that declare instrument 1.1.0 or 1.0.0 still validate under it.
+
 ### Changed
 
 - Instrument 1.1.0 supports radar instruments. A radar band is a

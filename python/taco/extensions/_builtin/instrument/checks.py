@@ -20,23 +20,25 @@ def check_dataset(dataset: DatasetView) -> list[tuple[str, str]]:
     if unknown:
         issues.append(("extensions", f"instrument files are not in taco:structure {unknown}"))
     for path, file in stored_files.items():
-        if not isinstance(file, dict):
-            continue
-        identifiers = file.get("instruments")
-        bands = file.get("bands")
-        if not isinstance(identifiers, list) or not isinstance(bands, list):
-            continue
-        if not all(isinstance(value, str) for value in (*identifiers, *bands)):
-            continue
-        for identifier in identifiers:
-            record = records.get(identifier)
-            if not isinstance(record, dict):
-                issues.append(("extensions", f"{identifier!r} used by {path!r} has no instrument record"))
+        # A file stacked from several instruments lists its parts in order.
+        for part in file if isinstance(file, list) else [file]:
+            if not isinstance(part, dict):
                 continue
-            stored_bands = record.get("bands")
-            if not isinstance(stored_bands, dict):
+            identifiers = part.get("instruments")
+            bands = part.get("bands")
+            if not isinstance(identifiers, list) or not isinstance(bands, list):
                 continue
-            missing = [band for band in bands if band not in stored_bands]
-            if missing:
-                issues.append(("extensions", f"{path!r} lists bands {missing} that {identifier!r} does not have"))
+            if not all(isinstance(value, str) for value in (*identifiers, *bands)):
+                continue
+            for identifier in identifiers:
+                record = records.get(identifier)
+                if not isinstance(record, dict):
+                    issues.append(("extensions", f"{identifier!r} used by {path!r} has no instrument record"))
+                    continue
+                stored_bands = record.get("bands")
+                if not isinstance(stored_bands, dict):
+                    continue
+                missing = [band for band in bands if band not in stored_bands]
+                if missing:
+                    issues.append(("extensions", f"{path!r} lists bands {missing} that {identifier!r} does not have"))
     return issues

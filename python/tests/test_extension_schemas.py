@@ -338,6 +338,12 @@ INVALID: dict[str, tuple[str, Callable[[dict[str, Any]], Any]]] = {
     "instrument catalogue missing": ("instrument", drop("instrument:catalogue")),
     "unknown instrument field": ("instrument", lambda d: d.update({"instrument:sensor": "MSI"})),
     "instrument file option": ("instrument", lambda d: d["instrument:files"]["s2.tif"].update(nodata=0)),
+    "instrument file with one part": (
+        "instrument",
+        lambda d: d["instrument:files"].update({"stack.tif": [d["instrument:files"]["s2.tif"]]}),
+    ),
+    "instrument part option": ("instrument", lambda d: d["instrument:files"]["stack.tif"][1].update(nodata=0)),
+    "instrument part without bands": ("instrument", lambda d: d["instrument:files"]["stack.tif"][1].pop("bands")),
     "instrument band without bandwidth": (
         "instrument",
         lambda d: d["instrument:instruments"]["MSI_S2A"]["bands"]["B2"].pop("bandwidth"),
@@ -422,11 +428,20 @@ def test_ml_needs_inputs_or_targets(missing: str) -> None:
     assert errors(doc) == []
 
 
+def test_instrument_1_1_0_has_no_parts() -> None:
+    doc = declaring(example("instrument"), "instrument", "1.1.0")
+    assert errors(doc)
+    doc["taco:structure"].remove("stack.tif")
+    doc["instrument:files"].pop("stack.tif")
+    assert errors(doc) == []
+
+
 def test_instrument_1_0_0_has_no_radar_bands() -> None:
     doc = declaring(example("instrument"), "instrument", "1.0.0")
     assert errors(doc)
-    doc["taco:structure"].remove("s1.tif")
-    doc["instrument:files"].pop("s1.tif")
+    for path in ("s1.tif", "stack.tif"):
+        doc["taco:structure"].remove(path)
+        doc["instrument:files"].pop(path)
     for identifier in ("CSAR_S1A", "CSAR_S1C"):
         doc["instrument:instruments"].pop(identifier)
     assert errors(doc) == []

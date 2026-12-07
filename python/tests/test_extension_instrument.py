@@ -18,6 +18,9 @@ S1 = {"instruments": ["CSAR_S1A", "CSAR_S1C"], "bands": ["VV", "VH"]}
 CAMERA = {"name": "My camera", "type": "multispectral", "bands": {"B1": {"center_wavelength": 560, "bandwidth": 40}}}
 RADAR = {"name": "My radar", "type": "radar", "bands": {"VV": {"center_frequency": 9.65, "polarization": "VV"}}}
 V1_0_0 = "https://asterisk.coop/taco/spec/extensions/instrument/v1.0.0/schema.json"
+V1_1_0 = "https://asterisk.coop/taco/spec/extensions/instrument/v1.1.0/schema.json"
+# Sentinel-2 bands stacked with Sentinel-1 polarizations in one file.
+STACK = [S2, S1]
 
 
 def collection(structure: list[str] | None = None, **instrument: Any) -> taco.Collection:
@@ -74,7 +77,7 @@ def test_sentinel_1_bands_are_its_polarizations(tmp_path: Path) -> None:
         "VV": {"polarization": "VV", "center_frequency": 5.405, "bandwidth": 100, "band_designation": "C"},
     }
     loaded = taco.open_dataset(path).collection
-    assert loaded.extensions == ("https://asterisk.coop/taco/spec/extensions/instrument/v1.1.0/schema.json",)
+    assert loaded.extensions == ("https://asterisk.coop/taco/spec/extensions/instrument/v1.2.0/schema.json",)
     assert taco.validate(path).ok
 
 
@@ -186,6 +189,50 @@ def test_an_instrument_outside_aeoi_is_stored_as_described(tmp_path: Path) -> No
 def test_invalid_instruments_fail_when_described(instrument: dict[str, Any], message: str) -> None:
     with pytest.raises(ValidationError, match=re.escape(message)):
         Instrument(**instrument)
+
+
+def test_a_file_stacked_from_several_instruments_lists_its_parts(tmp_path: Path) -> None:
+    path = write(tmp_path, collection(files={"s2.tif": S2, "cam.tif": STACK}))
+    values = stored(path)
+    assert values["instrument:files"] == {"s2.tif": S2, "cam.tif": STACK}
+    assert sorted(values["instrument:instruments"]) == ["CSAR_S1A", "CSAR_S1C", "MSI_S2A", "MSI_S2B"]
+    assert sorted(values["instrument:instruments"]["CSAR_S1A"]["bands"]) == ["VH", "VV"]
+    assert sorted(values["instrument:instruments"]["MSI_S2A"]["bands"]) == ["B2", "B4"]
+    assert taco.validate(path).ok
+    loaded = taco.open_dataset(path).collection
+    assert loaded.extensions == ("https://asterisk.coop/taco/spec/extensions/instrument/v1.2.0/schema.json",)
+
+
+@pytest.mark.parametrize(
+    ("files", "message"),
+    [
+        ({"s2.tif": [S2]}, "at least 2 items"),
+        ({"s2.tif": [S2, {"instruments": ["CSAR_S1A"], "bands": ["B2"]}]}, "that 'CSAR_S1A' does not have"),
+    ],
+)
+def test_invalid_parts_fail_when_described(files: dict[str, Any], message: str) -> None:
+    with pytest.raises(ValidationError, match=re.escape(message)):
+        Instrument(files=files)
+
+
+def test_validate_checks_every_part(tmp_path: Path) -> None:
+    path = write(tmp_path, collection(files={"cam.tif": STACK}))
+    file = path / "COLLECTION.json"
+    document = json.loads(file.read_text())
+    document["instrument:files"]["cam.tif"][1]["bands"] = ["HH"]
+    file.write_text(json.dumps(document))
+    messages = [issue.message for issue in taco.validate(path).errors if issue.code == "extensions"]
+    assert any("'cam.tif' lists bands ['HH'] that 'CSAR_S1A' does not have" in message for message in messages)
+
+
+@pytest.mark.parametrize("version", [V1_1_0, V1_0_0])
+def test_older_instrument_has_no_parts(tmp_path: Path, version: str) -> None:
+    path = write(tmp_path, collection(files={"cam.tif": [S2, S2]}))
+    file = path / "COLLECTION.json"
+    document = json.loads(file.read_text())
+    document["taco:extensions"] = [version]
+    file.write_text(json.dumps(document))
+    assert not taco.validate(path).ok
 
 
 def test_files_must_be_in_the_structure() -> None:

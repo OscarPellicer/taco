@@ -85,6 +85,8 @@ class _InstrumentRecord(BaseModel):
 
 
 class _FileRecord(BaseModel):
+    """Bands that any of the listed instruments can provide, in file order."""
+
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     instruments: list[_Name] = Field(min_length=1)
@@ -98,15 +100,23 @@ class _FileRecord(BaseModel):
         return values
 
 
+def _parts(file: _FileRecord | list[_FileRecord]) -> list[_FileRecord]:
+    return file if isinstance(file, list) else [file]
+
+
 class Instrument(BaseModel):
-    """Instruments and bands used by each structure entry."""
+    """Instruments and bands used by each structure entry.
+
+    An entry is one record, or a list of records read in order for a file that
+    stacks bands from instruments with different band sets.
+    """
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     __taco_scopes__: ClassVar[frozenset[str]] = frozenset({"collection"})
     __taco_namespace__: ClassVar[str | None] = "instrument"
 
-    files: dict[_Name, _FileRecord] = Field(min_length=1)
+    files: dict[_Name, _FileRecord | Annotated[list[_FileRecord], Field(min_length=2)]] = Field(min_length=1)
     instruments: dict[_Name, _InstrumentRecord] = Field(default_factory=dict)
 
     @model_validator(mode="after")
@@ -117,18 +127,21 @@ class Instrument(BaseModel):
         if clashes:
             raise ValueError(f"AEOI {version} already includes {clashes}")
         for path, file in self.files.items():
-            for identifier in file.instruments:
-                if identifier in self.instruments:
-                    bands = set(self.instruments[identifier].bands)
-                elif identifier in known:
-                    bands = set(_aeoi_record(identifier)["bands"])
-                    if not bands:
-                        raise ValueError(f"{identifier!r} used by {path!r} has no bands in AEOI {version}")
-                else:
-                    raise ValueError(f"{identifier!r} used by {path!r} is not in AEOI {version}. Add it to instruments")
-                missing = [band for band in file.bands if band not in bands]
-                if missing:
-                    raise ValueError(f"{path!r} lists bands {missing} that {identifier!r} does not have")
+            for part in _parts(file):
+                for identifier in part.instruments:
+                    if identifier in self.instruments:
+                        bands = set(self.instruments[identifier].bands)
+                    elif identifier in known:
+                        bands = set(_aeoi_record(identifier)["bands"])
+                        if not bands:
+                            raise ValueError(f"{identifier!r} used by {path!r} has no bands in AEOI {version}")
+                    else:
+                        raise ValueError(
+                            f"{identifier!r} used by {path!r} is not in AEOI {version}. Add it to instruments"
+                        )
+                    missing = [band for band in part.bands if band not in bands]
+                    if missing:
+                        raise ValueError(f"{path!r} lists bands {missing} that {identifier!r} does not have")
         return self
 
     def __taco_check_contract__(self, contract: Contract) -> None:
@@ -140,8 +153,9 @@ class Instrument(BaseModel):
     def _resolved(self) -> dict[str, Any]:
         used: dict[str, set[str]] = {}
         for file in self.files.values():
-            for identifier in file.instruments:
-                used.setdefault(identifier, set()).update(file.bands)
+            for part in _parts(file):
+                for identifier in part.instruments:
+                    used.setdefault(identifier, set()).update(part.bands)
         records = {}
         for identifier in sorted(used):
             if identifier in self.instruments:
@@ -151,7 +165,12 @@ class Instrument(BaseModel):
             record["bands"] = {name: value for name, value in record["bands"].items() if name in used[identifier]}
             records[identifier] = record
         return {
-            "files": {path: file.model_dump(mode="json") for path, file in self.files.items()},
+            "files": {
+                path: [part.model_dump(mode="json") for part in file]
+                if isinstance(file, list)
+                else file.model_dump(mode="json")
+                for path, file in self.files.items()
+            },
             "instruments": records,
             "catalogue": _catalogue_pointer(),
         }
