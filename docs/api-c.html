@@ -67,7 +67,7 @@
       <ul class="facts">
         <li>Header <a href="https://github.com/asterisk-labs/taco/blob/main/core/include/taco/taco.h"><code>core/include/taco/taco.h</code></a>, C11</li>
         <li>C API 4, library 0.17.0</li>
-        <li>C++23, on Karu 0.6.1, libcurl and OpenSSL</li>
+        <li>C++23, on Karu 0.6.2, libcurl and OpenSSL</li>
       </ul>
       <p class="lede">libtaco is the reader core used by Python, R and Julia. It opens ZIP, FOLDER and TACOCAT datasets, checks their contracts, and generates DuckDB SQL. It does not run queries or write datasets.</p>
       <p>DuckDB reads the metadata Parquet files and builds file locations from their rows. libtaco does not link DuckDB or a Parquet library. Beyond the CoZIP index and metadata, it reads only byte ranges requested through <code>taco_profile</code>, <code>taco_fetch</code> or <code>taco_read_bytes</code>. The JavaScript reader uses a separate implementation. The C header declares 24 functions, grouped below by purpose.</p>

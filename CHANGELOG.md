@@ -20,6 +20,12 @@ JavaScript reader are documented here. The format follows
   without raising its version.
 - An AEOI instrument without bands, such as `SEQUOIA_RGB_PARROT`, now fails
   with a message that says so.
+- The core builds with Karu 0.6.2 instead of 0.6.1.
+
+### Fixed
+
+- On Windows, a dataset opens when a path inside it passes 260 characters, as
+  the level file of a 247-byte folder does.
 
 ## 0.17.0 - 2026-12-06
 
