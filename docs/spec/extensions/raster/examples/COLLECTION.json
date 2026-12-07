@@ -1,0 +1,52 @@
+{
+  "taco:version": "4.0.0",
+  "id": "raster-example",
+  "description": "Example collection using the raster extension",
+  "licenses": [
+    "CC-BY-4.0"
+  ],
+  "providers": [
+    {
+      "name": "Asterisk Labs",
+      "roles": [
+        "producer"
+      ]
+    }
+  ],
+  "taco:structure": [
+    "s2.tif",
+    "dem.tif",
+    "mask.tif"
+  ],
+  "taco:metadata": {
+    "samples": {},
+    "sample": {}
+  },
+  "taco:extensions": [
+    "https://asterisk.coop/taco/spec/extensions/raster/v1.0.0/schema.json"
+  ],
+  "raster:files": {
+    "s2.tif": {
+      "scale": 0.0001,
+      "offset": -0.1,
+      "nodata": 0,
+      "calibration": "surface-reflectance",
+      "processing_level": "L2A",
+      "gsd": 10,
+      "bands": {
+        "4": {
+          "gsd": 20
+        },
+        "5": {
+          "gsd": 20
+        }
+      }
+    },
+    "dem.tif": {
+      "unit": "m",
+      "nodata": -32768,
+      "variable": "elevation",
+      "gsd": 30
+    }
+  }
+}

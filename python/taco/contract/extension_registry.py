@@ -51,6 +51,7 @@ BUILTINS = {
         Builtin("instrument", "1.1.0", ("instrument",), ("1.0.0",)),
         Builtin("labels", "1.2.0", ("labels",), ("1.1.0", "1.0.0")),
         Builtin("ml", "1.1.0", ("ml",), ("1.0.0",)),
+        Builtin("raster", "1.0.0", ("raster",)),
         Builtin("scientific", "1.0.0", ("scientific",)),
     )
 }

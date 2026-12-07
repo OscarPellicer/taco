@@ -427,6 +427,7 @@ An extension gives a namespace a published meaning. It defines the fields of tha
 | [Instrument](extensions/instrument.md) | `instrument` | Collection |
 | [Labels](extensions/labels.md) | `labels` | Collection |
 | [ML](extensions/ml.md) | `ml` | Collection |
+| [Raster](extensions/raster.md) | `raster` | Collection |
 | [Scientific](extensions/scientific.md) | `scientific` | Collection |
 
 #### Identity

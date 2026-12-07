@@ -27,7 +27,7 @@ imply fails: `metadata has unknown levels ['sample/nope']; valid levels are
 
 A namespace matches `[a-z][a-z0-9_]*`; `taco`, `internal` and `cozip` are reserved.
 `stac`, `spatial`, `temporal`, `rumi`, `majortom`, `geoenrich`, `split`,
-`instrument`, `labels` and `ml` belong to built-in extensions. A model or
+`instrument`, `labels`, `ml` and `raster` belong to built-in extensions. A model or
 extension that declares no namespace cannot bind them
 (`metadata namespace 'majortom' is reserved for the majortom extension`).
 A field name must be non-empty and contain no `:`, `/` or NUL. The qualified
@@ -62,7 +62,7 @@ A group is bound to what it can describe through `__taco_scopes__`:
 | `taco.extensions.collection.<name>` | `collection` | Fields in `COLLECTION.json` |
 
 The library ships `Split` for sample partitions and `Instrument`, `Labels`,
-`ML` and `Scientific` for collection metadata. Define a Pydantic model in your
+`ML`, `Raster` and `Scientific` for collection metadata. Define a Pydantic model in your
 own namespace for other fields.
 
 Collection models cannot be bound to levels, and sample models cannot be passed to

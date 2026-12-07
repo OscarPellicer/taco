@@ -6,6 +6,14 @@ JavaScript reader are documented here. The format follows
 
 ## Unreleased
 
+### Added
+
+- The raster extension, a proposal, stores how to read each raster file and
+  band in `raster:files`: `scale` and `offset`, `unit`, `nodata`,
+  `calibration`, `processing_level`, `variable` for non-spectral bands, and
+  `gsd` in metres. Band values replace file values and are keyed by the
+  `instrument:files` band names or by zero-based index.
+
 ### Changed
 
 - Instrument 1.1.0 supports radar instruments. A radar band is a
@@ -21,6 +29,9 @@ JavaScript reader are documented here. The format follows
 - An AEOI instrument without bands, such as `SEQUOIA_RGB_PARROT`, now fails
   with a message that says so.
 - The core builds with Karu 0.6.2 instead of 0.6.1.
+- The `raster` namespace now belongs to the raster extension. A dataset that
+  used `raster:` fields as its own namespace must follow the extension, and
+  `taco.validate()` reports any other key.
 
 ### Fixed
 

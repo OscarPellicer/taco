@@ -9,7 +9,7 @@ store dataset-level metadata in `COLLECTION.json`.
 
 `Collection.extensions` stores the JSON Schema URL of every extension in use.
 Built-ins are inferred from their namespaces (`stac`, `spatial`, `temporal`, `rumi`,
-`majortom`, `geoenrich`, `split`, `instrument`, `labels`, `ml`, `scientific`). Pass
+`majortom`, `geoenrich`, `split`, `instrument`, `labels`, `ml`, `raster`, `scientific`). Pass
 `extensions=[schema_url, ...]` for another published extension. Under
 `https://asterisk.coop/taco/spec/extensions/`, only bundled identifiers are
 accepted. Labels accepts versions 1.0.0, 1.1.0 and 1.2.0 and ML accepts 1.0.0 and
@@ -45,6 +45,7 @@ publish the matching schema and example under `docs/spec/extensions/`.
 | `collection.instrument.Instrument(files=..., instruments=...)` | nothing | `instrument:files` from the producer; `instrument:instruments` (AEOI records with only the used bands) and `instrument:catalogue` from the writer | collection |
 | `collection.labels.Labels(files=..., columns=...)` | nothing | Maps file or integer metadata codes to `Label(name, description=None)`; at least one map is required, and `validate()` checks stored column codes | collection |
 | `collection.ml.ML(inputs=..., targets=...)` | nothing | `ml:inputs` and `ml:targets`: structure declarations or metadata fields; inputs, targets or both (an unlabelled set gives inputs only), with no entry in both lists | collection |
+| `collection.raster.Raster(files=...)` | nothing | `raster:files`: per structure declaration, `scale`, `offset`, `unit`, `nodata`, `calibration`, `processing_level`, `variable` and `gsd`, with per-band overrides in `bands` keyed by `instrument:files` band names or zero-based indices | collection |
 | `collection.scientific.Scientific(doi=..., citation=..., publications=...)` | nothing | Stores a dataset DOI, a dataset citation, and publication citations with optional DOIs and BibTeX entries; at least one is required | collection |
 
 An extension or Pydantic model may declare `__taco_levels__` to restrict its levels

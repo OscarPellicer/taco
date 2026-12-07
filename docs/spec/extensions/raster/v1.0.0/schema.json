@@ -1,0 +1,185 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://asterisk.coop/taco/spec/extensions/raster/v1.0.0/schema.json",
+  "title": "Raster",
+  "description": "How to read the values of each raster file and band.",
+  "type": "object",
+  "required": [
+    "taco:extensions",
+    "taco:metadata",
+    "raster:files"
+  ],
+  "properties": {
+    "taco:extensions": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "contains": {
+        "const": "https://asterisk.coop/taco/spec/extensions/raster/v1.0.0/schema.json"
+      }
+    },
+    "taco:metadata": {
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/$defs/level"
+      }
+    },
+    "raster:files": {
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": {
+        "minLength": 1,
+        "pattern": "\\S"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/file"
+      }
+    }
+  },
+  "propertyNames": {
+    "anyOf": [
+      {
+        "not": {
+          "pattern": "^raster:"
+        }
+      },
+      {
+        "enum": [
+          "raster:files"
+        ]
+      }
+    ]
+  },
+  "$defs": {
+    "level": {
+      "type": "object",
+      "propertyNames": {
+        "not": {
+          "pattern": "^raster:"
+        }
+      }
+    },
+    "file": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": false,
+      "properties": {
+        "scale": {
+          "$ref": "#/$defs/scale"
+        },
+        "offset": {
+          "$ref": "#/$defs/offset"
+        },
+        "unit": {
+          "$ref": "#/$defs/unit"
+        },
+        "nodata": {
+          "$ref": "#/$defs/nodata"
+        },
+        "calibration": {
+          "$ref": "#/$defs/calibration"
+        },
+        "processing_level": {
+          "$ref": "#/$defs/processing_level"
+        },
+        "variable": {
+          "$ref": "#/$defs/variable"
+        },
+        "gsd": {
+          "$ref": "#/$defs/gsd"
+        },
+        "bands": {
+          "type": "object",
+          "minProperties": 1,
+          "propertyNames": {
+            "minLength": 1,
+            "pattern": "\\S"
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/band"
+          }
+        }
+      }
+    },
+    "band": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": false,
+      "properties": {
+        "scale": {
+          "$ref": "#/$defs/scale"
+        },
+        "offset": {
+          "$ref": "#/$defs/offset"
+        },
+        "unit": {
+          "$ref": "#/$defs/unit"
+        },
+        "nodata": {
+          "$ref": "#/$defs/nodata"
+        },
+        "calibration": {
+          "$ref": "#/$defs/calibration"
+        },
+        "processing_level": {
+          "$ref": "#/$defs/processing_level"
+        },
+        "variable": {
+          "$ref": "#/$defs/variable"
+        },
+        "gsd": {
+          "$ref": "#/$defs/gsd"
+        }
+      }
+    },
+    "scale": {
+      "type": "number"
+    },
+    "offset": {
+      "type": "number"
+    },
+    "unit": {
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "nodata": {
+      "oneOf": [
+        {
+          "type": "number"
+        },
+        {
+          "enum": [
+            "nan",
+            "inf",
+            "-inf"
+          ]
+        }
+      ]
+    },
+    "calibration": {
+      "enum": [
+        "digital-number",
+        "radiance",
+        "toa-reflectance",
+        "surface-reflectance",
+        "backscatter-sigma0",
+        "backscatter-gamma0",
+        "brightness-temperature",
+        "other"
+      ]
+    },
+    "processing_level": {
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "variable": {
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "gsd": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    }
+  }
+}

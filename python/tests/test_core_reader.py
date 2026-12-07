@@ -72,13 +72,13 @@ def nested_samples() -> list[taco.Sample]:
             ],
             assets=[
                 taco.Asset(
-                    payload("b02", index), path="before/B02.bin", metadata=taco.Metadata(raster=Raster(resolution=10))
+                    payload("b02", index), path="before/B02.bin", metadata=taco.Metadata(pixel=Raster(resolution=10))
                 ),
                 taco.Asset(
-                    payload("b03", index), path="before/B03.bin", metadata=taco.Metadata(raster=Raster(resolution=10))
+                    payload("b03", index), path="before/B03.bin", metadata=taco.Metadata(pixel=Raster(resolution=10))
                 ),
                 taco.Asset(
-                    payload("a02", index), path="after/B02.bin", metadata=taco.Metadata(raster=Raster(resolution=20))
+                    payload("a02", index), path="after/B02.bin", metadata=taco.Metadata(pixel=Raster(resolution=20))
                 ),
                 taco.Asset(
                     payload("change", index), path="change.bin", metadata=taco.Metadata(node=Kind(kind="label"))
@@ -94,8 +94,8 @@ NESTED = taco.Contract(
     metadata=[
         taco.Level("samples", info=Split),
         taco.Level("sample", node=Kind),
-        taco.Level("sample/before", raster=Raster),
-        taco.Level("sample/after", raster=Raster),
+        taco.Level("sample/before", pixel=Raster),
+        taco.Level("sample/after", pixel=Raster),
     ],
 )
 
@@ -147,21 +147,21 @@ def data(tmp_path_factory: pytest.TempPathFactory) -> Path:
         structure=["before/B02.bin", "change.bin"],
         metadata=[
             taco.Level("samples", info=Split),
-            taco.Level("sample", raster=Raster),
-            taco.Level("sample/before", raster=Raster),
+            taco.Level("sample", pixel=Raster),
+            taco.Level("sample/before", pixel=Raster),
         ],
     )
     samples = [
         taco.Sample(
             id=f"s{index}",
             metadata=taco.Metadata(info=Split(split="train", n_images=1)),
-            folders=[taco.Folder("before", metadata=taco.Metadata(raster=Raster(resolution=1)))],
+            folders=[taco.Folder("before", metadata=taco.Metadata(pixel=Raster(resolution=1)))],
             assets=[
                 taco.Asset(
-                    payload("b02", index), path="before/B02.bin", metadata=taco.Metadata(raster=Raster(resolution=3))
+                    payload("b02", index), path="before/B02.bin", metadata=taco.Metadata(pixel=Raster(resolution=3))
                 ),
                 taco.Asset(
-                    payload("change", index), path="change.bin", metadata=taco.Metadata(raster=Raster(resolution=2))
+                    payload("change", index), path="change.bin", metadata=taco.Metadata(pixel=Raster(resolution=2))
                 ),
             ],
         )
@@ -365,8 +365,8 @@ def test_a_sequence_names_only_the_indices_below_its_maximum(tmp_path: Path) -> 
 def test_raw_relations_keep_redeclared_fields_separate(data: Path) -> None:
     dataset = taco.open_dataset(data / "shadow.zip")
     raw = dataset.sql(
-        'SELECT folder."raster:resolution" AS folder_resolution, '
-        'asset."raster:resolution" AS asset_resolution '
+        'SELECT folder."pixel:resolution" AS folder_resolution, '
+        'asset."pixel:resolution" AS asset_resolution '
         'FROM sample AS folder JOIN "sample/before" AS asset '
         'ON asset."internal:parent_id" = folder."internal:current_id"'
     )
