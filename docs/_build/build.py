@@ -49,7 +49,7 @@ REQUIRED = (
     "assets/svg/taco-mark.svg",
 )
 # The order of the extensions in the left column, as in the table of spec 5.7.
-EXTENSIONS = ("stac", "rumi", "majortom", "geoenrich", "split", "instrument", "labels", "ml", "scientific")
+EXTENSIONS = ("stac", "rumi", "majortom", "geoenrich", "split", "instrument", "labels", "ml", "scientific", "annotation")
 EXTENSION_TITLES = {
     "stac": "STAC",
     "rumi": "Rumi",
@@ -60,6 +60,7 @@ EXTENSION_TITLES = {
     "labels": "Labels",
     "ml": "ML",
     "scientific": "Scientific",
+    "annotation": "Annotation",
 }
 
 PAGE = """<!DOCTYPE html>

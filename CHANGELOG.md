@@ -6,6 +6,15 @@ JavaScript reader are documented here. The format follows
 
 ## Unreleased
 
+### Added
+
+- The annotation extension, a proposal, says what a metadata column of
+  geometries holds in `annotation:columns`: boxes, oriented boxes, points or
+  polygons, their number layout (`xyxy`, `xywh`, `cxcywh`, `cxcywha`,
+  `xyxyxyxy`, `xy`), pixel or normalized coordinates, the file whose grid they
+  refer to, and the field holding their class codes. A rotated box declares
+  its angle convention (unit, direction, range) as the dataset released it.
+
 ### Changed
 
 - Instrument 1.1.0 supports radar instruments. A radar band is a
@@ -21,6 +30,7 @@ JavaScript reader are documented here. The format follows
 - An AEOI instrument without bands, such as `SEQUOIA_RGB_PARROT`, now fails
   with a message that says so.
 - The core builds with Karu 0.6.2 instead of 0.6.1.
+- The `annotation` namespace now belongs to the annotation extension.
 
 ### Fixed
 

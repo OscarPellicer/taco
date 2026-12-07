@@ -428,6 +428,7 @@ An extension gives a namespace a published meaning. It defines the fields of tha
 | [Labels](extensions/labels.md) | `labels` | Collection |
 | [ML](extensions/ml.md) | `ml` | Collection |
 | [Scientific](extensions/scientific.md) | `scientific` | Collection |
+| [Annotation](extensions/annotation.md) | `annotation` | Collection |
 
 #### Identity
 

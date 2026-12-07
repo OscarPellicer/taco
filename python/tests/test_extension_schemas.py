@@ -331,6 +331,47 @@ INVALID: dict[str, tuple[str, Callable[[dict[str, Any]], Any]]] = {
         "scientific",
         lambda d: sample(d).update({"scientific:doi": {"type": "string", "nullable": True, "description": ""}}),
     ),
+    # Annotation
+    "annotation not listed": ("annotation", without_extension("annotation")),
+    "annotation columns missing": ("annotation", drop("annotation:columns")),
+    "annotation columns empty": ("annotation", lambda d: d.update({"annotation:columns": {}})),
+    "annotation column without a namespace": (
+        "annotation",
+        lambda d: d["annotation:columns"].update({"boxes": d["annotation:columns"]["objects:boxes"]}),
+    ),
+    "annotation without a file": ("annotation", lambda d: d["annotation:columns"]["objects:boxes"].pop("file")),
+    "annotation unknown type": ("annotation", lambda d: d["annotation:columns"]["objects:boxes"].update(type="mask")),
+    "annotation box as a point": ("annotation", lambda d: d["annotation:columns"]["objects:boxes"].update(format="xy")),
+    "annotation oriented box without angle": (
+        "annotation",
+        lambda d: d["annotation:columns"]["objects:oriented"].pop("angle"),
+    ),
+    "annotation box with angle": (
+        "annotation",
+        lambda d: d["annotation:columns"]["objects:boxes"].update(angle={"unit": "degrees", "direction": "clockwise"}),
+    ),
+    "annotation angle without direction": (
+        "annotation",
+        lambda d: d["annotation:columns"]["objects:oriented"]["angle"].pop("direction"),
+    ),
+    "annotation angle as a unit": (
+        "annotation",
+        lambda d: d["annotation:columns"]["objects:oriented"].update(angle="degrees"),
+    ),
+    "annotation angle range of one number": (
+        "annotation",
+        lambda d: d["annotation:columns"]["objects:oriented"]["angle"].update(range=[-90]),
+    ),
+    "annotation unknown coordinates": (
+        "annotation",
+        lambda d: d["annotation:columns"]["objects:boxes"].update(coordinates="geographic"),
+    ),
+    "annotation extra key": ("annotation", lambda d: d["annotation:columns"]["objects:boxes"].update(crs="x")),
+    "unknown annotation field": ("annotation", lambda d: d.update({"annotation:boxes": {}})),
+    "annotation level field": (
+        "annotation",
+        lambda d: sample(d).update({"annotation:box": {"type": "string", "nullable": True, "description": ""}}),
+    ),
     # Instrument
     "instrument not listed": ("instrument", without_extension("instrument")),
     "instrument files missing": ("instrument", drop("instrument:files")),
