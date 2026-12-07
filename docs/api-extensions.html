@@ -148,6 +148,7 @@
         <tr><td><a href="#instrument">Instrument</a></td><td><a href="#instrument"><code>instrument=Instrument(...)</code></a></td><td>collection</td><td>similar to <a href="https://github.com/radiantearth/stac-spec/blob/master/commons/common-metadata.md" rel="noopener noreferrer"><code>instruments</code> and <code>bands</code></a></td></tr>
         <tr><td><a href="#labels">Labels</a></td><td><a href="#labels"><code>labels=Labels(...)</code></a></td><td>collection</td><td>similar to <a href="https://github.com/stac-extensions/classification" rel="noopener noreferrer"><code>classification:classes</code></a></td></tr>
         <tr><td><a href="#ml">ML</a></td><td><a href="#ml"><code>ml=ML(...)</code></a></td><td>collection</td><td>no</td></tr>
+        <tr><td><a href="#raster">Raster</a></td><td><a href="#raster"><code>raster=Raster(...)</code></a></td><td>collection</td><td>similar to the <a href="https://github.com/stac-extensions/raster" rel="noopener noreferrer">raster</a> and <a href="https://github.com/stac-extensions/processing" rel="noopener noreferrer">processing</a> fields of bands</td></tr>
         <tr><td><a href="#scientific">Scientific</a></td><td><a href="#scientific"><code>scientific=Scientific(...)</code></a></td><td>collection</td><td>based on the <a href="https://github.com/stac-extensions/scientific" rel="noopener noreferrer"><code>sci</code> extension</a></td></tr>
       </table>
       <p>The examples below share this setup and run in order:</p>
@@ -369,6 +370,22 @@ lima = build("ml.zip", contract, pair, tasks=["semantic-segmentation"], ml=ML(in
 lima.collection.metadata["ml"]</code></pre>
 <pre class="output"><code>{'inputs': ['s2.tif'], 'targets': ['mask.tif']}</code></pre>
       <p>Fields and rules: <a href="spec/extensions/ml.html">ML extension</a>.</p>
+
+      <h3 id="raster">Raster</h3>
+<pre><code class="sig language-python">Raster(*, files)</code></pre>
+      <p>How to read the values of each file and band: <code>scale</code> and <code>offset</code> (<code>physical = stored * scale + offset</code>), <code>unit</code>, <code>nodata</code>, <code>calibration</code>, <code>processing_level</code>, <code>variable</code> and <code>gsd</code> in metres. A file value applies to every band; <code>bands</code> replaces it for single bands, named as in <code>instrument:files</code> or by zero-based index.</p>
+<pre><code class="language-python">from taco.extensions.collection.raster import Raster
+
+lima = build(
+    "raster.zip",
+    taco.Contract(structure=["dem.tif"]),
+    [taco.Sample(id="lima-a", assets=b"a")],
+    raster=Raster(files={"dem.tif": {"variable": "elevation", "unit": "m", "nodata": -32768, "gsd": 30}}),
+)
+lima.collection.metadata["raster"]</code></pre>
+<pre class="output"><code>{'files': {'dem.tif': {'unit': 'm', 'nodata': -32768, 'variable': 'elevation', 'gsd': 30}}}</code></pre>
+      <p class="stac">The keys follow STAC where it has them: <code>raster:scale</code>, <code>raster:offset</code>, <code>nodata</code> and <code>unit</code> of bands, <code>processing:level</code> and <code>gsd</code>.</p>
+      <p>Fields and rules: <a href="spec/extensions/raster.html">Raster extension</a>.</p>
 
       <h3 id="scientific">Scientific</h3>
 <pre><code class="sig language-python">Scientific(*, doi=None, citation=None, publications=None)
