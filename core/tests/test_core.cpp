@@ -1373,6 +1373,15 @@ void test_file_uris() {
         CHECK(!contains(taco::build_sql(remote, taco::ReadOptions{}), "file:"));
     }
     CHECK(taco::open_dataset(uri + "/flat.zip", cache).location_base == (root / "flat.zip").generic_string());
+
+    // A file:// path that reads like a VSI path still names a local file.
+    const std::string vsi = "file:///vsicurl/http://127.0.0.1:9/x.zip";
+    CHECK(taco::canonical_uri(vsi).starts_with("file:///vsicurl/"));
+    CHECK_THROWS(taco::object_size(vsi), "could not open");
+    // file://relative/x names a file under the working directory.
+    const std::string relative = fs::relative(root / "flat.zip").generic_string();
+    CHECK(!relative.starts_with("/"));
+    CHECK(taco::object_size("file://" + taco::encode_uri_path(relative)) == fs::file_size(root / "flat.zip"));
 }
 
 // Sequence bounds are decimal integers from 0 to 2^53 - 1, without a sign,

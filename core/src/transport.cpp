@@ -75,10 +75,30 @@ std::shared_ptr<karu_client> client() {
     return cached_client;
 }
 
+// The file:// URI karu reads as the local file a file:// URI names. taco
+// decodes the path, as for the locations built from it, and makes it absolute
+// so that file://relative/x keeps naming a file under the working directory.
+// The path goes back to karu encoded once: as a bare path, /vsicurl/https://...
+// would be a remote VSI path.
+std::string karu_file_uri(const std::string& uri) {
+    const std::string decoded = file_uri_path(uri);
+    if (decoded.empty())
+        return uri;
+    std::error_code error;
+    const fs::path absolute = fs::absolute(local_path(decoded), error);
+    std::string path = error ? decoded : utf8_path(absolute);
+    std::string target = "file://";
+    // karu finds a drive letter before it decodes, so C: stays as written.
+    const auto letter = [](char c) { return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z'); };
+    if (path.size() >= 2 && letter(path[0]) && path[1] == ':') {
+        target += "/" + path.substr(0, 2);
+        path.erase(0, 2);
+    }
+    return target + encode_uri_path(path);
+}
+
 Locator resolve(const std::string& uri) {
-    // Hand karu the path a file:// URI names, decoded once here as for the
-    // locations built from it, so karu does not decode it again.
-    const std::string target = uri.starts_with("file://") ? file_uri_path(uri) : uri;
+    const std::string target = uri.starts_with("file://") ? karu_file_uri(uri) : uri;
     karu_locator* raw = nullptr;
     const karu_status status = karu_resolve(target.c_str(), &raw);
     if (status != KARU_OK)
