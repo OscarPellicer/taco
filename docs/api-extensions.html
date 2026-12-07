@@ -279,8 +279,9 @@ contract = taco.Contract(
 
       <h3 id="split">Split</h3>
 <pre><code class="sig language-python">Split(*, split: Literal["train", "validation", "test", "excluded"])
-Strategy(*, strategy: Literal["random", "stratified", "manual", "other", "none", "unknown"])</code></pre>
-      <p>The partition of each sample, at the <code>samples</code> level only and never null. The writer counts the samples of each partition in <code>split:counts</code>, and <a href="api-python.html#partitions"><code>partition_by="split:split"</code></a> writes one ZIP per partition. <code>Strategy</code>, an optional collection group, records how the partitions were made in <code>split:strategy</code>. Its identifier is <code>https://asterisk.coop/taco/spec/extensions/split/v2.0.0/schema.json</code>; version 1.0.0, written for the levels of TACO 3.0.0, belongs to 3.0.0 datasets only, and a 4.0.0 collection that lists it raises <code>CollectionError</code>.</p>
+Original(*, split: Literal["train", "validation", "test", "excluded"], original: str | None = None)
+Strategy(*, strategy: Literal["random", "stratified", "manual", "other", "none", "unknown"] | None = None, description: str | None = None)</code></pre>
+      <p>The partition of each sample, at the <code>samples</code> level only and never null. The writer counts the samples of each partition in <code>split:counts</code>, and <a href="api-python.html#partitions"><code>partition_by="split:split"</code></a> writes one ZIP per partition. <code>Strategy</code>, an optional collection group, records how the partitions were made in <code>split:strategy</code> and how a published split became them in <code>split:description</code>. Bind <code>split=Original</code> instead of <code>Split</code> to keep the publisher's own label, such as <code>val</code> or <code>tier3</code>, in <code>split:original</code>, null when it equals <code>split:split</code>. Its identifier is <code>https://asterisk.coop/taco/spec/extensions/split/v2.1.0/schema.json</code>; version 1.0.0, written for the levels of TACO 3.0.0, belongs to 3.0.0 datasets only, and a 4.0.0 collection that lists it raises <code>CollectionError</code>.</p>
 <pre><code class="language-python">from taco.extensions.sample.split import Split, Strategy
 
 contract = taco.Contract(structure=["image.tif"], metadata=[taco.Level("samples", split=Split)])

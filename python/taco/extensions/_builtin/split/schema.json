@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://asterisk.coop/taco/spec/extensions/split/v2.0.0/schema.json",
+  "$id": "https://asterisk.coop/taco/spec/extensions/split/v2.1.0/schema.json",
   "title": "Split",
   "description": "The partition of each sample.",
   "type": "object",
@@ -16,7 +16,7 @@
         "type": "string"
       },
       "contains": {
-        "const": "https://asterisk.coop/taco/spec/extensions/split/v2.0.0/schema.json"
+        "const": "https://asterisk.coop/taco/spec/extensions/split/v2.1.0/schema.json"
       }
     },
     "taco:metadata": {
@@ -70,6 +70,10 @@
         "none",
         "unknown"
       ]
+    },
+    "split:description": {
+      "type": "string",
+      "pattern": "\\S"
     }
   },
   "propertyNames": {
@@ -82,7 +86,8 @@
       {
         "enum": [
           "split:counts",
-          "split:strategy"
+          "split:strategy",
+          "split:description"
         ]
       }
     ]
@@ -113,6 +118,26 @@
             }
           },
           "additionalProperties": false
+        },
+        "split:original": {
+          "type": "object",
+          "required": [
+            "type",
+            "nullable",
+            "description"
+          ],
+          "properties": {
+            "type": {
+              "const": "string"
+            },
+            "nullable": {
+              "const": true
+            },
+            "description": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
         }
       },
       "propertyNames": {
@@ -123,7 +148,10 @@
             }
           },
           {
-            "const": "split:split"
+            "enum": [
+              "split:split",
+              "split:original"
+            ]
           }
         ]
       }

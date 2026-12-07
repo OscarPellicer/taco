@@ -70,13 +70,13 @@
       <h1>Split Extension</h1>
 <ul class="list">
 <li><strong>Title:</strong> Split</li>
-<li><strong>Identifier:</strong> <code>https://asterisk.coop/taco/spec/extensions/split/v2.0.0/schema.json</code></li>
+<li><strong>Identifier:</strong> <code>https://asterisk.coop/taco/spec/extensions/split/v2.1.0/schema.json</code></li>
 <li><strong>Namespace:</strong> <code>split</code></li>
 <li><strong>Scope:</strong> Sample</li>
 <li><strong>Maturity:</strong> Pilot</li>
 <li><strong>Owner:</strong> Asterisk Labs</li>
 </ul>
-<p><a href="split/v2.0.0/schema.json">JSON Schema</a> · <a href="split/examples/COLLECTION.json">Example</a></p>
+<p><a href="split/v2.1.0/schema.json">JSON Schema</a> · <a href="split/examples/COLLECTION.json">Example</a> · <a href="split/v2.0.0/schema.json">Version 2.0.0</a></p>
 <p>This extension records the partition of each sample, so every tool reads the same training, validation, and test sets.</p>
 <h2 class="part" id="level-fields">Level fields</h2>
 <table class="spec">
@@ -95,9 +95,16 @@
 <td>No</td>
 <td><code>train</code>, <code>validation</code>, <code>test</code>, or <code>excluded</code></td>
 </tr>
+<tr>
+<td><code>split:original</code></td>
+<td><code>string</code></td>
+<td>Yes</td>
+<td>The publisher's split label for the sample, verbatim; null when it equals <code>split:split</code>. Optional</td>
+</tr>
 </tbody>
 </table>
 <p><code>split:split</code> MUST appear at the <code>samples</code> level and nowhere else. Every sample MUST have one of the four values, and <code>split:counts</code> MUST match the stored rows. An <code>excluded</code> sample stays in the dataset but belongs to no partition, for example because it is a duplicate or overlaps another benchmark.</p>
+<p><code>split:original</code> keeps a published split that the four partitions cannot hold, such as <code>val</code>, <code>tier3</code>, <code>test_challenge</code> or <code>fold3</code>. It MUST appear only at the <code>samples</code> level, and a non-null value MUST differ from the sample's <code>split:split</code>, so a release that maps one to one onto the partitions stores nulls or leaves the field out. <code>taco.validate()</code> checks it.</p>
 <h2 class="part" id="collection-fields">Collection fields</h2>
 <table class="spec">
 <thead>
@@ -118,11 +125,17 @@
 <td>string</td>
 <td>How the partitions were made: <code>random</code>, <code>stratified</code>, <code>manual</code>, <code>other</code>, <code>none</code>, or <code>unknown</code>. Optional</td>
 </tr>
+<tr>
+<td><code>split:description</code></td>
+<td>string</td>
+<td>How the published split became <code>split:split</code>, in free text. Optional</td>
+</tr>
 </tbody>
 </table>
 <p>The writer computes <code>split:counts</code> from the rows it writes; a producer does not supply it. A TACOCAT adds the counts of its partitions.</p>
 <pre><code class="language-json">&quot;split:counts&quot;: {&quot;train&quot;: 800, &quot;validation&quot;: 100, &quot;test&quot;: 95, &quot;excluded&quot;: 0},
-&quot;split:strategy&quot;: &quot;random&quot;
+&quot;split:strategy&quot;: &quot;manual&quot;,
+&quot;split:description&quot;: &quot;The release has train, tier3, hold and test. tier3 joined train and hold became validation.&quot;
 </code></pre>
 <table class="spec">
 <thead>
@@ -159,16 +172,21 @@
 </tbody>
 </table>
 <h2 class="part" id="writer">Writer</h2>
-<pre><code class="language-python">from taco.extensions.sample.split import Split, Strategy
+<pre><code class="language-python">from taco.extensions.sample.split import Original, Split, Strategy
 
 taco.Level(&quot;samples&quot;, split=Split)
 taco.Metadata(split=Split(split=&quot;train&quot;))
 taco.Collection(..., split=Strategy(strategy=&quot;random&quot;))
+
+# With the publisher's labels
+taco.Level(&quot;samples&quot;, split=Original)
+taco.Metadata(split=Original(split=&quot;train&quot;, original=&quot;tier3&quot;))
+taco.Collection(..., split=Strategy(strategy=&quot;manual&quot;, description=&quot;tier3 joined train; hold became validation&quot;))
 </code></pre>
-<p><code>Strategy</code> needs <code>split=Split</code> at the <code>samples</code> level.</p>
+<p><code>Strategy</code> needs <code>split=Split</code> or <code>split=Original</code> at the <code>samples</code> level, and a <code>strategy</code>, a <code>description</code> or both.</p>
 <p><code>taco.open_writer(..., partition_by=&quot;split:split&quot;)</code> writes one ZIP per partition.</p>
 <h2 class="part" id="versions">Versions</h2>
-<p>Version 2.0.0 follows TACO 4.0.0, where the level of one row per sample is <code>samples</code>, and adds the optional <code>split:strategy</code>. <a href="split/v1.0.0/schema.json">Version 1.0.0</a> is the same extension at the <code>sample</code> level of TACO 3.0.0 and is valid only in a 3.0.0 dataset.</p>
+<p>Version 2.1.0 adds the optional <code>split:original</code> and <code>split:description</code>. Version 2.0.0 follows TACO 4.0.0, where the level of one row per sample is <code>samples</code>, and adds the optional <code>split:strategy</code>. <a href="split/v1.0.0/schema.json">Version 1.0.0</a> is the same extension at the <code>sample</code> level of TACO 3.0.0 and is valid only in a 3.0.0 dataset.</p>
 
     </article>
 
