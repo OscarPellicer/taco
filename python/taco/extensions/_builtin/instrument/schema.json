@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://asterisk.coop/taco/spec/extensions/instrument/v1.1.0/schema.json",
+  "$id": "https://asterisk.coop/taco/spec/extensions/instrument/v1.2.0/schema.json",
   "title": "Instrument",
   "description": "Instrument and band metadata for each file, spectral or radar.",
   "type": "object",
@@ -18,7 +18,7 @@
         "type": "string"
       },
       "contains": {
-        "const": "https://asterisk.coop/taco/spec/extensions/instrument/v1.1.0/schema.json"
+        "const": "https://asterisk.coop/taco/spec/extensions/instrument/v1.2.0/schema.json"
       }
     },
     "taco:metadata": {
@@ -35,34 +35,18 @@
         "pattern": "\\S"
       },
       "additionalProperties": {
-        "type": "object",
-        "required": [
-          "instruments",
-          "bands"
-        ],
-        "properties": {
-          "instruments": {
-            "type": "array",
-            "minItems": 1,
-            "uniqueItems": true,
-            "items": {
-              "type": "string",
-              "minLength": 1,
-              "pattern": "\\S"
-            }
+        "oneOf": [
+          {
+            "$ref": "#/$defs/part"
           },
-          "bands": {
+          {
             "type": "array",
-            "minItems": 1,
-            "uniqueItems": true,
+            "minItems": 2,
             "items": {
-              "type": "string",
-              "minLength": 1,
-              "pattern": "\\S"
+              "$ref": "#/$defs/part"
             }
           }
-        },
-        "additionalProperties": false
+        ]
       }
     },
     "instrument:instruments": {
@@ -189,6 +173,36 @@
           "pattern": "^instrument:"
         }
       }
+    },
+    "part": {
+      "type": "object",
+      "required": [
+        "instruments",
+        "bands"
+      ],
+      "properties": {
+        "instruments": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\S"
+          }
+        },
+        "bands": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\S"
+          }
+        }
+      },
+      "additionalProperties": false
     }
   }
 }
