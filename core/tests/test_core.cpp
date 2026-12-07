@@ -22,6 +22,7 @@
 #include <functional>
 #include <optional>
 #include <sstream>
+#include <stdexcept>
 #include <string>
 #include <thread>
 #include <vector>
@@ -77,23 +78,40 @@ bool remote_tests() {
     return value && std::string(value) == "1";
 }
 
+// Use the extended-length prefix for fixture paths beyond MAX_PATH on Windows.
+fs::path native(const fs::path& path) {
+#ifdef _WIN32
+    const std::wstring absolute = fs::absolute(path).make_preferred().native();
+    if (absolute.size() >= 260 && !absolute.starts_with(L"\\\\?\\"))
+        return fs::path(L"\\\\?\\" + absolute);
+    return absolute;
+#else
+    return path;
+#endif
+}
+
 fs::path scratch(const std::string& name) {
     const fs::path path = fs::temp_directory_path() / ("taco-core-tests-" + name);
-    fs::remove_all(path);
+    // A previous run may have left a long level file under this directory.
+    fs::remove_all(native(path));
     fs::create_directories(path);
     return path;
 }
 
 std::string read_file(const fs::path& path) {
-    std::ifstream stream(path, std::ios::binary);
+    std::ifstream stream(native(path), std::ios::binary);
     std::ostringstream out;
     out << stream.rdbuf();
     return out.str();
 }
 
 void write_file(const fs::path& path, const std::string& text) {
-    fs::create_directories(path.parent_path());
-    std::ofstream(path, std::ios::binary) << text;
+    const fs::path target = native(path);
+    fs::create_directories(target.parent_path());
+    std::ofstream stream(target, std::ios::binary);
+    stream << text;
+    if (!stream.flush())
+        throw std::runtime_error("could not write " + path.generic_string());
 }
 
 bool contains(const std::string& text, const std::string& fragment) {
@@ -901,7 +919,7 @@ void test_level_names() {
     const std::string longest(247, 'x');
     const fs::path longest_folder = root / "longest-folder";
     write_folder(longest_folder, dataset_files({longest + "/y.tif"}, {"samples", "sample", "sample/" + longest}));
-    // On Windows METADATA/sample/ with this level file alone takes 271 characters.
+    // This 255-character filename puts the full Windows path past 260 characters.
     CHECK(taco::open_dataset("file://" + longest_folder.generic_string(), cache).level_names.size() == 3);
     const std::string too_long(248, 'x');
     const fs::path long_folder = root / "long-folder";
