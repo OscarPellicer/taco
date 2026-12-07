@@ -6,6 +6,16 @@ JavaScript reader are documented here. The format follows
 
 ## Unreleased
 
+### Added
+
+- Split 2.1.0 keeps a published split the four partitions cannot hold:
+  `split:original` at the `samples` level holds the publisher's label
+  verbatim, such as `val` or `tier3`, and is null when it equals `split:split`;
+  `split:description` says how the published split became `split:split`.
+  `Original(split="train", original="tier3")` binds as `split=Original`, and
+  `Strategy` takes a `strategy`, a `description` or both. Datasets that declare
+  split 2.0.0 still validate under it.
+
 ### Changed
 
 - Instrument 1.1.0 supports radar instruments. A radar band is a

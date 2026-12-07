@@ -23,14 +23,20 @@
         "type": "string",
         "nullable": false,
         "description": "Partition of the sample; excluded keeps it out of every partition"
+      },
+      "split:original": {
+        "type": "string",
+        "nullable": true,
+        "description": "The publisher's split label, verbatim; null when it equals split:split"
       }
     },
     "sample": {}
   },
   "taco:extensions": [
-    "https://asterisk.coop/taco/spec/extensions/split/v2.0.0/schema.json"
+    "https://asterisk.coop/taco/spec/extensions/split/v2.1.0/schema.json"
   ],
   "split:strategy": "random",
+  "split:description": "The release has train, tier3, hold and test. tier3 joined train and hold became validation.",
   "split:counts": {
     "train": 2,
     "validation": 1,

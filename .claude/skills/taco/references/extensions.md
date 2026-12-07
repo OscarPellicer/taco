@@ -14,9 +14,9 @@ Built-ins are inferred from their namespaces (`stac`, `spatial`, `temporal`, `ru
 `https://asterisk.coop/taco/spec/extensions/`, only bundled identifiers are
 accepted. Labels accepts versions 1.0.0, 1.1.0 and 1.2.0 and ML accepts 1.0.0 and
 1.1.0; new datasets use Labels 1.2.0 and ML 1.1.0, while existing datasets keep
-their identifier and schema. Split is 2.0.0
-(`.../split/v2.0.0/schema.json`), keyed on the `samples` level; split 1.0.0 is valid
-only in a TACO 3.0.0 dataset, and `collection.replace()` upgrades it to 2.0.0.
+their identifier and schema. Split is 2.1.0
+(`.../split/v2.1.0/schema.json`), keyed on the `samples` level; split 1.0.0 is valid
+only in a TACO 3.0.0 dataset, and `collection.replace()` upgrades it to 2.1.0.
 
 The dependency graph and runtime configuration exist only in the Python contract.
 `COLLECTION.json` stores the resulting columns and semantic collection metadata, not
@@ -41,7 +41,8 @@ publish the matching schema and example under `docs/spec/extensions/`.
 | `MajorTOM(dist_km=100, extra=(), latitude_range=(-85, 85), longitude_range=(-180, 180), sep="_", centroid="stac:centroid")` | the centroid field | `majortom:code` plus one per extra grid; a centroid outside either range, or south of a grid's first row, fails its sample, and every other one gets the cell of the whole grid that contains it (edges go south and west) | sample |
 | `GeoEnrich(variables=None, backend="majortom-index", scale_m=5120, batch_size=250, max_concurrency=8, centroid="stac:centroid", code="majortom:code", index_url=...)` | the 10 km MajorTOM code by default; the centroid field for `earthengine` | one column per variable | sample |
 | `split.Split` (the class) | nothing | `split:split`: `train`, `validation`, `test` or `excluded`, at the `samples` level only; summarized as `split:counts` with all four keys | sample |
-| `split.Strategy(strategy=...)` | `split=Split` at the `samples` level | `split:strategy`: `random`, `stratified`, `manual`, `other`, `none` or `unknown`; optional, how the partitions were made | collection |
+| `split.Original` (the class) | nothing | `split:split` plus `split:original`, the publisher's label verbatim, null when it equals `split:split` | sample |
+| `split.Strategy(strategy=..., description=...)` | `split=Split` at the `samples` level | `split:strategy`: `random`, `stratified`, `manual`, `other`, `none` or `unknown`; `split:description`: how a published split became the partitions; either or both | collection |
 | `collection.instrument.Instrument(files=..., instruments=...)` | nothing | `instrument:files` from the producer; `instrument:instruments` (AEOI records with only the used bands) and `instrument:catalogue` from the writer | collection |
 | `collection.labels.Labels(files=..., columns=...)` | nothing | Maps file or integer metadata codes to `Label(name, description=None)`; at least one map is required, and `validate()` checks stored column codes | collection |
 | `collection.ml.ML(inputs=..., targets=...)` | nothing | `ml:inputs` and `ml:targets`: structure declarations or metadata fields; inputs, targets or both (an unlabelled set gives inputs only), with no entry in both lists | collection |

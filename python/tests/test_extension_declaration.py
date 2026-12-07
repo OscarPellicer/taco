@@ -343,7 +343,7 @@ def test_split_writes_validates_and_partitions(tmp_path: Path) -> None:
     from taco.extensions.sample.split import Split
 
     path = split_dataset(tmp_path)
-    assert taco.open_dataset(path).collection.extensions == (f"{BASE}/split/v2.0.0/schema.json",)
+    assert taco.open_dataset(path).collection.extensions == (f"{BASE}/split/v2.1.0/schema.json",)
     assert taco.validate(path).ok
     with pytest.raises(ValueError, match="validation"):
         Split(split="val")  # type: ignore[arg-type]

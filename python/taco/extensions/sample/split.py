@@ -1,5 +1,5 @@
 """Dataset splits."""
 
-from .._builtin.split import Split, Strategy
+from .._builtin.split import Original, Split, Strategy
 
-__all__ = ["Split", "Strategy"]
+__all__ = ["Original", "Split", "Strategy"]

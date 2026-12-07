@@ -323,7 +323,8 @@ def check_level_rules(level: str, target: type, nullable: Iterable[str], *, opti
         allowed = " or ".join(repr(name) for name in sorted(levels))
         raise ContractError(f"{target.__name__} can only be used at metadata level {allowed}, not {level!r}")
     if not getattr(target, "__taco_nullable__", True):
-        columns = sorted(nullable)
+        # A model that requires its columns may still name optional ones.
+        columns = sorted(set(nullable) - getattr(target, "__taco_nullable_fields__", frozenset()))
         if columns:
             rule = "cannot be optional" if optional else "columns cannot be nullable"
             raise ContractError(f"{target.__name__} {rule}: {columns} must hold a value on every row at {level!r}")

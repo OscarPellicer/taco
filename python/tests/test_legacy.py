@@ -264,5 +264,5 @@ def test_split_1_0_0_belongs_to_3_0_0() -> None:
     current = legacy.replace()
     assert taco.Collection.from_dict(current.to_dict()) == current
     assert current.version == "4.0.0"
-    assert current.extensions == (f"{SPLIT}/v2.0.0/schema.json",)
+    assert current.extensions == (f"{SPLIT}/v2.1.0/schema.json",)
     assert current.to_dict()["taco:version"] == "4.0.0"
