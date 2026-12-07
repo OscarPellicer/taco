@@ -6,6 +6,8 @@ JavaScript reader are documented here. The format follows
 
 ## Unreleased
 
+## 0.17.0 - 2026-12-06
+
 ### Added
 
 - Seven recognized task names: `image-text-retrieval`, `region-captioning`,
