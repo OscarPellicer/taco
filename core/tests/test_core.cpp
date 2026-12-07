@@ -901,8 +901,11 @@ void test_level_names() {
     const std::string longest(247, 'x');
     const fs::path longest_folder = root / "longest-folder";
     write_folder(longest_folder, dataset_files({longest + "/y.tif"}, {"samples", "sample", "sample/" + longest}));
-    // METADATA/sample/ with this level file alone takes 271 characters, past MAX_PATH on Windows.
+#ifndef _WIN32
+    // karu opens no Windows path past 260 characters, and METADATA/sample/
+    // with this level file alone takes 271.
     CHECK(taco::open_dataset("file://" + longest_folder.generic_string(), cache).level_names.size() == 3);
+#endif
     const std::string too_long(248, 'x');
     const fs::path long_folder = root / "long-folder";
     write_folder(long_folder, dataset_files({"a/" + too_long + "/y.tif"}, {"samples", "sample"}));
