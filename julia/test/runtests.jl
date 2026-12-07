@@ -31,7 +31,7 @@ const NESTED_FIXTURE = joinpath(@__DIR__, "data", "taco_nested.zip")
         # DuckDB.jl may log deprecations of its own, so only Taco's warnings are counted.
         logs, old = Test.collect_test_logs(() -> Taco.read(v3); min_level=Base.CoreLogging.Warn)
         ours = filter(log -> log._module == Taco, logs)
-        @test length(ours) == 1 && occursin("taco.export('$v3', output", ours[1].message)
+        @test length(ours) == 1 && occursin("taco.export($(Taco._python_string(v3)), output", ours[1].message)
         logs, new = Test.collect_test_logs(() -> Taco.read(FIXTURE); min_level=Base.CoreLogging.Warn)
         @test !any(log -> log._module == Taco, logs)
         @test names(old) == names(new)
