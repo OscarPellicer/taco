@@ -72,7 +72,7 @@ def _unnamed_codes(dataset: DatasetView, name: str, labels: Any) -> list[tuple[s
 
 
 def check_dataset(dataset: DatasetView) -> list[tuple[str, str]]:
-    """Validate labelled files and columns against the contract, their names, and the stored rows."""
+    """Validate labelled files and columns against the contract, their names, the stored rows and their schemes."""
     document = dataset.collection_json
     files = document.get("labels:files")
     columns = document.get("labels:columns")
@@ -91,4 +91,10 @@ def check_dataset(dataset: DatasetView) -> list[tuple[str, str]]:
         for name, labels in columns.items():
             if name not in problems:
                 issues += _unnamed_codes(dataset, name, labels)
+    schemes = document.get("labels:schemes")
+    if isinstance(schemes, dict):
+        labelled = set(files if isinstance(files, dict) else ()) | set(columns if isinstance(columns, dict) else ())
+        unknown = sorted(set(schemes) - labelled)
+        if unknown:
+            issues.append(("extensions", f"labels schemes {unknown} name no labelled file or column"))
     return issues

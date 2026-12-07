@@ -40,6 +40,15 @@ class Label:
     nodata: StrictBool = False
 
 
+@dataclass(frozen=True, config=ConfigDict(extra="forbid"))
+class Scheme:
+    """The standard legend that a file's or column's codes come from, such as ESA WorldCover."""
+
+    name: _Text
+    version: _Text | None = None
+    url: Annotated[str, StringConstraints(pattern=r"^https?://\S+$")] | None = None
+
+
 def _parse_code(value: object) -> int | None:
     if isinstance(value, bool):
         return None
@@ -132,7 +141,8 @@ class Labels(BaseModel):
 
     Supply ``files``, ``columns`` or both. Each code needs a ``Label`` with a
     name, a description when the source defines the class, and ``nodata=True``
-    when the code carries no ground truth.
+    when the code carries no ground truth. ``schemes`` names the standard legend
+    of a file or column whose codes come from one.
     """
 
     model_config = ConfigDict(extra="forbid", frozen=True)
@@ -142,6 +152,7 @@ class Labels(BaseModel):
 
     files: dict[str, dict[int, Label]] | None = None
     columns: dict[str, dict[int, Label]] | None = None
+    schemes: dict[str, Scheme] | None = None
 
     @field_validator("files", "columns", mode="before")
     @classmethod
@@ -163,6 +174,12 @@ class Labels(BaseModel):
     def _something(self) -> Labels:
         if self.files is None and self.columns is None:
             raise ValueError("labels needs files or columns")
+        if self.schemes is not None:
+            if not self.schemes:
+                raise ValueError("labels schemes must not be empty")
+            unknown = sorted(set(self.schemes) - set(self.files or {}) - set(self.columns or {}))
+            if unknown:
+                raise ValueError(f"labels schemes {unknown} name no labelled file or column")
         return self
 
     def __taco_check_contract__(self, contract: Contract) -> None:
@@ -179,7 +196,16 @@ class Labels(BaseModel):
             stored["files"] = _stored(self.files)
         if self.columns is not None:
             stored["columns"] = _stored(self.columns)
+        if self.schemes is not None:
+            stored["schemes"] = {
+                key: {
+                    field: value
+                    for field, value in (("name", scheme.name), ("version", scheme.version), ("url", scheme.url))
+                    if value is not None
+                }
+                for key, scheme in self.schemes.items()
+            }
         return stored
 
 
-__all__ = ["Label", "Labels", "column_levels", "column_problems"]
+__all__ = ["Label", "Labels", "Scheme", "column_levels", "column_problems"]

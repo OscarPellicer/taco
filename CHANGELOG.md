@@ -12,6 +12,10 @@ JavaScript reader are documented here. The format follows
   that carries no ground truth, such as unlabelled pixels, areas outside the
   survey or padding, so a reader need not guess it from the class name.
   `Label("unlabeled", nodata=True)` writes `{"name": "unlabeled", "nodata": true}`.
+- Labels 1.3.0 also adds an optional `labels:schemes`, which names the standard
+  legend (such as ESA WorldCover or CORINE Land Cover) that a labelled file's
+  or column's codes come from, with an optional version and URL. The codes stay
+  as released. `Labels(schemes={"lc.tif": Scheme("ESA WorldCover", "v200")})`.
   Datasets that declare labels 1.2.0 or older still validate under the version
   they declare.
 

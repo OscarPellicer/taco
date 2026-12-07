@@ -66,6 +66,13 @@
           "$ref": "#/$defs/label"
         }
       }
+    },
+    "labels:schemes": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": {
+        "$ref": "#/$defs/scheme"
+      }
     }
   },
   "propertyNames": {
@@ -78,7 +85,8 @@
       {
         "enum": [
           "labels:files",
-          "labels:columns"
+          "labels:columns",
+          "labels:schemes"
         ]
       }
     ]
@@ -109,6 +117,27 @@
         },
         "nodata": {
           "type": "boolean"
+        }
+      }
+    },
+    "scheme": {
+      "type": "object",
+      "required": [
+        "name"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "version": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "url": {
+          "type": "string",
+          "pattern": "^https?://\\S+$"
         }
       }
     }

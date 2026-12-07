@@ -11,7 +11,7 @@ from pydantic import BaseModel, ValidationError
 
 import taco
 from taco.errors import CollectionError
-from taco.extensions.collection.labels import Label, Labels
+from taco.extensions.collection.labels import Label, Labels, Scheme
 
 
 def label(name: str) -> Label:
@@ -207,6 +207,52 @@ def test_labels_1_2_0_does_not_know_nodata(tmp_path: Path) -> None:
     document["labels:files"]["mask.tif"]["255"]["nodata"] = True
     file.write_text(json.dumps(document))
     assert not taco.validate(path).ok
+
+
+WORLDCOVER = Scheme("ESA WorldCover", "v200", "https://esa-worldcover.org/en/data-access")
+
+
+def test_a_scheme_names_the_legend_of_a_file(tmp_path: Path) -> None:
+    path = write(tmp_path, collection(files={"mask.tif": MASK}, schemes={"mask.tif": WORLDCOVER}))
+    document = json.loads((path / "COLLECTION.json").read_text())
+    assert document["labels:schemes"] == {
+        "mask.tif": {"name": "ESA WorldCover", "version": "v200", "url": "https://esa-worldcover.org/en/data-access"}
+    }
+    assert taco.validate(path).ok
+    assert Labels(**taco.open_dataset(path).collection.metadata["labels"]).schemes == {"mask.tif": WORLDCOVER}
+
+
+def test_a_scheme_may_give_only_a_name(tmp_path: Path) -> None:
+    path = write(tmp_path, collection(files={"mask.tif": MASK}, schemes={"mask.tif": Scheme("CORINE Land Cover")}))
+    assert json.loads((path / "COLLECTION.json").read_text())["labels:schemes"] == {
+        "mask.tif": {"name": "CORINE Land Cover"}
+    }
+
+
+@pytest.mark.parametrize(
+    ("schemes", "message"),
+    [
+        ({}, "labels schemes must not be empty"),
+        ({"image.tif": WORLDCOVER}, "labels schemes ['image.tif'] name no labelled file or column"),
+        ({"mask.tif": {"name": " "}}, "String should match pattern"),
+        ({"mask.tif": {"name": "ESA WorldCover", "url": "esa-worldcover.org"}}, "String should match pattern"),
+        ({"mask.tif": {"name": "ESA WorldCover", "codes": "all"}}, "Unexpected keyword argument"),
+    ],
+)
+def test_bad_schemes_are_rejected(schemes: Any, message: str) -> None:
+    with pytest.raises(ValidationError, match=re.escape(message)):
+        Labels(files={"mask.tif": MASK}, schemes=schemes)
+
+
+def test_validate_rejects_a_scheme_for_an_unlabelled_key(tmp_path: Path) -> None:
+    path = write(tmp_path, collection(files={"mask.tif": MASK}, schemes={"mask.tif": WORLDCOVER}))
+    file = path / "COLLECTION.json"
+    document = json.loads(file.read_text())
+    document["labels:schemes"]["image.tif"] = {"name": "ESA WorldCover"}
+    file.write_text(json.dumps(document))
+    report = taco.validate(path)
+    assert not report.ok
+    assert "labels schemes ['image.tif'] name no labelled file or column" in str(report)
 
 
 def test_validate_checks_files_and_names(tmp_path: Path) -> None:
