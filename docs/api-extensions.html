@@ -149,6 +149,7 @@
         <tr><td><a href="#labels">Labels</a></td><td><a href="#labels"><code>labels=Labels(...)</code></a></td><td>collection</td><td>similar to <a href="https://github.com/stac-extensions/classification" rel="noopener noreferrer"><code>classification:classes</code></a></td></tr>
         <tr><td><a href="#ml">ML</a></td><td><a href="#ml"><code>ml=ML(...)</code></a></td><td>collection</td><td>no</td></tr>
         <tr><td><a href="#scientific">Scientific</a></td><td><a href="#scientific"><code>scientific=Scientific(...)</code></a></td><td>collection</td><td>based on the <a href="https://github.com/stac-extensions/scientific" rel="noopener noreferrer"><code>sci</code> extension</a></td></tr>
+        <tr><td><a href="#annotation">Annotation</a></td><td><a href="#annotation"><code>annotation=Annotation(...)</code></a></td><td>collection</td><td>no</td></tr>
       </table>
       <p>The examples below share this setup and run in order:</p>
 <pre><code class="language-python">from datetime import datetime, timezone
@@ -393,6 +394,38 @@ lima.collection.metadata["scientific"]</code></pre>
                    'doi': '10.1234/lima.345'}]}</code></pre>
       <p class="stac">Based on STAC's <a href="https://github.com/stac-extensions/scientific" rel="noopener noreferrer">scientific extension</a>: <code>sci:doi</code>, <code>sci:citation</code> and <code>sci:publications</code>. TACO adds <code>bibtex</code> to a publication.</p>
       <p>Fields and rules: <a href="spec/extensions/scientific.html">Scientific extension</a>.</p>
+
+      <h3 id="annotation">Annotation</h3>
+<pre><code class="sig language-python">Annotation(*, columns)</code></pre>
+      <p>What each metadata column of geometries holds: <code>type</code> (<code>box</code>, <code>oriented-box</code>, <code>point</code> or <code>polygon</code>), the <code>format</code> of its numbers, <code>pixel</code> or <code>normalized</code> <code>coordinates</code>, the <code>file</code> whose pixel grid they refer to, and the field of their class codes. A column stores one geometry per row as a list of numbers, or several as a list of lists.</p>
+<pre><code class="language-python">from typing import Annotated
+
+import pyarrow as pa
+from pydantic import BaseModel
+from taco.extensions.collection.annotation import Annotation
+
+
+class Objects(BaseModel):
+    boxes: Annotated[list[list[float]], pa.list_(pa.list_(pa.float32(), 4))]
+    category: Annotated[list[int], pa.list_(pa.uint8())]
+
+
+contract = taco.Contract(structure=["image.png"], metadata=[taco.Level("samples", objects=Objects)])
+boxes = {"type": "box", "format": "xyxy", "coordinates": "pixel", "file": "image.png", "classes": "objects:category"}
+objects = Objects(boxes=[[10, 20, 64, 80]], category=[3])
+lima = build(
+    "annotation.zip",
+    contract,
+    [taco.Sample(id="lima-a", assets=b"a", metadata=taco.Metadata(objects=objects))],
+    annotation=Annotation(columns={"objects:boxes": boxes}),
+)
+lima.collection.metadata["annotation"]</code></pre>
+<pre class="output"><code>{'columns': {'objects:boxes': {'type': 'box',
+                               'format': 'xyxy',
+                               'coordinates': 'pixel',
+                               'file': 'image.png',
+                               'classes': 'objects:category'}}}</code></pre>
+      <p>Fields and rules: <a href="spec/extensions/annotation.html">Annotation extension</a>.</p>
 
       <h2 class="part" id="custom">Writing an extension</h2>
       <p>Subclass <code>taco.Extension</code>, a frozen dataclass, and bind an instance in a <code>Level</code>. The writer calls <code>run</code> once per batch, after the files are local.</p>
