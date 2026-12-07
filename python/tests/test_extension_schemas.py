@@ -303,6 +303,7 @@ INVALID: dict[str, tuple[str, Callable[[dict[str, Any]], Any]]] = {
     ),
     "label as a plain name": ("labels", lambda d: d["labels:files"]["mask.tif"].update({"0": "clear"})),
     "label with an extra key": ("labels", lambda d: d["labels:files"]["mask.tif"]["0"].update(color="#fff")),
+    "label nodata not a boolean": ("labels", lambda d: d["labels:files"]["mask.tif"]["255"].update(nodata="yes")),
     "file without labels": ("labels", lambda d: d["labels:files"].update({"image.tif": {}})),
     "labels level field": (
         "labels",
@@ -411,7 +412,14 @@ def test_older_labels_still_need_what_they_needed(version: str) -> None:
 
 def test_a_labels_1_1_0_document_still_validates() -> None:
     doc = declaring(example("labels"), "labels", "1.1.0")
-    doc["labels:files"]["mask.tif"]["255"]["description"] = "Pixels the annotators did not label"
+    doc["labels:files"]["mask.tif"]["255"] = {"name": "unlabeled", "description": "Pixels the annotators did not label"}
+    assert errors(doc) == []
+
+
+def test_only_labels_1_3_0_knows_nodata() -> None:
+    doc = declaring(example("labels"), "labels", "1.2.0")
+    assert errors(doc)
+    doc["labels:files"]["mask.tif"]["255"].pop("nodata")
     assert errors(doc) == []
 
 

@@ -88,6 +88,9 @@ def test_labels_read_back_into_the_model(tmp_path: Path) -> None:
         ({"mask.tif": {0: {"name": "clear", "description": ""}}}, "String should match pattern"),
         ({"mask.tif": {0: {"name": "clear", "description": " "}}}, "String should match pattern"),
         ({"mask.tif": {0: {"name": "clear", "description": "Clear", "color": "#fff"}}}, "Unexpected keyword argument"),
+        ({"mask.tif": {255: {"name": "unlabeled", "nodata": "yes"}}}, "Input should be a valid boolean"),
+        ({"mask.tif": {255: {"name": "unlabeled", "nodata": "no"}}}, "Input should be a valid boolean"),
+        ({"mask.tif": {255: {"name": "unlabeled", "nodata": 1}}}, "Input should be a valid boolean"),
     ],
 )
 def test_invalid_labels_fail_when_described(files: dict[Any, Any], message: str) -> None:
@@ -139,7 +142,7 @@ def test_a_label_may_leave_out_its_description(tmp_path: Path) -> None:
     assert stored(path)["mask.tif"] == {"0": {"name": "clear"}, "1": entry("cloud")}
     assert taco.validate(path).ok
     loaded = taco.open_dataset(path).collection
-    assert loaded.extensions == ("https://asterisk.coop/taco/spec/extensions/labels/v1.2.0/schema.json",)
+    assert loaded.extensions == ("https://asterisk.coop/taco/spec/extensions/labels/v1.3.0/schema.json",)
     assert Labels(**loaded.metadata["labels"]).files == files
 
 
@@ -169,6 +172,40 @@ def test_old_labels_with_descriptions_still_validate_and_export(tmp_path: Path) 
     # 1.1.0 still requires the description.
     old["labels:files"]["mask.tif"]["0"].pop("description")
     file.write_text(json.dumps(old))
+    assert not taco.validate(path).ok
+
+
+def test_nodata_marks_a_code_without_ground_truth(tmp_path: Path) -> None:
+    files = {"mask.tif": {0: label("clear"), 255: Label("unlabeled", nodata=True)}}
+    path = write(tmp_path, collection(files=files))
+    assert stored(path)["mask.tif"] == {"0": entry("clear"), "255": {"name": "unlabeled", "nodata": True}}
+    assert taco.validate(path).ok
+    assert Labels(**taco.open_dataset(path).collection.metadata["labels"]).files == files
+
+
+def test_validate_rejects_a_nodata_that_is_not_a_boolean(tmp_path: Path) -> None:
+    path = write(tmp_path, collection(files={"mask.tif": MASK}))
+    file = path / "COLLECTION.json"
+    document = json.loads(file.read_text())
+    document["labels:files"]["mask.tif"]["255"]["nodata"] = "yes"
+    file.write_text(json.dumps(document))
+    assert not taco.validate(path).ok
+
+
+def test_labels_1_2_0_does_not_know_nodata(tmp_path: Path) -> None:
+    path = write(tmp_path, collection(files={"mask.tif": MASK}))
+    file = path / "COLLECTION.json"
+    document = json.loads(file.read_text())
+    old_id = "https://asterisk.coop/taco/spec/extensions/labels/v1.2.0/schema.json"
+    document["taco:extensions"] = [old_id]
+    file.write_text(json.dumps(document))
+    assert taco.validate(path).ok
+    exported = tmp_path / "subset"
+    taco.export(path, exported, sql="SELECT * FROM samples")
+    assert json.loads((exported / "COLLECTION.json").read_text())["taco:extensions"] == [old_id]
+    assert taco.validate(exported).ok
+    document["labels:files"]["mask.tif"]["255"]["nodata"] = True
+    file.write_text(json.dumps(document))
     assert not taco.validate(path).ok
 
 
@@ -232,6 +269,17 @@ def labelled(tmp_path: Path, rows: list[BaseModel], group: str = "scene", **labe
 
 def document(path: Path) -> Any:
     return json.loads((path / "COLLECTION.json").read_text())
+
+
+def test_a_column_code_may_be_nodata(tmp_path: Path) -> None:
+    columns = {"scene:category": {0: label("urban"), 9: Label("unsurveyed", "Outside the survey", nodata=True)}}
+    path = labelled(tmp_path, [Scene(category=9)], columns=columns)
+    assert document(path)["labels:columns"]["scene:category"] == {
+        "0": entry("urban"),
+        "9": {"name": "unsurveyed", "description": "Outside the survey", "nodata": True},
+    }
+    assert taco.validate(path).ok
+    assert Labels(**taco.open_dataset(path).collection.metadata["labels"]).columns == columns
 
 
 def test_columns_keep_their_codes_in_numeric_order(tmp_path: Path) -> None:

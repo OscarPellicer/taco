@@ -327,8 +327,8 @@ stored["catalogue"]["name"]</code></pre>
 
       <h3 id="labels">Labels</h3>
 <pre><code class="sig language-python">Labels(*, files=None, columns=None)
-Label(name, description=None)</code></pre>
-      <p>Names the integer codes of a file, such as a mask, or of a metadata column. Every code needs a <code>Label</code> with a name, and a description when the source defines the class; names do not repeat within a file or column. A column may hold integers or lists of integers, and <a href="api-python.html#validate"><code>taco.validate()</code></a> reports stored codes without a label.</p>
+Label(name, description=None, nodata=False)</code></pre>
+      <p>Names the integer codes of a file, such as a mask, or of a metadata column. Every code needs a <code>Label</code> with a name, and a description when the source defines the class; names do not repeat within a file or column. <code>nodata=True</code> marks a code without ground truth, such as unlabelled pixels. A column may hold integers or lists of integers, and <a href="api-python.html#validate"><code>taco.validate()</code></a> reports stored codes without a label.</p>
 <pre><code class="language-python">from taco.extensions.collection.labels import Label, Labels
 from pydantic import BaseModel
 
@@ -355,7 +355,7 @@ taco.validate("labels.zip").ok</code></pre>
 <pre class="output"><code>{'scene:category': {'0': {'name': 'rural', 'description': 'Mostly fields'},
                     '1': {'name': 'urban', 'description': 'Mostly buildings'}}}
 True</code></pre>
-      <p class="stac">STAC's <a href="https://github.com/stac-extensions/classification" rel="noopener noreferrer">classification extension</a> is close: <code>classification:classes</code> gives each <code>value</code> a <code>name</code> and an optional <code>description</code>. TACO asks for a description when the source defines the class, and a metadata column can be labelled too.</p>
+      <p class="stac">STAC's <a href="https://github.com/stac-extensions/classification" rel="noopener noreferrer">classification extension</a> is close: <code>classification:classes</code> gives each <code>value</code> a <code>name</code>, an optional <code>description</code> and a <code>nodata</code> flag. TACO asks for a description when the source defines the class, and a metadata column can be labelled too.</p>
       <p>Fields and rules: <a href="spec/extensions/labels.html">Labels extension</a>.</p>
 
       <h3 id="ml">ML</h3>
