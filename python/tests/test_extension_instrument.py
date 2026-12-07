@@ -10,11 +10,14 @@ from pydantic import ValidationError
 
 import taco
 from taco.errors import CollectionError
-from taco.extensions._builtin.instrument.models import _catalogue
+from taco.extensions._builtin.instrument.models import _catalogue, _radar_bands
 from taco.extensions.collection.instrument import Instrument
 
 S2 = {"instruments": ["MSI_S2A", "MSI_S2B"], "bands": ["B2", "B4"]}
+S1 = {"instruments": ["CSAR_S1A", "CSAR_S1C"], "bands": ["VV", "VH"]}
 CAMERA = {"name": "My camera", "type": "multispectral", "bands": {"B1": {"center_wavelength": 560, "bandwidth": 40}}}
+RADAR = {"name": "My radar", "type": "radar", "bands": {"VV": {"center_frequency": 9.65, "polarization": "VV"}}}
+V1_0_0 = "https://asterisk.coop/taco/spec/extensions/instrument/v1.0.0/schema.json"
 
 
 def collection(structure: list[str] | None = None, **instrument: Any) -> taco.Collection:
@@ -59,6 +62,55 @@ def test_records_come_from_aeoi_with_only_the_used_bands(tmp_path: Path) -> None
     assert taco.validate(path).ok
 
 
+def test_sentinel_1_bands_are_its_polarizations(tmp_path: Path) -> None:
+    path = write(tmp_path, collection(structure=["s2.tif", "s1.tif"], files={"s2.tif": S2, "s1.tif": S1}))
+    values = stored(path)
+    assert sorted(values["instrument:instruments"]) == ["CSAR_S1A", "CSAR_S1C", "MSI_S2A", "MSI_S2B"]
+    s1a = values["instrument:instruments"]["CSAR_S1A"]
+    assert s1a["type"] == "radar"
+    assert s1a["platform"] == ["Sentinel-1A"]
+    assert s1a["bands"] == {
+        "VH": {"polarization": "VH", "center_frequency": 5.405, "bandwidth": 100, "band_designation": "C"},
+        "VV": {"polarization": "VV", "center_frequency": 5.405, "bandwidth": 100, "band_designation": "C"},
+    }
+    loaded = taco.open_dataset(path).collection
+    assert loaded.extensions == ("https://asterisk.coop/taco/spec/extensions/instrument/v1.1.0/schema.json",)
+    assert taco.validate(path).ok
+
+
+def test_radar_bands_carry_the_frequency_when_there_are_several() -> None:
+    radar = {
+        "frequencies": {
+            "L": {"center_frequency": 1.257, "polarizations": ["HH", "HV"]},
+            "S": {"center_frequency": 3.2, "bandwidth": 75},
+            "X": {"center_frequency": 9.6, "polarizations": ["VV"]},
+        }
+    }
+    assert _radar_bands(radar) == {
+        "L_HH": {"polarization": "HH", "center_frequency": 1.257},
+        "L_HV": {"polarization": "HV", "center_frequency": 1.257},
+        "X_VV": {"polarization": "VV", "center_frequency": 9.6},
+    }
+    assert _radar_bands({"frequencies": {"Ku": {"center_frequency": 13.6}}}) == {}
+    assert _radar_bands({}) == {}
+
+
+def test_a_radar_outside_aeoi_is_stored_as_described(tmp_path: Path) -> None:
+    path = write(
+        tmp_path,
+        collection(files={"cam.tif": {"instruments": ["MY_RADAR"], "bands": ["VV"]}}, instruments={"MY_RADAR": RADAR}),
+    )
+    record = stored(path)["instrument:instruments"]["MY_RADAR"]
+    assert record["bands"] == {"VV": {"center_frequency": 9.65, "polarization": "VV"}}
+    assert taco.validate(path).ok
+
+
+def test_band_fields_other_than_the_kind_keep_their_nulls() -> None:
+    radar = {**RADAR, "bands": {"VV": {**RADAR["bands"]["VV"], "note": None}}}
+    dumped = Instrument(files={"cam.tif": {"instruments": ["R"], "bands": ["VV"]}}, instruments={"R": radar})
+    assert dumped.model_dump()["instruments"]["R"]["bands"]["VV"]["note"] is None
+
+
 def test_an_instrument_outside_aeoi_is_stored_as_described(tmp_path: Path) -> None:
     path = write(
         tmp_path,
@@ -80,8 +132,10 @@ def test_an_instrument_outside_aeoi_is_stored_as_described(tmp_path: Path) -> No
         ({"files": {"s2.tif": {"instruments": ["NOPE"], "bands": ["B1"]}}}, "not in AEOI"),
         (
             {"files": {"s2.tif": {"instruments": ["SEQUOIA_RGB_PARROT"], "bands": ["B1"]}}},
-            "does not have",
+            "'SEQUOIA_RGB_PARROT' used by 's2.tif' has no bands in AEOI",
         ),
+        ({"files": {"s1.tif": {"instruments": ["CSAR_S1A"], "bands": ["B4"]}}}, "does not have"),
+        ({"files": {"s1.tif": {"instruments": ["CSAR_S1A", "MSI_S2A"], "bands": ["VV"]}}}, "does not have"),
         ({"files": {"s2.tif": S2}, "instruments": {"MSI_S2A": CAMERA}}, "already includes"),
         ({"files": {"s2.tif": {"instruments": ["MSI_S2A"], "bands": ["B2", "B2"]}}}, "must not repeat"),
         ({"files": {"s2.tif": {"instruments": [], "bands": ["B2"]}}}, "at least 1 item"),
@@ -95,7 +149,30 @@ def test_an_instrument_outside_aeoi_is_stored_as_described(tmp_path: Path) -> No
                 "files": {"cam.tif": {"instruments": ["MY_CAMERA"], "bands": ["B1"]}},
                 "instruments": {"MY_CAMERA": {"name": "x", "type": "x", "bands": {"B1": {"center_wavelength": 560}}}},
             },
-            "bandwidth",
+            "needs center_wavelength and bandwidth, or center_frequency and polarization",
+        ),
+        (
+            {
+                "files": {"cam.tif": {"instruments": ["MY_RADAR"], "bands": ["VV"]}},
+                "instruments": {"MY_RADAR": {**RADAR, "bands": {"VV": {"center_frequency": 9.65}}}},
+            },
+            "needs center_wavelength and bandwidth, or center_frequency and polarization",
+        ),
+        (
+            {
+                "files": {"cam.tif": {"instruments": ["MY_RADAR"], "bands": ["VV"]}},
+                "instruments": {
+                    "MY_RADAR": {**RADAR, "bands": {"VV": {"center_frequency": 9.65, "polarization": "XY"}}}
+                },
+            },
+            "Input should be 'HH'",
+        ),
+        (
+            {
+                "files": {"cam.tif": {"instruments": ["MY_RADAR"], "bands": ["VV"]}},
+                "instruments": {"MY_RADAR": {**RADAR, "bands": {"VV": {"center_frequency": 0, "polarization": "VV"}}}},
+            },
+            "greater than 0",
         ),
         (
             {
@@ -172,9 +249,24 @@ def test_a_plain_mapping_is_not_resolved(tmp_path: Path) -> None:
     assert any("instrument:instruments" in issue.message for issue in taco.validate(path).errors)
 
 
+def test_old_instrument_still_validates_and_exports(tmp_path: Path) -> None:
+    path = write(tmp_path, collection(files={"s2.tif": S2}))
+    file = path / "COLLECTION.json"
+    old = json.loads(file.read_text())
+    old["taco:extensions"] = [V1_0_0]
+    file.write_text(json.dumps(old))
+    assert taco.validate(path).ok
+    exported = tmp_path / "subset"
+    taco.export(path, exported, sql="SELECT * FROM samples")
+    assert json.loads((exported / "COLLECTION.json").read_text())["taco:extensions"] == [V1_0_0]
+    assert taco.validate(exported).ok
+
+
 def test_the_vendored_catalogue_matches_its_readme() -> None:
     readme = (Path(taco.__file__).parent / "extensions/_builtin/instrument/aeoi/README.md").read_text()
     assert f"- Version: {_catalogue()['version']}" in readme
+    assert re.search(r"^- Commit: [0-9a-f]{12} \(\d{4}-\d{2}-\d{2}\)$", readme, re.M)
+    assert {"CSAR_S1A", "CSAR_S1B", "CSAR_S1C", "CSAR_S1D"} <= set(_catalogue()["instruments"])
     assert (
         (Path(taco.__file__).parent / "extensions/_builtin/instrument/aeoi/LICENSE")
         .read_text()

@@ -3,7 +3,7 @@ from __future__ import annotations
 import json
 from functools import cache
 from importlib.resources import files
-from typing import TYPE_CHECKING, Annotated, Any, ClassVar
+from typing import TYPE_CHECKING, Annotated, Any, ClassVar, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator, model_serializer, model_validator
 
@@ -12,6 +12,7 @@ if TYPE_CHECKING:  # pragma: no cover - typing only
 
 _RECORD_FIELDS = ("name", "acronym", "type", "platform", "operator")
 _Name = Annotated[str, StringConstraints(min_length=1, pattern=r"\S")]
+_Polarization = Literal["HH", "HV", "VH", "VV", "RH", "RV", "LH", "LV"]
 
 
 @cache
@@ -27,18 +28,50 @@ def _catalogue_pointer() -> dict[str, str]:
     return {"name": data["name"], "version": data["version"], "link": data["link"]}
 
 
+def _radar_bands(radar: dict[str, Any]) -> dict[str, Any]:
+    """One band per polarization, named after the frequency when there are several."""
+    frequencies = radar.get("frequencies") or {}
+    bands = {}
+    for key, frequency in frequencies.items():
+        fields = {name: value for name, value in frequency.items() if name != "polarizations"}
+        for polarization in frequency.get("polarizations") or []:
+            name = polarization if len(frequencies) == 1 else f"{key}_{polarization}"
+            bands[name] = {"polarization": polarization, **fields}
+    return bands
+
+
 def _aeoi_record(identifier: str) -> dict[str, Any]:
     entry = _catalogue()["instruments"][identifier]
     record = {name: entry[name] for name in _RECORD_FIELDS if name in entry}
-    record["bands"] = entry.get("extensions", {}).get("spectral", {}).get("bands") or {}
+    extensions = entry.get("extensions", {})
+    spectral = extensions.get("spectral", {}).get("bands") or {}
+    radar = _radar_bands(extensions.get("radar") or {})
+    record["bands"] = {**spectral, **radar}
     return record
 
 
 class _BandRecord(BaseModel):
+    """A spectral band, or a radar channel at one polarization."""
+
     model_config = ConfigDict(extra="allow", frozen=True)
 
-    center_wavelength: float = Field(gt=0, description="Center wavelength in nm")
-    bandwidth: float = Field(gt=0, description="Bandwidth in nm")
+    center_wavelength: float | None = Field(default=None, gt=0, description="Center wavelength in nm")
+    bandwidth: float | None = Field(default=None, gt=0, description="Bandwidth: nm for a spectral band, MHz for radar")
+    center_frequency: float | None = Field(default=None, gt=0, description="Center frequency in GHz")
+    polarization: _Polarization | None = None
+
+    @model_validator(mode="after")
+    def _kind(self) -> _BandRecord:
+        spectral = self.center_wavelength is not None and self.bandwidth is not None
+        radar = self.center_frequency is not None and self.polarization is not None
+        if not spectral and not radar:
+            raise ValueError("a band needs center_wavelength and bandwidth, or center_frequency and polarization")
+        return self
+
+    @model_serializer(mode="wrap")
+    def _present(self, handler: Any) -> dict[str, Any]:
+        optional = ("center_wavelength", "bandwidth", "center_frequency", "polarization")
+        return {name: value for name, value in handler(self).items() if name not in optional or value is not None}
 
 
 class _InstrumentRecord(BaseModel):
@@ -89,6 +122,8 @@ class Instrument(BaseModel):
                     bands = set(self.instruments[identifier].bands)
                 elif identifier in known:
                     bands = set(_aeoi_record(identifier)["bands"])
+                    if not bands:
+                        raise ValueError(f"{identifier!r} used by {path!r} has no bands in AEOI {version}")
                 else:
                     raise ValueError(f"{identifier!r} used by {path!r} is not in AEOI {version}. Add it to instruments")
                 missing = [band for band in file.bands if band not in bands]

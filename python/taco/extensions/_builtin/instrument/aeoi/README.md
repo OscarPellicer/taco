@@ -7,7 +7,7 @@ contributors, distributed under the MIT license in `LICENSE`.
 
 - Version: 0.4.0
 - Source: https://github.com/awesome-spectral-indices/awesome-earth-observation-instruments/raw/refs/heads/main/catalogue/catalogue.json
-- Commit: b050ccf016b2 (2026-09-10)
+- Commit: 320cc510d696 (2026-11-30)
 - Paper: "Towards an open registry of Earth observation instruments" (https://github.com/davemlz/srf-aeoi)
 
 The TACO instrument extension reads instrument and band metadata from it. Run

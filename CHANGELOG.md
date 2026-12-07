@@ -6,6 +6,21 @@ JavaScript reader are documented here. The format follows
 
 ## Unreleased
 
+### Changed
+
+- Instrument 1.1.0 supports radar instruments. A radar band is a
+  polarization, so a Sentinel-1 file lists `["VV", "VH"]`, and its record holds
+  `polarization` and `center_frequency` in GHz, with `bandwidth` in MHz. A
+  custom band needs `center_wavelength` and `bandwidth`, or `center_frequency`
+  and `polarization`. Datasets that declare instrument 1.0.0 still validate and
+  export under it.
+- The bundled AEOI catalogue moves to commit 320cc510d696. It adds Sentinel-1A
+  to 1D, EnMAP and the PRISMA cameras, and corrects EMIT and WorldView-4.
+  `tools/update_aeoi.py` now records the commit, since AEOI adds instruments
+  without raising its version.
+- An AEOI instrument without bands, such as `SEQUOIA_RGB_PARROT`, now fails
+  with a message that says so.
+
 ## 0.17.0 - 2026-12-06
 
 ### Added

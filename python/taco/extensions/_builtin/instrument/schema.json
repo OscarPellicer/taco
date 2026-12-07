@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://asterisk.coop/taco/spec/extensions/instrument/v1.0.0/schema.json",
+  "$id": "https://asterisk.coop/taco/spec/extensions/instrument/v1.1.0/schema.json",
   "title": "Instrument",
-  "description": "Instrument and band metadata for each file.",
+  "description": "Instrument and band metadata for each file, spectral or radar.",
   "type": "object",
   "required": [
     "taco:extensions",
@@ -18,7 +18,7 @@
         "type": "string"
       },
       "contains": {
-        "const": "https://asterisk.coop/taco/spec/extensions/instrument/v1.0.0/schema.json"
+        "const": "https://asterisk.coop/taco/spec/extensions/instrument/v1.1.0/schema.json"
       }
     },
     "taco:metadata": {
@@ -99,10 +99,6 @@
             },
             "additionalProperties": {
               "type": "object",
-              "required": [
-                "center_wavelength",
-                "bandwidth"
-              ],
               "properties": {
                 "center_wavelength": {
                   "type": "number",
@@ -111,8 +107,38 @@
                 "bandwidth": {
                   "type": "number",
                   "exclusiveMinimum": 0
+                },
+                "center_frequency": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "polarization": {
+                  "enum": [
+                    "HH",
+                    "HV",
+                    "VH",
+                    "VV",
+                    "RH",
+                    "RV",
+                    "LH",
+                    "LV"
+                  ]
                 }
-              }
+              },
+              "anyOf": [
+                {
+                  "required": [
+                    "center_wavelength",
+                    "bandwidth"
+                  ]
+                },
+                {
+                  "required": [
+                    "center_frequency",
+                    "polarization"
+                  ]
+                }
+              ]
             }
           }
         }

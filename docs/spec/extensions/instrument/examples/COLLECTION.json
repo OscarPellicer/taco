@@ -15,6 +15,7 @@
   ],
   "taco:structure": [
     "s2.tif",
+    "s1.tif",
     "mask.tif"
   ],
   "taco:metadata": {
@@ -22,7 +23,7 @@
     "sample": {}
   },
   "taco:extensions": [
-    "https://asterisk.coop/taco/spec/extensions/instrument/v1.0.0/schema.json"
+    "https://asterisk.coop/taco/spec/extensions/instrument/v1.1.0/schema.json"
   ],
   "instrument:files": {
     "s2.tif": {
@@ -36,9 +37,71 @@
         "B4",
         "B8"
       ]
+    },
+    "s1.tif": {
+      "instruments": [
+        "CSAR_S1A",
+        "CSAR_S1C"
+      ],
+      "bands": [
+        "VV",
+        "VH"
+      ]
     }
   },
   "instrument:instruments": {
+    "CSAR_S1A": {
+      "name": "C-band Synthetic Aperture Radar",
+      "acronym": "C-SAR",
+      "type": "radar",
+      "platform": [
+        "Sentinel-1A"
+      ],
+      "operator": [
+        "ESA",
+        "Copernicus"
+      ],
+      "bands": {
+        "VH": {
+          "polarization": "VH",
+          "center_frequency": 5.405,
+          "bandwidth": 100,
+          "band_designation": "C"
+        },
+        "VV": {
+          "polarization": "VV",
+          "center_frequency": 5.405,
+          "bandwidth": 100,
+          "band_designation": "C"
+        }
+      }
+    },
+    "CSAR_S1C": {
+      "name": "C-band Synthetic Aperture Radar",
+      "acronym": "C-SAR",
+      "type": "radar",
+      "platform": [
+        "Sentinel-1C"
+      ],
+      "operator": [
+        "ESA",
+        "Copernicus"
+      ],
+      "bands": {
+        "VH": {
+          "polarization": "VH",
+          "center_frequency": 5.405,
+          "bandwidth": 100,
+          "band_designation": "C"
+        },
+        "VV": {
+          "polarization": "VV",
+          "center_frequency": 5.405,
+          "bandwidth": 100,
+          "band_designation": "C"
+        }
+      }
+    },
     "MSI_S2A": {
       "name": "MultiSpectral Instrument",
       "acronym": "MSI",

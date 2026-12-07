@@ -346,6 +346,22 @@ INVALID: dict[str, tuple[str, Callable[[dict[str, Any]], Any]]] = {
         "instrument",
         lambda d: d["instrument:instruments"]["MSI_S2A"]["bands"]["B2"].update(center_wavelength=-1),
     ),
+    "radar band without polarization": (
+        "instrument",
+        lambda d: d["instrument:instruments"]["CSAR_S1A"]["bands"]["VV"].pop("polarization"),
+    ),
+    "radar band without center frequency": (
+        "instrument",
+        lambda d: d["instrument:instruments"]["CSAR_S1A"]["bands"]["VV"].pop("center_frequency"),
+    ),
+    "unknown polarization": (
+        "instrument",
+        lambda d: d["instrument:instruments"]["CSAR_S1A"]["bands"]["VV"].update(polarization="XY"),
+    ),
+    "zero center frequency": (
+        "instrument",
+        lambda d: d["instrument:instruments"]["CSAR_S1A"]["bands"]["VV"].update(center_frequency=0),
+    ),
     "catalogue without link": ("instrument", lambda d: d["instrument:catalogue"].pop("link")),
     "instrument level field": (
         "instrument",
@@ -403,6 +419,16 @@ def test_a_labels_1_1_0_document_still_validates() -> None:
 def test_ml_needs_inputs_or_targets(missing: str) -> None:
     doc = copy.deepcopy(example("ml"))
     doc.pop(missing)
+    assert errors(doc) == []
+
+
+def test_instrument_1_0_0_has_no_radar_bands() -> None:
+    doc = declaring(example("instrument"), "instrument", "1.0.0")
+    assert errors(doc)
+    doc["taco:structure"].remove("s1.tif")
+    doc["instrument:files"].pop("s1.tif")
+    for identifier in ("CSAR_S1A", "CSAR_S1C"):
+        doc["instrument:instruments"].pop(identifier)
     assert errors(doc) == []
 
 

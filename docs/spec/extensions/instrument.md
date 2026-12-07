@@ -1,13 +1,13 @@
 # Instrument Extension
 
 - **Title:** Instrument
-- **Identifier:** `https://asterisk.coop/taco/spec/extensions/instrument/v1.0.0/schema.json`
+- **Identifier:** `https://asterisk.coop/taco/spec/extensions/instrument/v1.1.0/schema.json`
 - **Namespace:** `instrument`
 - **Scope:** Collection
 - **Maturity:** Pilot
 - **Owner:** Asterisk Labs
 
-[JSON Schema](instrument/v1.0.0/schema.json) · [Example](instrument/examples/COLLECTION.json)
+[JSON Schema](instrument/v1.1.0/schema.json) · [Example](instrument/examples/COLLECTION.json)
 
 This extension records the instruments that may produce each file and lists its bands
 in file order. For known instruments, the writer embeds metadata from
@@ -57,6 +57,21 @@ in file order. For known instruments, the writer embeds metadata from
 }
 ```
 
+A radar band is one polarization. Sentinel-1 files list bands such as `VV` and `VH`,
+and their records hold the AEOI frequency fields:
+
+```json
+"VV": {
+  "polarization": "VV",
+  "center_frequency": 5.405,
+  "bandwidth": 100,
+  "band_designation": "C"
+}
+```
+
+For a radar band, `center_frequency` is in GHz and `bandwidth` in MHz, as in AEOI. When an
+instrument has several frequencies, its band names carry the frequency, as in `L_HH`.
+
 An entry may name several compatible instruments. For example, the same band
 stack may come from Sentinel-2A or Sentinel-2B. Every listed instrument MUST provide
 every listed band. An entry cannot describe a file assembled from instruments with
@@ -65,7 +80,13 @@ different band sets.
 Every key of `instrument:files` MUST be a declaration in `taco:structure`. The writer
 resolves known identifiers from AEOI, copies only the bands in use, and records the
 catalogue version. A custom instrument needs a non-empty `name`, `type`, and `bands`.
-Each band needs a positive `center_wavelength` and `bandwidth`, both in nm.
+A spectral band needs a positive `center_wavelength` and `bandwidth`, both in nm. A radar
+band needs a positive `center_frequency` in GHz and a `polarization`: `HH`, `HV`, `VH`,
+`VV`, `RH`, `RV`, `LH` or `LV`. An AEOI instrument without spectral or radar bands cannot
+be used.
+
+Instrument 1.0.0 had spectral bands only. A dataset that declares it still validates
+under the 1.0.0 schema.
 
 ## Level fields
 
@@ -81,6 +102,7 @@ taco.Collection(
     instrument=Instrument(
         files={
             "s2.tif": {"instruments": ["MSI_S2A", "MSI_S2B"], "bands": ["B2", "B3", "B4", "B8"]},
+            "s1.tif": {"instruments": ["CSAR_S1A", "CSAR_S1C"], "bands": ["VV", "VH"]},
             "cam.tif": {"instruments": ["MY_CAMERA"], "bands": ["B1"]},
         },
         instruments={

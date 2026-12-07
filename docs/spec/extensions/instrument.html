@@ -70,13 +70,13 @@
       <h1>Instrument Extension</h1>
 <ul class="list">
 <li><strong>Title:</strong> Instrument</li>
-<li><strong>Identifier:</strong> <code>https://asterisk.coop/taco/spec/extensions/instrument/v1.0.0/schema.json</code></li>
+<li><strong>Identifier:</strong> <code>https://asterisk.coop/taco/spec/extensions/instrument/v1.1.0/schema.json</code></li>
 <li><strong>Namespace:</strong> <code>instrument</code></li>
 <li><strong>Scope:</strong> Collection</li>
 <li><strong>Maturity:</strong> Pilot</li>
 <li><strong>Owner:</strong> Asterisk Labs</li>
 </ul>
-<p><a href="instrument/v1.0.0/schema.json">JSON Schema</a> · <a href="instrument/examples/COLLECTION.json">Example</a></p>
+<p><a href="instrument/v1.1.0/schema.json">JSON Schema</a> · <a href="instrument/examples/COLLECTION.json">Example</a></p>
 <p>This extension records the instruments that may produce each file and lists its bands
 in file order. For known instruments, the writer embeds metadata from
 <a href="https://github.com/awesome-spectral-indices/awesome-earth-observation-instruments" rel="noopener noreferrer">Awesome Earth Observation Instruments</a>
@@ -141,6 +141,17 @@ in file order. For known instruments, the writer embeds metadata from
   }
 }
 </code></pre>
+<p>A radar band is one polarization. Sentinel-1 files list bands such as <code>VV</code> and <code>VH</code>,
+and their records hold the AEOI frequency fields:</p>
+<pre><code class="language-json">&quot;VV&quot;: {
+  &quot;polarization&quot;: &quot;VV&quot;,
+  &quot;center_frequency&quot;: 5.405,
+  &quot;bandwidth&quot;: 100,
+  &quot;band_designation&quot;: &quot;C&quot;
+}
+</code></pre>
+<p>For a radar band, <code>center_frequency</code> is in GHz and <code>bandwidth</code> in MHz, as in AEOI. When an
+instrument has several frequencies, its band names carry the frequency, as in <code>L_HH</code>.</p>
 <p>An entry may name several compatible instruments. For example, the same band
 stack may come from Sentinel-2A or Sentinel-2B. Every listed instrument MUST provide
 every listed band. An entry cannot describe a file assembled from instruments with
@@ -148,7 +159,12 @@ different band sets.</p>
 <p>Every key of <code>instrument:files</code> MUST be a declaration in <code>taco:structure</code>. The writer
 resolves known identifiers from AEOI, copies only the bands in use, and records the
 catalogue version. A custom instrument needs a non-empty <code>name</code>, <code>type</code>, and <code>bands</code>.
-Each band needs a positive <code>center_wavelength</code> and <code>bandwidth</code>, both in nm.</p>
+A spectral band needs a positive <code>center_wavelength</code> and <code>bandwidth</code>, both in nm. A radar
+band needs a positive <code>center_frequency</code> in GHz and a <code>polarization</code>: <code>HH</code>, <code>HV</code>, <code>VH</code>,
+<code>VV</code>, <code>RH</code>, <code>RV</code>, <code>LH</code> or <code>LV</code>. An AEOI instrument without spectral or radar bands cannot
+be used.</p>
+<p>Instrument 1.0.0 had spectral bands only. A dataset that declares it still validates
+under the 1.0.0 schema.</p>
 <h2 class="part" id="level-fields">Level fields</h2>
 <p>None.</p>
 <h2 class="part" id="writer">Writer</h2>
@@ -159,6 +175,7 @@ taco.Collection(
     instrument=Instrument(
         files={
             &quot;s2.tif&quot;: {&quot;instruments&quot;: [&quot;MSI_S2A&quot;, &quot;MSI_S2B&quot;], &quot;bands&quot;: [&quot;B2&quot;, &quot;B3&quot;, &quot;B4&quot;, &quot;B8&quot;]},
+            &quot;s1.tif&quot;: {&quot;instruments&quot;: [&quot;CSAR_S1A&quot;, &quot;CSAR_S1C&quot;], &quot;bands&quot;: [&quot;VV&quot;, &quot;VH&quot;]},
             &quot;cam.tif&quot;: {&quot;instruments&quot;: [&quot;MY_CAMERA&quot;], &quot;bands&quot;: [&quot;B1&quot;]},
         },
         instruments={
