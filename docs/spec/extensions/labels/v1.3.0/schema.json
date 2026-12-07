@@ -66,6 +66,13 @@
           "$ref": "#/$defs/label"
         }
       }
+    },
+    "labels:legends": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": {
+        "$ref": "#/$defs/legend"
+      }
     }
   },
   "propertyNames": {
@@ -78,7 +85,8 @@
       {
         "enum": [
           "labels:files",
-          "labels:columns"
+          "labels:columns",
+          "labels:legends"
         ]
       }
     ]
@@ -109,6 +117,30 @@
         },
         "nodata": {
           "type": "boolean"
+        }
+      }
+    },
+    "legend": {
+      "type": "object",
+      "required": [
+        "name"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "version": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "url": {
+          "type": "string",
+          "pattern": "^https?://\\S+$",
+          "not": {
+            "pattern": "\\s"
+          }
         }
       }
     }

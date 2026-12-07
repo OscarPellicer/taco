@@ -288,7 +288,17 @@ INVALID: dict[str, tuple[str, Callable[[dict[str, Any]], Any]]] = {
         "labels",
         lambda d: d["labels:columns"]["scene:category"].update(water="x"),
     ),
-    "unknown labels field": ("labels", lambda d: d.update({"labels:scheme": "lc11"})),
+    "unknown labels field": ("labels", lambda d: d.update({"labels:legend": "lc11"})),
+    "labels legends empty": ("labels", lambda d: d.update({"labels:legends": {}})),
+    "legend without a name": ("labels", lambda d: d["labels:legends"]["landcover.tif"].pop("name")),
+    "legend with an empty version": ("labels", lambda d: d["labels:legends"]["landcover.tif"].update(version=" ")),
+    "legend url not a url": ("labels", lambda d: d["labels:legends"]["landcover.tif"].update(url="worldcover")),
+    "legend url with a trailing newline": (
+        "labels",
+        lambda d: d["labels:legends"]["landcover.tif"].update(url="https://esa-worldcover.org/\n"),
+    ),
+    "legend with an extra key": ("labels", lambda d: d["labels:legends"]["landcover.tif"].update(codes="all")),
+    "legend as a plain name": ("labels", lambda d: d["labels:legends"].update({"landcover.tif": "ESA WorldCover"})),
     "label value not an integer": ("labels", lambda d: d["labels:files"]["mask.tif"].update(water="x")),
     "label value with leading zero": ("labels", lambda d: d["labels:files"]["mask.tif"].update({"01": "x"})),
     "empty label name": (
@@ -413,13 +423,25 @@ def test_older_labels_still_need_what_they_needed(version: str) -> None:
 def test_a_labels_1_1_0_document_still_validates() -> None:
     doc = declaring(example("labels"), "labels", "1.1.0")
     doc["labels:files"]["mask.tif"]["255"] = {"name": "unlabeled", "description": "Pixels the annotators did not label"}
+    # 1.1.0 requires descriptions and has no legends.
+    doc.pop("labels:legends")
+    doc["labels:files"].pop("landcover.tif")
     assert errors(doc) == []
 
 
 def test_only_labels_1_3_0_knows_nodata() -> None:
     doc = declaring(example("labels"), "labels", "1.2.0")
+    doc.pop("labels:legends")
     assert errors(doc)
     doc["labels:files"]["mask.tif"]["255"].pop("nodata")
+    assert errors(doc) == []
+
+
+def test_only_labels_1_3_0_knows_legends() -> None:
+    doc = declaring(example("labels"), "labels", "1.2.0")
+    doc["labels:files"]["mask.tif"]["255"].pop("nodata")
+    assert errors(doc)
+    doc.pop("labels:legends")
     assert errors(doc) == []
 
 

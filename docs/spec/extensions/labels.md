@@ -9,7 +9,9 @@
 
 [JSON Schema](labels/v1.3.0/schema.json) · [Example](labels/examples/COLLECTION.json) · [Version 1.2.0](labels/v1.2.0/schema.json) · [Version 1.1.0](labels/v1.1.0/schema.json) · [Version 1.0.0](labels/v1.0.0/schema.json)
 
-This extension names the codes in a file or metadata column. Version 1.3.0 adds `nodata` to mark a code that carries no ground truth. Version 1.2.0 made the description of a class optional. Version 1.1.0 added column labels and required a description for each class. Version 1.0.0 used plain names for file codes.
+This extension names integer codes in files and metadata columns. Version 1.3.0
+adds `nodata` for codes without ground truth and `labels:legends` to identify
+their source legend. Earlier schemas remain available below.
 
 ## Collection fields
 
@@ -17,6 +19,7 @@ This extension names the codes in a file or metadata column. Version 1.3.0 adds 
 | --- | --- | --- |
 | `labels:files` | object | For each structure declaration, its values and their classes |
 | `labels:columns` | object | For each metadata field, its values and their classes |
+| `labels:legends` | object | Source legend for a labelled file or column |
 
 ```json
 "labels:files": {
@@ -24,6 +27,11 @@ This extension names the codes in a file or metadata column. Version 1.3.0 adds 
     "0": {"name": "clear", "description": "No clouds or shadows"},
     "1": {"name": "thick_cloud", "description": "Opaque clouds that hide the surface"},
     "255": {"name": "unlabeled", "nodata": true}
+  },
+  "landcover.tif": {
+    "10": {"name": "tree_cover"},
+    "20": {"name": "shrubland"},
+    "100": {"name": "moss_and_lichen"}
   }
 },
 "labels:columns": {
@@ -31,6 +39,9 @@ This extension names the codes in a file or metadata column. Version 1.3.0 adds 
     "0": {"name": "forest", "description": "More than 60% tree cover"},
     "1": {"name": "urban", "description": "Dense urban fabric, more than 80% sealed"}
   }
+},
+"labels:legends": {
+  "landcover.tif": {"name": "ESA WorldCover", "version": "v200", "url": "https://esa-worldcover.s3.eu-central-1.amazonaws.com/v200/2021/docs/WorldCover_PUM_V2.0.pdf"}
 }
 ```
 
@@ -44,6 +55,16 @@ Every key of `labels:files` MUST be a declaration in `taco:structure`. The file 
 
 Every key of `labels:columns` MUST be a field in `taco:metadata`. It may occur at more than one level; its codes have the same meaning at each. Each column MUST store integers or lists of integers, such as `list<uint8>`. Every non-null code MUST have a class. `taco.validate()` checks the stored rows.
 
+Each key in `labels:legends` MUST also occur in `labels:files` or
+`labels:columns`. A legend has a non-empty `name`, an optional non-empty
+`version`, and an optional HTTP or HTTPS `url` to its code definitions. No
+other fields are allowed.
+
+Codes MUST retain the legend's original values, though a dataset MAY use only
+some of them. `nodata` codes MAY fall outside the legend. TACO does not compare
+stored codes with the external definition. Use the publisher's name and version,
+such as ESA WorldCover v200, to identify the same legend across datasets.
+
 ## Level fields
 
 None.
@@ -51,7 +72,7 @@ None.
 ## Writer
 
 ```python
-from taco.extensions.collection.labels import Label, Labels
+from taco.extensions.collection.labels import Label, Labels, Legend
 
 taco.Collection(
     ...,
@@ -61,7 +82,12 @@ taco.Collection(
                 0: Label("clear", "No clouds or shadows"),
                 1: Label("thick_cloud", "Opaque clouds that hide the surface"),
                 255: Label("unlabeled", nodata=True),
-            }
+            },
+            "landcover.tif": {
+                10: Label("tree_cover"),
+                20: Label("shrubland"),
+                100: Label("moss_and_lichen"),
+            },
         },
         columns={
             "scene:category": {
@@ -69,6 +95,7 @@ taco.Collection(
                 1: Label("urban", "Dense urban fabric, more than 80% sealed"),
             }
         },
+        legends={"landcover.tif": Legend("ESA WorldCover", "v200")},
     ),
 )
 ```
