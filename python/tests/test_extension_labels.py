@@ -10,6 +10,7 @@ import pytest
 from pydantic import BaseModel, ValidationError
 
 import taco
+from taco.contract.extension_registry import BUILTINS
 from taco.errors import CollectionError
 from taco.extensions.collection.labels import Label, Labels, Legend
 
@@ -173,6 +174,47 @@ def test_old_labels_with_descriptions_still_validate_and_export(tmp_path: Path) 
     old["labels:files"]["mask.tif"]["0"].pop("description")
     file.write_text(json.dumps(old))
     assert not taco.validate(path).ok
+
+
+V1_1_0 = "https://asterisk.coop/taco/spec/extensions/labels/v1.1.0/schema.json"
+CURRENT = BUILTINS["labels"].identifier
+
+
+def old_labels(tmp_path: Path) -> taco.Collection:
+    """A collection read from a dataset that declares labels 1.1.0."""
+    path = write(tmp_path, collection(files={"mask.tif": MASK}))
+    file = path / "COLLECTION.json"
+    old = json.loads(file.read_text())
+    old["taco:extensions"] = [V1_1_0]
+    file.write_text(json.dumps(old))
+    return taco.open_dataset(path).collection
+
+
+def test_replacing_old_labels_declares_the_current_version(tmp_path: Path) -> None:
+    # A class without a description is new in 1.2.0.
+    changed = old_labels(tmp_path).replace(labels=Labels(files={"mask.tif": {0: Label("clear")}}))
+    assert changed.extensions == (CURRENT,)
+    assert taco.validate(write(tmp_path / "new", changed)).ok
+
+
+def test_removing_old_labels_drops_their_version(tmp_path: Path) -> None:
+    changed = old_labels(tmp_path).replace(labels=None)
+    assert changed.extensions == ()
+    assert taco.validate(write(tmp_path / "new", changed)).ok
+
+
+def test_other_changes_keep_the_old_labels_version(tmp_path: Path) -> None:
+    assert old_labels(tmp_path).replace(title="Renamed").extensions == (V1_1_0,)
+
+
+def test_export_with_new_labels_declares_the_current_version(tmp_path: Path) -> None:
+    source = tmp_path / "old"
+    path = write(source, old_labels(tmp_path).replace(title="Old"))
+    assert json.loads((path / "COLLECTION.json").read_text())["taco:extensions"] == [V1_1_0]
+    exported = tmp_path / "subset"
+    taco.export(path, exported, sql="SELECT * FROM samples", labels=Labels(files={"mask.tif": {0: Label("clear")}}))
+    assert json.loads((exported / "COLLECTION.json").read_text())["taco:extensions"] == [CURRENT]
+    assert taco.validate(exported).ok
 
 
 def test_nodata_marks_a_code_without_ground_truth(tmp_path: Path) -> None:

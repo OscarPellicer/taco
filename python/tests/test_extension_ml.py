@@ -155,6 +155,22 @@ def test_validate_needs_a_non_empty_list(tmp_path: Path, change: dict[str, Any],
     assert any(message in issue.message for issue in errors)
 
 
+def test_replacing_old_ml_declares_the_current_version(tmp_path: Path) -> None:
+    path = write(tmp_path, collection(inputs=["s2.tif"], targets=["mask.tif"]))
+    file = path / "COLLECTION.json"
+    old = json.loads(file.read_text())
+    old["taco:extensions"] = ["https://asterisk.coop/taco/spec/extensions/ml/v1.0.0/schema.json"]
+    file.write_text(json.dumps(old))
+    # Inputs alone are new in 1.1.0.
+    changed = taco.open_dataset(path).collection.replace(ml=ML(inputs=["s2.tif"]))
+    current = "https://asterisk.coop/taco/spec/extensions/ml/v1.1.0/schema.json"
+    assert changed.extensions == (current,)
+    exported = tmp_path / "subset"
+    taco.export(path, exported, sql="SELECT * FROM samples", ml=ML(inputs=["s2.tif"]))
+    assert json.loads((exported / "COLLECTION.json").read_text())["taco:extensions"] == [current]
+    assert taco.validate(exported).ok
+
+
 def test_old_ml_still_validates_and_exports(tmp_path: Path) -> None:
     path = write(tmp_path, collection(inputs=["s2.tif"], targets=["mask.tif"]))
     file = path / "COLLECTION.json"

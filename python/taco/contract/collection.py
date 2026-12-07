@@ -12,7 +12,16 @@ from typing import Any
 
 from ..errors import CollectionError, ContractError
 from .contract import Contract
-from .extension_registry import BUILTINS, LEGACY, OWNERS, declared, unbundled, upgraded, used_namespaces
+from .extension_registry import (
+    BUILTINS,
+    LEGACY,
+    OWNERS,
+    SUPPORTED_OWNERS,
+    declared,
+    unbundled,
+    upgraded,
+    used_namespaces,
+)
 from .schema import validate_qualified_field
 
 TACO_VERSION = "4.0.0"
@@ -602,6 +611,12 @@ class Collection:
                 groups.pop(name, None)
             else:
                 groups[name] = value
+        # A replaced or removed built-in group drops the version it declared:
+        # the current model writes the new group, and declared() adds that version back.
+        stale = {identifier for name in changes if name in SUPPORTED_OWNERS for identifier in SUPPORTED_OWNERS[name]}
+        parameters["extensions"] = tuple(
+            identifier for identifier in parameters["extensions"] if identifier not in stale
+        )
         result = type(self)._from_parts(parameters, groups)
         _reject_unbundled(result.extensions)
         object.__setattr__(result, "extensions", tuple(declared(result.to_dict())))
