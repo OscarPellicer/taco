@@ -901,7 +901,11 @@ void test_level_names() {
     const std::string longest(247, 'x');
     const fs::path longest_folder = root / "longest-folder";
     write_folder(longest_folder, dataset_files({longest + "/y.tif"}, {"samples", "sample", "sample/" + longest}));
+#ifndef _WIN32
+    // karu opens no Windows path past 260 characters, and METADATA/sample/
+    // with this level file alone takes 271.
     CHECK(taco::open_dataset("file://" + longest_folder.generic_string(), cache).level_names.size() == 3);
+#endif
     const std::string too_long(248, 'x');
     const fs::path long_folder = root / "long-folder";
     write_folder(long_folder, dataset_files({"a/" + too_long + "/y.tif"}, {"samples", "sample"}));
@@ -1377,7 +1381,8 @@ void test_file_uris() {
     // A file:// path that reads like a VSI path still names a local file.
     const std::string vsi = "file:///vsicurl/http://127.0.0.1:9/x.zip";
     const std::string local = taco::canonical_uri(vsi);
-    CHECK(local.starts_with("file:///") && contains(local, "/vsicurl/"));
+    // On Windows karu writes file://D:/vsicurl/... for the path on the current drive.
+    CHECK(local.starts_with("file://") && contains(local, "/vsicurl/"));
     CHECK_THROWS(taco::object_size(vsi), "could not open");
     // file://relative/x names a file under the working directory, which on
     // Windows may sit on another drive than the temporary directory.
