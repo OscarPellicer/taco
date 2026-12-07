@@ -9,6 +9,7 @@ import pyarrow as pa
 from pydantic import (
     BaseModel,
     ConfigDict,
+    StrictBool,
     StringConstraints,
     ValidationInfo,
     field_validator,
@@ -36,7 +37,7 @@ class Label:
 
     name: _Text
     description: _Text | None = None
-    nodata: bool = False
+    nodata: StrictBool = False
 
 
 def _parse_code(value: object) -> int | None:

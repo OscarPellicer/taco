@@ -88,6 +88,9 @@ def test_labels_read_back_into_the_model(tmp_path: Path) -> None:
         ({"mask.tif": {0: {"name": "clear", "description": ""}}}, "String should match pattern"),
         ({"mask.tif": {0: {"name": "clear", "description": " "}}}, "String should match pattern"),
         ({"mask.tif": {0: {"name": "clear", "description": "Clear", "color": "#fff"}}}, "Unexpected keyword argument"),
+        ({"mask.tif": {255: {"name": "unlabeled", "nodata": "yes"}}}, "Input should be a valid boolean"),
+        ({"mask.tif": {255: {"name": "unlabeled", "nodata": "no"}}}, "Input should be a valid boolean"),
+        ({"mask.tif": {255: {"name": "unlabeled", "nodata": 1}}}, "Input should be a valid boolean"),
     ],
 )
 def test_invalid_labels_fail_when_described(files: dict[Any, Any], message: str) -> None:
@@ -193,9 +196,14 @@ def test_labels_1_2_0_does_not_know_nodata(tmp_path: Path) -> None:
     path = write(tmp_path, collection(files={"mask.tif": MASK}))
     file = path / "COLLECTION.json"
     document = json.loads(file.read_text())
-    document["taco:extensions"] = ["https://asterisk.coop/taco/spec/extensions/labels/v1.2.0/schema.json"]
+    old_id = "https://asterisk.coop/taco/spec/extensions/labels/v1.2.0/schema.json"
+    document["taco:extensions"] = [old_id]
     file.write_text(json.dumps(document))
     assert taco.validate(path).ok
+    exported = tmp_path / "subset"
+    taco.export(path, exported, sql="SELECT * FROM samples")
+    assert json.loads((exported / "COLLECTION.json").read_text())["taco:extensions"] == [old_id]
+    assert taco.validate(exported).ok
     document["labels:files"]["mask.tif"]["255"]["nodata"] = True
     file.write_text(json.dumps(document))
     assert not taco.validate(path).ok
