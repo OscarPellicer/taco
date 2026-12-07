@@ -28,10 +28,15 @@ _Text = Annotated[str, StringConstraints(pattern=r"\S")]
 
 @dataclass(frozen=True, config=ConfigDict(extra="forbid"))
 class Label:
-    """A class name and an optional description, each a non-empty string when given."""
+    """A class name and an optional description, each a non-empty string when given.
+
+    ``nodata`` marks a code that carries no ground truth, such as unlabelled pixels,
+    areas outside the survey or padding.
+    """
 
     name: _Text
     description: _Text | None = None
+    nodata: bool = False
 
 
 def _parse_code(value: object) -> int | None:
@@ -108,13 +113,16 @@ def column_problems(columns: Mapping[str, Any], contract: Contract) -> dict[str,
     return problems
 
 
-def _class(label: Label) -> dict[str, str]:
-    if label.description is None:
-        return {"name": label.name}
-    return {"name": label.name, "description": label.description}
+def _class(label: Label) -> dict[str, Any]:
+    stored: dict[str, Any] = {"name": label.name}
+    if label.description is not None:
+        stored["description"] = label.description
+    if label.nodata:
+        stored["nodata"] = True
+    return stored
 
 
-def _stored(entries: dict[str, dict[int, Label]]) -> dict[str, dict[str, dict[str, str]]]:
+def _stored(entries: dict[str, dict[int, Label]]) -> dict[str, dict[str, dict[str, Any]]]:
     return {key: {str(code): _class(labels[code]) for code in sorted(labels)} for key, labels in entries.items()}
 
 
@@ -122,7 +130,8 @@ class Labels(BaseModel):
     """Classes for file values or integer metadata columns.
 
     Supply ``files``, ``columns`` or both. Each code needs a ``Label`` with a
-    name, and a description when the source defines the class.
+    name, a description when the source defines the class, and ``nodata=True``
+    when the code carries no ground truth.
     """
 
     model_config = ConfigDict(extra="forbid", frozen=True)

@@ -6,6 +6,15 @@ JavaScript reader are documented here. The format follows
 
 ## Unreleased
 
+### Added
+
+- Labels 1.3.0 adds an optional boolean `nodata` to a class. It marks a code
+  that carries no ground truth, such as unlabelled pixels, areas outside the
+  survey or padding, so a reader need not guess it from the class name.
+  `Label("unlabeled", nodata=True)` writes `{"name": "unlabeled", "nodata": true}`.
+  Datasets that declare labels 1.2.0 or older still validate under the version
+  they declare.
+
 ### Changed
 
 - Instrument 1.1.0 supports radar instruments. A radar band is a

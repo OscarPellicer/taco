@@ -1,15 +1,15 @@
 # Labels Extension
 
 - **Title:** Labels
-- **Identifier:** `https://asterisk.coop/taco/spec/extensions/labels/v1.2.0/schema.json`
+- **Identifier:** `https://asterisk.coop/taco/spec/extensions/labels/v1.3.0/schema.json`
 - **Namespace:** `labels`
 - **Scope:** Collection
 - **Maturity:** Pilot
 - **Owner:** Asterisk Labs
 
-[JSON Schema](labels/v1.2.0/schema.json) · [Example](labels/examples/COLLECTION.json) · [Version 1.1.0](labels/v1.1.0/schema.json) · [Version 1.0.0](labels/v1.0.0/schema.json)
+[JSON Schema](labels/v1.3.0/schema.json) · [Example](labels/examples/COLLECTION.json) · [Version 1.2.0](labels/v1.2.0/schema.json) · [Version 1.1.0](labels/v1.1.0/schema.json) · [Version 1.0.0](labels/v1.0.0/schema.json)
 
-This extension names the codes in a file or metadata column. Version 1.2.0 makes the description of a class optional. Version 1.1.0 added column labels and required a description for each class. Version 1.0.0 used plain names for file codes.
+This extension names the codes in a file or metadata column. Version 1.3.0 adds `nodata` to mark a code that carries no ground truth. Version 1.2.0 made the description of a class optional. Version 1.1.0 added column labels and required a description for each class. Version 1.0.0 used plain names for file codes.
 
 ## Collection fields
 
@@ -23,7 +23,7 @@ This extension names the codes in a file or metadata column. Version 1.2.0 makes
   "mask.tif": {
     "0": {"name": "clear", "description": "No clouds or shadows"},
     "1": {"name": "thick_cloud", "description": "Opaque clouds that hide the surface"},
-    "255": {"name": "unlabeled"}
+    "255": {"name": "unlabeled", "nodata": true}
   }
 },
 "labels:columns": {
@@ -36,7 +36,9 @@ This extension names the codes in a file or metadata column. Version 1.2.0 makes
 
 A dataset MUST store `labels:files`, `labels:columns`, or both, and neither may be empty.
 
-Codes are non-negative integers written as JSON keys and need not be contiguous. Each code maps to a class with a non-empty `name` and, optionally, a non-empty `description`; no other keys are allowed. A class SHOULD have a description when the source defines the class, and a writer SHOULD NOT invent one when it does not. Names MUST NOT repeat within a file or column. There is no special ignore value. A code to be ignored gets a class like any other, such as `unlabeled`.
+Codes are non-negative integers written as JSON keys and need not be contiguous. Each code maps to a class with a non-empty `name` and, optionally, a non-empty `description` and a boolean `nodata`; no other keys are allowed. A class SHOULD have a description when the source defines the class, and a writer SHOULD NOT invent one when it does not. Names MUST NOT repeat within a file or column.
+
+A code that carries no ground truth, such as unlabelled pixels, areas outside the survey or padding, still gets a class like any other. That class SHOULD set `nodata` to `true`, so a reader can leave the code out of a loss or a metric without guessing from its name. A missing `nodata` means `false`. Several codes MAY be `nodata`, and `nodata` says nothing about the input files.
 
 Every key of `labels:files` MUST be a declaration in `taco:structure`. The file contents are not checked.
 
@@ -58,7 +60,7 @@ taco.Collection(
             "mask.tif": {
                 0: Label("clear", "No clouds or shadows"),
                 1: Label("thick_cloud", "Opaque clouds that hide the surface"),
-                255: Label("unlabeled"),
+                255: Label("unlabeled", nodata=True),
             }
         },
         columns={
@@ -71,4 +73,4 @@ taco.Collection(
 )
 ```
 
-The writer requires a `Label` for each code; its description may be left out. Existing 1.1.0 and 1.0.0 datasets remain valid under the version they declare.
+The writer requires a `Label` for each code; its description may be left out, and it stores `nodata` only when it is true. Existing 1.2.0, 1.1.0 and 1.0.0 datasets remain valid under the version they declare.
