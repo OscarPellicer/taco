@@ -304,7 +304,8 @@ lima.collection.metadata["split"]</code></pre>
 
       <h3 id="instrument">Instrument</h3>
 <pre><code class="sig language-python">Instrument(*, files, instruments=None)</code></pre>
-      <p>The instruments and ordered bands of each file. Identifiers come from the bundled <a href="https://github.com/awesome-spectral-indices/awesome-earth-observation-instruments" rel="noopener noreferrer">AEOI</a> catalogue, and the writer stores each record with only the bands in use. A radar band is a polarization, so a Sentinel-1 file lists <code>["VV", "VH"]</code>. Use <code>instruments</code> for an instrument AEOI does not list. It works offline.</p>
+      <p>For each file, list compatible instruments and bands in file order. The writer looks up known IDs in the bundled <a href="https://github.com/awesome-spectral-indices/awesome-earth-observation-instruments" rel="noopener noreferrer">AEOI</a> catalogue and stores only the bands used. Supply <code>instruments</code> for IDs absent from AEOI or listed there without bands. Catalogue lookup works offline.</p>
+      <p>On <code>main</code>, Instrument 1.1.0 represents Sentinel-1 polarizations such as <code>VV</code> and <code>VH</code> as bands. The 0.17.0 release supports spectral bands only.</p>
 <pre><code class="language-python">from taco.extensions.collection.instrument import Instrument
 
 contract = taco.Contract(structure=["s2.tif"])

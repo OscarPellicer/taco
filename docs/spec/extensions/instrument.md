@@ -9,18 +9,23 @@
 
 [JSON Schema](instrument/v1.1.0/schema.json) · [Example](instrument/examples/COLLECTION.json)
 
-This extension records the instruments that may produce each file and lists its bands
-in file order. For known instruments, the writer embeds metadata from
+Instrument 1.1.0 is available from source on `main`. The `taco-eo` 0.17.0 release
+writes [Instrument 1.0.0](instrument/v1.0.0/schema.json), which supports only
+spectral bands.
+
+This extension records which instruments can produce each declared file and lists
+its bands in file order. TACO bundles the
 [Awesome Earth Observation Instruments](https://github.com/awesome-spectral-indices/awesome-earth-observation-instruments)
-(AEOI). TACO ships a copy of AEOI under the AEOI MIT license.
+(AEOI) catalogue under its MIT license. The writer uses it to fill in metadata
+for known instruments.
 
 ## Collection fields
 
 | Field | Type | Description |
 | --- | --- | --- |
-| `instrument:files` | object | Instruments and ordered bands for each structure declaration |
-| `instrument:instruments` | object | Metadata for every referenced instrument, limited to the bands in use |
-| `instrument:catalogue` | object | Name, version, and link of the bundled AEOI catalogue |
+| `instrument:files` | object | Compatible instrument IDs and bands in file order, for each declared file |
+| `instrument:instruments` | object | Metadata for the instruments and bands used by those files |
+| `instrument:catalogue` | object | Name, version, source commit and URL of the bundled AEOI catalogue |
 
 ```json
 {
@@ -52,13 +57,14 @@ in file order. For known instruments, the writer embeds metadata from
   "instrument:catalogue": {
     "name": "Awesome Earth Observation Instruments",
     "version": "0.4.0",
-    "link": "https://github.com/awesome-spectral-indices/awesome-earth-observation-instruments/raw/refs/heads/main/catalogue/catalogue.json"
+    "commit": "320cc510d69657e3920862281fa7d7473ae14ac4",
+    "link": "https://github.com/awesome-spectral-indices/awesome-earth-observation-instruments/raw/320cc510d69657e3920862281fa7d7473ae14ac4/catalogue/catalogue.json"
   }
 }
 ```
 
-A radar band is one polarization. Sentinel-1 files list bands such as `VV` and `VH`,
-and their records hold the AEOI frequency fields:
+For Sentinel-1, bands such as `VV` and `VH` represent polarizations. A `VV` band
+has this record:
 
 ```json
 "VV": {
@@ -69,24 +75,26 @@ and their records hold the AEOI frequency fields:
 }
 ```
 
-For a radar band, `center_frequency` is in GHz and `bandwidth` in MHz, as in AEOI. When an
-instrument has several frequencies, its band names carry the frequency, as in `L_HH`.
+Radar `center_frequency` is in GHz and `bandwidth` in MHz, as in AEOI. For an
+instrument with several frequencies, the band name combines the frequency key
+and polarization, as in `L_HH`.
 
-An entry may name several compatible instruments. For example, the same band
-stack may come from Sentinel-2A or Sentinel-2B. Every listed instrument MUST provide
-every listed band. An entry cannot describe a file assembled from instruments with
-different band sets.
+A file can list interchangeable instruments: the same band stack might come from
+Sentinel-2A or Sentinel-2B. Each listed instrument MUST define every band in the
+file. The list cannot describe a stack assembled from bands supplied by different
+instruments.
 
 Every key of `instrument:files` MUST be a declaration in `taco:structure`. The writer
 resolves known identifiers from AEOI, copies only the bands in use, and records the
-catalogue version. A custom instrument needs a non-empty `name`, `type`, and `bands`.
-A spectral band needs a positive `center_wavelength` and `bandwidth`, both in nm. A radar
-band needs a positive `center_frequency` in GHz and a `polarization`: `HH`, `HV`, `VH`,
-`VV`, `RH`, `RV`, `LH` or `LV`. An AEOI instrument without spectral or radar bands cannot
-be used.
+catalogue version and commit. A custom record needs a non-empty `name`, `type` and
+`bands`. Spectral bands require a positive `center_wavelength` and `bandwidth`,
+both in nm. Radar bands require a positive `center_frequency` in GHz and a
+`polarization`: `HH`, `HV`, `VH`, `VV`, `RH`, `RV`, `LH` or `LV`.
 
-Instrument 1.0.0 had spectral bands only. A dataset that declares it still validates
-under the 1.0.0 schema.
+AEOI has no band definitions for some instruments, including `HYC_PRISMA`. To use
+one, supply its record in `instruments` under the existing AEOI ID.
+
+A dataset declaring Instrument 1.0.0 still validates and exports as 1.0.0.
 
 ## Level fields
 
@@ -116,6 +124,6 @@ taco.Collection(
 )
 ```
 
-Use `instruments` only for identifiers missing from AEOI. Pass an `Instrument` object,
-not a plain mapping, so the writer can resolve the catalogue records. Writing and
+Use `instruments` for IDs absent from AEOI or listed there without bands. Pass an
+`Instrument` object: a plain mapping skips catalogue resolution. Writing and
 validation work offline.

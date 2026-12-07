@@ -279,11 +279,13 @@ handle the antimeridian without loading the table.
 
 ## Instrument
 
-`Instrument(files=...)` maps structure declarations to compatible instrument ids and
-ordered bands. Every named instrument must provide every listed band. A radar band
-is a polarization, so Sentinel-1 (`CSAR_S1A` to `CSAR_S1D`) lists `["VV", "VH"]`. Known ids come
-from the bundled AEOI catalogue. Use `instruments=...` for custom records and pass the
-model rather than a plain mapping. Refresh the catalogue with `python tools/update_aeoi.py`.
+For each declared file, `Instrument(files=...)` lists compatible instruments
+and bands in file order. Each instrument must define every band listed for that file.
+Sentinel-1 (`CSAR_S1A` through `CSAR_S1D`) uses polarization names such as `VV`
+and `VH`. Known IDs resolve against the bundled AEOI catalogue. Use
+`instruments=...` for new IDs or AEOI entries without bands. Pass an `Instrument`
+model so the writer resolves known records. Refresh the catalogue with
+`python tools/update_aeoi.py`.
 
 ## ML
 

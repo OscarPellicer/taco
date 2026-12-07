@@ -10,5 +10,8 @@ contributors, distributed under the MIT license in `LICENSE`.
 - Commit: 320cc510d696 (2026-11-30)
 - Paper: "Towards an open registry of Earth observation instruments" (https://github.com/davemlz/srf-aeoi)
 
-The TACO instrument extension reads instrument and band metadata from it. Run
-`python tools/update_aeoi.py` to replace it with the latest release.
+The instrument extension uses this catalogue to resolve instruments and bands.
+AEOI can change the catalogue without changing its version, so `source.json`
+records the exact commit. Collections written with Instrument 1.1.0 include
+that commit and a URL pinned to it in `instrument:catalogue`. Run
+`python tools/update_aeoi.py` to update both JSON files and this README.

@@ -10,7 +10,7 @@ from pydantic import ValidationError
 
 import taco
 from taco.errors import CollectionError
-from taco.extensions._builtin.instrument.models import _catalogue, _radar_bands
+from taco.extensions._builtin.instrument.models import _catalogue, _radar_bands, _source
 from taco.extensions.collection.instrument import Instrument
 
 S2 = {"instruments": ["MSI_S2A", "MSI_S2B"], "bands": ["B2", "B4"]}
@@ -58,7 +58,13 @@ def test_records_come_from_aeoi_with_only_the_used_bands(tmp_path: Path) -> None
         == aeoi["MSI_S2B"]["extensions"]["spectral"]["bands"]["B4"]["center_wavelength"]
     )
     assert s2a["platform"] == ["Sentinel-2A"]
-    assert values["instrument:catalogue"] == {key: _catalogue()[key] for key in ("name", "version", "link")}
+    commit = _source()["commit"]
+    assert values["instrument:catalogue"] == {
+        "name": _catalogue()["name"],
+        "version": _catalogue()["version"],
+        "commit": commit,
+        "link": f"https://github.com/awesome-spectral-indices/awesome-earth-observation-instruments/raw/{commit}/catalogue/catalogue.json",
+    }
     assert taco.validate(path).ok
 
 
@@ -132,11 +138,14 @@ def test_an_instrument_outside_aeoi_is_stored_as_described(tmp_path: Path) -> No
         ({"files": {"s2.tif": {"instruments": ["NOPE"], "bands": ["B1"]}}}, "not in AEOI"),
         (
             {"files": {"s2.tif": {"instruments": ["SEQUOIA_RGB_PARROT"], "bands": ["B1"]}}},
-            "'SEQUOIA_RGB_PARROT' used by 's2.tif' has no bands in AEOI",
+            "AEOI 0.4.0 has no bands for 'SEQUOIA_RGB_PARROT' used by 's2.tif'; supply its record in instruments",
         ),
         ({"files": {"s1.tif": {"instruments": ["CSAR_S1A"], "bands": ["B4"]}}}, "does not have"),
         ({"files": {"s1.tif": {"instruments": ["CSAR_S1A", "MSI_S2A"], "bands": ["VV"]}}}, "does not have"),
-        ({"files": {"s2.tif": S2}, "instruments": {"MSI_S2A": CAMERA}}, "already includes"),
+        (
+            {"files": {"s2.tif": S2}, "instruments": {"MSI_S2A": CAMERA}},
+            "already defines bands for ['MSI_S2A']; remove them from instruments",
+        ),
         ({"files": {"s2.tif": {"instruments": ["MSI_S2A"], "bands": ["B2", "B2"]}}}, "must not repeat"),
         ({"files": {"s2.tif": {"instruments": [], "bands": ["B2"]}}}, "at least 1 item"),
         ({"files": {"s2.tif": {"instruments": ["MSI_S2A"], "bands": []}}}, "at least 1 item"),
@@ -149,14 +158,14 @@ def test_an_instrument_outside_aeoi_is_stored_as_described(tmp_path: Path) -> No
                 "files": {"cam.tif": {"instruments": ["MY_CAMERA"], "bands": ["B1"]}},
                 "instruments": {"MY_CAMERA": {"name": "x", "type": "x", "bands": {"B1": {"center_wavelength": 560}}}},
             },
-            "needs center_wavelength and bandwidth, or center_frequency and polarization",
+            "needs either center_wavelength and bandwidth or center_frequency and polarization",
         ),
         (
             {
                 "files": {"cam.tif": {"instruments": ["MY_RADAR"], "bands": ["VV"]}},
                 "instruments": {"MY_RADAR": {**RADAR, "bands": {"VV": {"center_frequency": 9.65}}}},
             },
-            "needs center_wavelength and bandwidth, or center_frequency and polarization",
+            "needs either center_wavelength and bandwidth or center_frequency and polarization",
         ),
         (
             {
@@ -254,6 +263,8 @@ def test_old_instrument_still_validates_and_exports(tmp_path: Path) -> None:
     file = path / "COLLECTION.json"
     old = json.loads(file.read_text())
     old["taco:extensions"] = [V1_0_0]
+    # Instrument 1.0.0 did not record the AEOI commit.
+    old["instrument:catalogue"].pop("commit")
     file.write_text(json.dumps(old))
     assert taco.validate(path).ok
     exported = tmp_path / "subset"
@@ -262,10 +273,27 @@ def test_old_instrument_still_validates_and_exports(tmp_path: Path) -> None:
     assert taco.validate(exported).ok
 
 
+def test_a_bandless_aeoi_instrument_takes_custom_bands(tmp_path: Path) -> None:
+    assert not _catalogue()["instruments"]["HYC_PRISMA"].get("extensions", {}).get("spectral", {}).get("bands")
+    prisma = {"name": "Hyperspectral Camera", "type": "hyperspectral", "bands": CAMERA["bands"]}
+    path = write(
+        tmp_path,
+        collection(
+            files={"cam.tif": {"instruments": ["HYC_PRISMA"], "bands": ["B1"]}}, instruments={"HYC_PRISMA": prisma}
+        ),
+    )
+    record = stored(path)["instrument:instruments"]["HYC_PRISMA"]
+    assert record["name"] == "Hyperspectral Camera"
+    assert record["bands"] == {"B1": {"center_wavelength": 560.0, "bandwidth": 40.0}}
+    assert taco.validate(path).ok
+
+
 def test_the_vendored_catalogue_matches_its_readme() -> None:
     readme = (Path(taco.__file__).parent / "extensions/_builtin/instrument/aeoi/README.md").read_text()
     assert f"- Version: {_catalogue()['version']}" in readme
-    assert re.search(r"^- Commit: [0-9a-f]{12} \(\d{4}-\d{2}-\d{2}\)$", readme, re.M)
+    source = _source()
+    assert re.fullmatch(r"[0-9a-f]{40}", source["commit"])
+    assert f"- Commit: {source['commit'][:12]} ({source['date']})" in readme
     assert {"CSAR_S1A", "CSAR_S1B", "CSAR_S1C", "CSAR_S1D"} <= set(_catalogue()["instruments"])
     assert (
         (Path(taco.__file__).parent / "extensions/_builtin/instrument/aeoi/LICENSE")

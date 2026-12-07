@@ -20,24 +20,26 @@ JavaScript reader are documented here. The format follows
 
 ### Changed
 
-- Instrument 1.1.0 supports radar instruments. A radar band is a
-  polarization, so a Sentinel-1 file lists `["VV", "VH"]`, and its record holds
-  `polarization` and `center_frequency` in GHz, with `bandwidth` in MHz. A
-  custom band needs `center_wavelength` and `bandwidth`, or `center_frequency`
-  and `polarization`. Datasets that declare instrument 1.0.0 still validate and
-  export under it.
-- The bundled AEOI catalogue moves to commit 320cc510d696. It adds Sentinel-1A
-  to 1D, EnMAP and the PRISMA cameras, and corrects EMIT and WorldView-4.
-  `tools/update_aeoi.py` now records the commit, since AEOI adds instruments
-  without raising its version.
-- An AEOI instrument without bands, such as `SEQUOIA_RGB_PARROT`, now fails
-  with a message that says so.
-- The core builds with Karu 0.6.2 instead of 0.6.1.
+- Instrument 1.1.0 adds radar bands. Sentinel-1 uses polarization names such as
+  `VV` and `VH`; each band records its `polarization` and `center_frequency`
+  (GHz), with optional `bandwidth` (MHz). Spectral bands use `center_wavelength`
+  and `bandwidth` (nm). A custom band needs either `center_wavelength` and
+  `bandwidth`, or `center_frequency` and `polarization`. Datasets declaring
+  Instrument 1.0.0 still validate and export as 1.0.0.
+- The bundled AEOI catalogue now comes from commit 320cc510d696. It adds
+  Sentinel-1A through 1D, EnMAP and both PRISMA cameras, and updates band
+  metadata for EMIT and WorldView-4. AEOI kept its 0.4.0 version, so new
+  `instrument:catalogue` records include the full source commit and a URL
+  pinned to it.
+- AEOI has no band definitions for `HYC_PRISMA` or `SEQUOIA_RGB_PARROT`. To use
+  either ID, supply its record in `Instrument(instruments=...)`. Without one,
+  `Instrument` reports that AEOI has no bands for it.
+- The core now builds with Karu 0.6.2, up from 0.6.1.
 
 ### Fixed
 
-- On Windows, a dataset opens when a path inside it passes 260 characters, as
-  the level file of a 247-byte folder does.
+- Windows FOLDER reads now handle metadata level paths longer than 260
+  characters, including a level file for a 247-byte folder name.
 
 ## 0.17.0 - 2026-12-06
 

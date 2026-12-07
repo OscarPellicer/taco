@@ -15,21 +15,36 @@ _Name = Annotated[str, StringConstraints(min_length=1, pattern=r"\S")]
 _Polarization = Literal["HH", "HV", "VH", "VV", "RH", "RV", "LH", "LV"]
 
 
-@cache
-def _catalogue() -> dict[str, Any]:
-    """Load the vendored AEOI catalogue."""
-    text = files("taco.extensions._builtin.instrument").joinpath("aeoi", "catalogue.json").read_text(encoding="utf-8")
+_REPOSITORY = "https://github.com/awesome-spectral-indices/awesome-earth-observation-instruments"
+
+
+def _aeoi_file(name: str) -> dict[str, Any]:
+    text = files("taco.extensions._builtin.instrument").joinpath("aeoi", name).read_text(encoding="utf-8")
     loaded: dict[str, Any] = json.loads(text)
     return loaded
 
 
+@cache
+def _catalogue() -> dict[str, Any]:
+    """Load the vendored AEOI catalogue."""
+    return _aeoi_file("catalogue.json")
+
+
+@cache
+def _source() -> dict[str, Any]:
+    """Read the commit used for the bundled AEOI catalogue."""
+    return _aeoi_file("source.json")
+
+
 def _catalogue_pointer() -> dict[str, str]:
-    data = _catalogue()
-    return {"name": data["name"], "version": data["version"], "link": data["link"]}
+    # AEOI can change without a version bump; link to the exact source commit.
+    data, commit = _catalogue(), _source()["commit"]
+    link = f"{_REPOSITORY}/raw/{commit}/catalogue/catalogue.json"
+    return {"name": data["name"], "version": data["version"], "commit": commit, "link": link}
 
 
 def _radar_bands(radar: dict[str, Any]) -> dict[str, Any]:
-    """One band per polarization, named after the frequency when there are several."""
+    """Create a band for each frequency and polarization pair."""
     frequencies = radar.get("frequencies") or {}
     bands = {}
     for key, frequency in frequencies.items():
@@ -51,12 +66,14 @@ def _aeoi_record(identifier: str) -> dict[str, Any]:
 
 
 class _BandRecord(BaseModel):
-    """A spectral band, or a radar channel at one polarization."""
+    """Metadata for one spectral or radar band."""
 
     model_config = ConfigDict(extra="allow", frozen=True)
 
     center_wavelength: float | None = Field(default=None, gt=0, description="Center wavelength in nm")
-    bandwidth: float | None = Field(default=None, gt=0, description="Bandwidth: nm for a spectral band, MHz for radar")
+    bandwidth: float | None = Field(
+        default=None, gt=0, description="Bandwidth in nm for spectral bands or MHz for radar bands"
+    )
     center_frequency: float | None = Field(default=None, gt=0, description="Center frequency in GHz")
     polarization: _Polarization | None = None
 
@@ -65,7 +82,7 @@ class _BandRecord(BaseModel):
         spectral = self.center_wavelength is not None and self.bandwidth is not None
         radar = self.center_frequency is not None and self.polarization is not None
         if not spectral and not radar:
-            raise ValueError("a band needs center_wavelength and bandwidth, or center_frequency and polarization")
+            raise ValueError("a band needs either center_wavelength and bandwidth or center_frequency and polarization")
         return self
 
     @model_serializer(mode="wrap")
@@ -75,7 +92,7 @@ class _BandRecord(BaseModel):
 
 
 class _InstrumentRecord(BaseModel):
-    """An instrument missing from AEOI."""
+    """Caller-provided metadata for a new instrument or a bandless AEOI entry."""
 
     model_config = ConfigDict(extra="allow", frozen=True)
 
@@ -113,9 +130,12 @@ class Instrument(BaseModel):
     def _known(self) -> Instrument:
         known = _catalogue()["instruments"]
         version = _catalogue()["version"]
-        clashes = sorted(set(self.instruments) & set(known))
+        # Caller-provided records may fill in AEOI entries that have no bands.
+        clashes = sorted(
+            identifier for identifier in self.instruments if identifier in known and _aeoi_record(identifier)["bands"]
+        )
         if clashes:
-            raise ValueError(f"AEOI {version} already includes {clashes}")
+            raise ValueError(f"AEOI {version} already defines bands for {clashes}; remove them from instruments")
         for path, file in self.files.items():
             for identifier in file.instruments:
                 if identifier in self.instruments:
@@ -123,7 +143,9 @@ class Instrument(BaseModel):
                 elif identifier in known:
                     bands = set(_aeoi_record(identifier)["bands"])
                     if not bands:
-                        raise ValueError(f"{identifier!r} used by {path!r} has no bands in AEOI {version}")
+                        raise ValueError(
+                            f"AEOI {version} has no bands for {identifier!r} used by {path!r}; supply its record in instruments"
+                        )
                 else:
                     raise ValueError(f"{identifier!r} used by {path!r} is not in AEOI {version}. Add it to instruments")
                 missing = [band for band in file.bands if band not in bands]

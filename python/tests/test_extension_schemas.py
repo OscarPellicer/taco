@@ -374,6 +374,8 @@ INVALID: dict[str, tuple[str, Callable[[dict[str, Any]], Any]]] = {
         lambda d: d["instrument:instruments"]["CSAR_S1A"]["bands"]["VV"].update(center_frequency=0),
     ),
     "catalogue without link": ("instrument", lambda d: d["instrument:catalogue"].pop("link")),
+    "catalogue without commit": ("instrument", lambda d: d["instrument:catalogue"].pop("commit")),
+    "catalogue with a short commit": ("instrument", lambda d: d["instrument:catalogue"].update(commit="320cc510d696")),
     "instrument level field": (
         "instrument",
         lambda d: sample(d).update({"instrument:id": {"type": "string", "nullable": True, "description": ""}}),
@@ -454,6 +456,7 @@ def test_ml_needs_inputs_or_targets(missing: str) -> None:
 
 def test_instrument_1_0_0_has_no_radar_bands() -> None:
     doc = declaring(example("instrument"), "instrument", "1.0.0")
+    doc["instrument:catalogue"].pop("commit")
     assert errors(doc)
     doc["taco:structure"].remove("s1.tif")
     doc["instrument:files"].pop("s1.tif")
