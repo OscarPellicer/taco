@@ -138,6 +138,7 @@ def test_an_unknown_extension_is_only_a_warning(folder_dataset: Path) -> None:
     ("change", "expected"),
     [
         (lambda data: data.update({"majortom:dist_km": 0}), "majortom:dist_km breaks"),
+        (lambda data: data.update({"majortom:dist_km": 0.5}), "finer than 1 km"),
         (lambda data: data.update({"majortom:unknown": 1}), "breaks"),
         (lambda data: data.update({"majortom:extra": {"fine": 10}}), "do not match majortom:extra"),
         (lambda data: data.update({"majortom:latitude_range": [10, -10]}), "latitude_range must increase"),

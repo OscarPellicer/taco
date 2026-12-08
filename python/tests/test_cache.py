@@ -219,6 +219,19 @@ def test_the_core_evicts_cached_downloads_like_its_own_entries(
     assert len(entries) == 1
 
 
+@pytest.mark.parametrize("size", ["-1", " 1", "1k"])
+def test_a_cache_size_that_is_not_a_byte_count_is_refused(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, collection: taco.Collection, make_sample, size: str
+) -> None:
+    root = served(tmp_path)
+    with taco.open_writer(collection, root / "dataset.zip") as writer:
+        writer.add(make_sample(0))
+        writer.run()
+    monkeypatch.setenv("TACO_CACHE_SIZE", size)
+    with origin(root) as server, pytest.raises(taco.TacoError, match="TACO_CACHE_SIZE must be a number of bytes"):
+        taco.open_dataset(f"{server.url}/dataset.zip")
+
+
 def test_local_archives_stay_out_of_the_cache(tmp_path: Path, collection: taco.Collection, make_sample) -> None:
     with taco.open_writer(collection, tmp_path / "local.zip") as writer:
         writer.add(make_sample(0))

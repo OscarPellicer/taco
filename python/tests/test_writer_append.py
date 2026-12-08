@@ -3,6 +3,7 @@ from __future__ import annotations
 import errno
 import json
 import logging
+import re
 import signal
 import subprocess
 import sys
@@ -380,3 +381,49 @@ def test_append_needs_a_folder_dataset(tmp_path: Path) -> None:
         with pytest.raises(WriterError, match="existing FOLDER"):
             writer.run()
     assert list(plain.iterdir()) == []
+
+
+@pytest.mark.parametrize(
+    ("first", "second", "changed"),
+    [
+        ({"labels": "clear-first"}, {"labels": "cloud-first"}, ["labels:files"]),
+        ({"labels": "clear-first"}, {}, ["labels:files"]),
+        ({}, {"labels": "clear-first"}, ["labels:files"]),
+        ({"instrument": ["B2", "B4"]}, {"instrument": ["B4", "B2"]}, ["instrument:files"]),
+        ({"instrument": ["B2", "B4"]}, {}, ["instrument:files"]),
+    ],
+)
+def test_append_keeps_the_meaning_of_stored_values(
+    tmp_path: Path, first: dict[str, object], second: dict[str, object], changed: list[str]
+) -> None:
+    from taco.extensions.collection.instrument import Instrument
+    from taco.extensions.collection.labels import Label, Labels
+
+    def described(groups: dict[str, object]) -> taco.Collection:
+        values: dict[str, object] = {}
+        if "labels" in groups:
+            codes = {0: Label("clear"), 1: Label("cloud")}
+            if groups["labels"] == "cloud-first":
+                codes = {0: Label("cloud"), 1: Label("clear")}
+            values["labels"] = Labels(files={"b.tif": codes})
+        if "instrument" in groups:
+            values["instrument"] = Instrument(
+                files={"b.tif": {"instruments": ["MSI_S2A"], "bands": groups["instrument"]}}
+            )
+        return collection.replace(**values)
+
+    path = tmp_path / "dataset"
+    with taco.open_writer(described(first), path) as writer:
+        writer.add(sample("a0", "train"))
+        writer.run()
+    before = snapshot(path)
+    with taco.open_writer(described(second), path, append=True) as writer:
+        writer.add(sample("b0", "test"))
+        with pytest.raises(WriterError, match=re.escape(f"append uses different extension metadata: {changed}")):
+            writer.run()
+    assert snapshot(path) == before
+
+    with taco.open_writer(described(first), path, append=True) as writer:
+        writer.add(sample("b0", "test"))
+        writer.run()
+    assert ids(path) == ["a0", "b0"]

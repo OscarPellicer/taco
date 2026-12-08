@@ -351,6 +351,20 @@ def test_a_folder_name_must_not_end_with_parquet(folder: str) -> None:
     assert taco.Contract(structure=["x.parquetx/a.tif"]).levels[-1] == "sample/x.parquetx"
 
 
+@pytest.mark.parametrize(
+    "declaration",
+    ["CON.tif", "nul", "aux/x.tif", "a/Prn.tar.gz", "com0.tif", "LPT9", "con .tif", "COM*[1,3].tif"],
+)
+def test_windows_device_names_are_refused(declaration: str) -> None:
+    with pytest.raises(ContractError, match="is a reserved Windows device name"):
+        taco.Contract(structure=[declaration])
+
+
+@pytest.mark.parametrize("declaration", ["icon.tif", "con_mask.tif", "COM10.tif", "LPT/x.tif", "nul0/a.tif"])
+def test_names_that_only_contain_a_device_name_are_valid(declaration: str) -> None:
+    taco.Contract(structure=[declaration])
+
+
 def test_field_names_may_hold_a_double_underscore() -> None:
     contract = taco.Contract(structure=["a.bin"], metadata={"samples": {"q:a__b": "int64"}})
     assert "q:a__b" in contract.metadata["samples"]
@@ -601,7 +615,7 @@ def test_level_types_read_back_from_the_stored_contract() -> None:
         mapped: dict[str, list[int]]
         spaced: Annotated[dict, pa.struct([("my field", pa.int8())])]
         stamp: Annotated[datetime, pa.timestamp("ms", tz="+05:30")]
-        exact: Annotated[Decimal, pa.decimal256(40, 40)]
+        exact: Annotated[Decimal, pa.decimal256(38, 38)]
         raw: Annotated[bytes, pa.binary(4)]
 
     contract = taco.Contract(structure=["a.bin"], metadata=[taco.Level("samples", rich=Rich, values=Values)])

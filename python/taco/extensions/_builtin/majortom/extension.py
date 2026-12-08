@@ -28,28 +28,39 @@ def _label(index: int, positive: str, negative: str) -> str:
     return f"{index:04d}{positive}" if index >= 0 else f"{-index:04d}{negative}"
 
 
-@lru_cache(maxsize=32)
-def _grid(dist_km: float) -> tuple[Any, int, tuple[Any, ...], tuple[int, ...]]:
-    """Return the start of every row, the equator row, and the column starts and prime meridian column of each row."""
+# Finer grids hold more cells than a sample table needs, and validate reads the size from the dataset.
+MIN_DIST_KM = 1.0
+
+
+def _numpy() -> Any:
     try:
         import numpy as np
     except ImportError as exc:
         raise ImportError("MajorTOM requires numpy") from exc
+    return np
 
+
+@lru_cache(maxsize=32)
+def _grid(dist_km: float) -> tuple[Any, int]:
+    """Return the start of every row and the equator row."""
+    np = _numpy()
     divisions = math.ceil(math.pi * 6378.137 / dist_km)
     lats = np.linspace(-90, 90, divisions + 1)[:-1]
     lats = np.sort(np.mod(lats, 180) - 90)
     equator = int(np.searchsorted(lats, 0, side="left"))
-    longitude_rows = []
-    meridians = []
-    for lat in lats:
-        circumference = 2 * math.pi * 6378.137 * math.cos(math.radians(float(lat)))
-        count = max(1, math.ceil(circumference / dist_km))
-        lons = np.sort(np.mod(np.linspace(-180, 180, count + 1)[:-1], 360) - 180)
-        zero_hits = np.flatnonzero(lons == 0)
-        meridians.append(int(zero_hits[0]) if zero_hits.size else int(np.argmin(np.abs(lons))))
-        longitude_rows.append(lons)
-    return lats, equator, tuple(longitude_rows), tuple(meridians)
+    return lats, equator
+
+
+@lru_cache(maxsize=64)
+def _grid_row(dist_km: float, row: int) -> tuple[Any, int]:
+    """Return the column starts and the prime meridian column of one row."""
+    np = _numpy()
+    lat = float(_grid(dist_km)[0][row])
+    circumference = 2 * math.pi * 6378.137 * math.cos(math.radians(lat))
+    count = max(1, math.ceil(circumference / dist_km))
+    lons = np.sort(np.mod(np.linspace(-180, 180, count + 1)[:-1], 360) - 180)
+    zero_hits = np.flatnonzero(lons == 0)
+    return lons, int(zero_hits[0]) if zero_hits.size else int(np.argmin(np.abs(lons)))
 
 
 @dataclass(frozen=True)
@@ -71,8 +82,8 @@ class MajorTOM(Extension):
     centroid: str = "stac:centroid"
 
     def __post_init__(self) -> None:
-        if not math.isfinite(self.dist_km) or self.dist_km <= 0:
-            raise ValueError("dist_km must be positive")
+        if not math.isfinite(self.dist_km) or self.dist_km < MIN_DIST_KM:
+            raise ValueError(f"dist_km must be at least {MIN_DIST_KM:g} km")
         if len(self.latitude_range) != 2 or self.latitude_range[0] >= self.latitude_range[1]:
             raise ValueError("latitude_range must be an increasing pair")
         if len(self.longitude_range) != 2 or self.longitude_range[0] >= self.longitude_range[1]:
@@ -99,8 +110,8 @@ class MajorTOM(Extension):
                 raise ValueError("an extra grid cannot be named 'code'")
             if isinstance(distance, bool) or not isinstance(distance, (int, float)):
                 raise ValueError(f"extra grid {name!r} needs a positive distance in kilometres")
-            if not math.isfinite(distance) or distance <= 0:
-                raise ValueError(f"extra grid {name!r} needs a positive distance in kilometres")
+            if not math.isfinite(distance) or distance < MIN_DIST_KM:
+                raise ValueError(f"extra grid {name!r} needs a distance of at least {MIN_DIST_KM:g} km")
             normalized.append((name, float(distance)))
         return tuple(normalized)
 
@@ -154,22 +165,18 @@ class MajorTOM(Extension):
 
     def _codes(self, longitudes: Any, latitudes: Any, dist_km: float) -> list[str | None]:
         """Return the code of each centroid, or None south of the first row."""
-        try:
-            import numpy as np
-        except ImportError as exc:
-            raise ImportError("MajorTOM requires numpy") from exc
-
-        lats, equator, longitude_rows, meridians = _grid(dist_km)
+        np = _numpy()
+        lats, equator = _grid(dist_km)
         # A centroid on an edge belongs to the cell south or west of it.
         row_indexes = np.searchsorted(lats, latitudes, side="left") - 1
         columns: Any = np.zeros_like(row_indexes)
         for row_index in np.unique(row_indexes[row_indexes >= 0]):
             selected = row_indexes == row_index
-            row_lons = longitude_rows[int(row_index)]
+            row_lons, meridian = _grid_row(dist_km, int(row_index))
             indexes: Any = np.searchsorted(row_lons, longitudes[selected], side="left") - 1
             # West of the first column is the last one, which reaches the antimeridian.
             indexes[indexes < 0] = row_lons.size - 1
-            columns[selected] = indexes - meridians[int(row_index)]
+            columns[selected] = indexes - meridian
 
         distance = f"MT{_distance_label(dist_km)}km"
         return [

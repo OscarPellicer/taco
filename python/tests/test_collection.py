@@ -78,6 +78,13 @@ def _required(collection: taco.Collection) -> dict[str, object]:
     }
 
 
+def _nested(depth: int) -> dict[str, object]:
+    value: dict[str, object] = {}
+    for _ in range(depth):
+        value = {"k": value}
+    return value
+
+
 @pytest.mark.parametrize(
     ("groups", "message"),
     [
@@ -91,6 +98,9 @@ def _required(collection: taco.Collection) -> dict[str, object]:
         ({"Poi": {"a": 1}}, "invalid metadata namespace"),
         ({"taco": {"a": 1}}, "reserved"),
         ({"poi": {"a": float("nan")}}, "JSON serializable"),
+        ({"poi": {"a": "\ud800"}}, "JSON serializable"),
+        ({"poi": {"a": 10**400}}, "cannot be stored: .*does not fit a finite double"),
+        ({"poi": {"a": _nested(300)}}, "cannot be stored: .*nests deeper than 256 levels"),
         ({"majortom": {"dist_km": 50}}, "conflicts with the active extension"),
     ],
 )

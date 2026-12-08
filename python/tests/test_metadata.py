@@ -7,6 +7,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date, datetime, timezone
 from decimal import Decimal
+from pathlib import Path
 from types import SimpleNamespace
 from typing import Annotated, ClassVar, Literal
 
@@ -198,14 +199,21 @@ def test_major_tom_vector_batch() -> None:
     assert len(set(codes)) == 3
 
 
+@pytest.mark.parametrize("distances", [{"dist_km": 0.5}, {"extra": {"fine": 0.9}}])
+def test_major_tom_refuses_cells_below_one_kilometre(distances: dict[str, object]) -> None:
+    # The grid is tabulated per row, so validate must not take a tiny size from a dataset.
+    with pytest.raises(ValueError, match="at least 1 km"):
+        taco.extensions.sample.majortom.MajorTOM(**distances)
+
+
 def test_major_tom_preserves_fractional_grid_distances() -> None:
     extension = taco.extensions.sample.majortom.MajorTOM(
-        dist_km=0.5,
+        dist_km=1.5,
         extra={"coarse": 320.5, "fine": 320.9},
     )
     descriptions = [field.metadata[b"description"].decode() for field in extension.fields]
     assert descriptions == [
-        "MajorTOM spherical grid cell identifier at 0.5 km",
+        "MajorTOM spherical grid cell identifier at 1.5 km",
         "MajorTOM spherical grid cell identifier at 320.5 km",
         "MajorTOM spherical grid cell identifier at 320.9 km",
     ]
@@ -502,6 +510,59 @@ def test_arrow_type_inference() -> None:
     assert fields["types:nested"].type == "struct<name: string, score: double?>"
     assert fields["types:mapped"].type == "map<string, int64>"
     assert fields["types:exact"].type == "float"
+
+
+class _Pair(BaseModel):
+    pair: tuple[float, float]
+
+
+class _NullablePair(BaseModel):
+    pair: tuple[float, float] | None = None
+
+
+class _NestedPair(BaseModel):
+    inner: _Pair | None = None
+
+
+@pytest.mark.parametrize(
+    "group",
+    [_NullablePair, _NestedPair, _Pair | None],
+    ids=["nullable-field", "nullable-struct", "optional-group"],
+)
+def test_fixed_size_tuples_cannot_be_null(group: object) -> None:
+    with pytest.raises(ContractError, match="fixed_size_list<double, 2>, a fixed-size tuple, cannot be nullable"):
+        taco.Contract(structure=["a.bin"], metadata=[taco.Level("samples", q=group)])
+
+
+def test_required_fixed_size_tuples_round_trip(tmp_path: Path) -> None:
+    contract = taco.Contract(structure=["a.bin"], metadata=[taco.Level("samples", q=_Pair)])
+    collection = taco.Collection(contract=contract, id="pairs", description="d", licenses=["MIT"], providers=["me"])
+    with taco.open_writer(collection, tmp_path / "ds") as writer:
+        writer.add(taco.Sample(id="s0", assets=b"x", metadata=taco.Metadata(q=_Pair(pair=(1.0, 2.0)))))
+        writer.run()
+    assert taco.validate(tmp_path / "ds").ok
+
+
+@pytest.mark.parametrize(
+    ("declaration", "message"),
+    [
+        ({"type": "date64", "nullable": False}, "declare date32 instead"),
+        ({"type": "timestamp[s, UTC]", "nullable": False}, r"declare timestamp\[ms, UTC\] instead"),
+        ({"type": "decimal256(50, 2)", "nullable": False}, "decimal precision above 38"),
+        ({"type": "fixed_size_list<int64, 2>", "nullable": True}, "cannot be nullable"),
+    ],
+)
+def test_mapping_contracts_refuse_types_that_do_not_read_back(declaration: dict[str, object], message: str) -> None:
+    with pytest.raises(ContractError, match=message):
+        taco.Contract(structure=["a.bin"], metadata={"samples": {"q:v": declaration}})
+
+
+def test_stored_contracts_with_types_the_writer_refuses_still_load() -> None:
+    serialized = {
+        "taco:structure": ["a.bin"],
+        "taco:metadata": {"samples": {"q:v": {"type": "date64", "nullable": False, "description": ""}}, "sample": {}},
+    }
+    assert taco.Contract.from_dict(serialized).metadata["samples"]["q:v"].type == "date64"
 
 
 @pytest.mark.parametrize("namespace", ["Bad", "taco", "internal", "a.b", "a-b"])

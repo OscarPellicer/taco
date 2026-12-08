@@ -15,7 +15,7 @@ from .naming import rumi_file_field
 from .sample import Asset, Folder, Sample, _PreparedAsset, _PreparedNode, _PreparedSample
 from .schema import PROFILE_FIELDS, Field, Group, Level, Metadata, check_level_rules, validate_qualified_field
 from .structure import Leaf, Node, build_tree, parse_leaf
-from .types import coerce_value, parse_type, type_name
+from .types import check_fixed_size_lists, check_type, coerce_value, parse_type, type_name
 
 # Levels mirror DATA/: samples lists the samples, sample what is inside each
 # one, and sample/<folder> what is inside that folder (SPEC 5.4).
@@ -133,6 +133,7 @@ class Contract:
         # taco.Level checks the classes it binds, but a mapping names only their namespaces.
         if isinstance(metadata, Mapping):
             self._check_builtin_rules(self.metadata)
+            self._check_stored_types(self.metadata)
 
     def _initialize(
         self,
@@ -140,13 +141,14 @@ class Contract:
         metadata: Sequence[Level] | Mapping[str, Mapping[str, Any]] | None,
         *,
         legacy: bool = False,
+        stored: bool = False,
     ) -> None:
         if isinstance(structure, (str, bytes)) or not isinstance(structure, Iterable):
             raise ContractError("structure must be a non-empty list of paths")
         declarations = tuple(structure)
         if not declarations:
             raise ContractError("structure must contain at least one path")
-        leaves = tuple(parse_leaf(item, legacy=legacy) for item in declarations)
+        leaves = tuple(parse_leaf(item, legacy=legacy, devices=not stored) for item in declarations)
 
         children = build_tree(leaves)
         folders = frozenset(folder for folder in children if folder)
@@ -187,6 +189,17 @@ class Contract:
                 if names:
                     nullable = (name for name in names if fields[name].nullable)
                     check_level_rules(level, targets[namespace], nullable)
+
+    @staticmethod
+    def _check_stored_types(metadata: Mapping[str, Mapping[str, Field]]) -> None:
+        for level, fields in metadata.items():
+            for name, spec in fields.items():
+                dtype = parse_type(spec.type)
+                try:
+                    check_type(dtype)
+                    check_fixed_size_lists(dtype, spec.nullable)
+                except ContractError as exc:
+                    raise ContractError(f"field {level}.{name}: {exc}") from exc
 
     @staticmethod
     def _check_field_case(metadata: Mapping[str, Mapping[str, Field]]) -> None:
@@ -687,7 +700,7 @@ class Contract:
                     raise ContractError(f"serialized field {level}.{name} must declare type, nullable, and description")
         # validate reports a stored contract that breaks a built-in's rules, so reading does not.
         contract = object.__new__(cls)
-        contract._initialize(data["taco:structure"], metadata, legacy=legacy)
+        contract._initialize(data["taco:structure"], metadata, legacy=legacy, stored=True)
         missing = sorted(set(contract.levels) - set(metadata))
         if missing:
             raise ContractError(f"taco:metadata is missing levels {missing}")

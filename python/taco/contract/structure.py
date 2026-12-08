@@ -70,11 +70,12 @@ def _check_folder(name: str, declaration: str) -> None:
         raise ContractError(f"folder {name[:16]!r}... in {declaration!r} is longer than {_MAX_FOLDER} bytes")
 
 
-def parse_leaf(declaration: str, *, legacy: bool = False) -> Leaf:
-    """Parse one structure path. ``legacy`` reads a TACO 3.0.0 path, which had no folder limits."""
+def parse_leaf(declaration: str, *, legacy: bool = False, devices: bool = True) -> Leaf:
+    """Parse one structure path. ``legacy`` reads a TACO 3.0.0 path, which had no folder limits.
+    ``devices`` refuses Windows device names, which stored contracts may predate."""
     if not isinstance(declaration, str):
         raise ContractError(f"structure entries must be strings, got {declaration!r}")
-    declaration = normalize_relative_path(declaration, context="structure path", allow_glob=True)
+    declaration = normalize_relative_path(declaration, context="structure path", allow_glob=True, devices=devices)
     parts = PurePosixPath(declaration).parts
     folder, basename = parts[:-1], parts[-1]
     if not legacy:
@@ -92,7 +93,7 @@ def parse_leaf(declaration: str, *, legacy: bool = False) -> Leaf:
         raise ContractError(f"variable leaf {declaration!r} has a bound above {_MAX_BOUND}")
     minimum, maximum = (int(bound) for bound in bounds)
     # The prefix need not be a name of its own; the names the sequence produces must be.
-    validate_component(f"{prefix}0{suffix}", context="variable leaf file name")
+    validate_component(f"{prefix}0{suffix}", context="variable leaf file name", devices=devices)
     if minimum > maximum:
         raise ContractError(f"variable leaf {declaration!r} has min > max")
     if maximum < 1:

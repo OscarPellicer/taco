@@ -414,13 +414,20 @@ def _group_values(namespace: str, value: object) -> dict[str, Any]:
             validate_qualified_field(f"{namespace}:{name}")
         except ContractError as exc:
             raise CollectionError(str(exc)) from exc
-    try:
-        encoded = json.dumps(values, allow_nan=False)
-    except (TypeError, ValueError) as exc:
-        raise CollectionError(f"collection metadata group {namespace!r} must be JSON serializable") from exc
     # Normalize tuples and detach nested values from the caller's objects.
-    result: dict[str, Any] = json.loads(encoded)
+    result: dict[str, Any] = _json_copy(values, f"collection metadata group {namespace!r}")
     return result
+
+
+def _json_copy(value: Any, what: str) -> Any:
+    try:
+        encoded = json.dumps(value, ensure_ascii=False, allow_nan=False).encode("utf-8")
+    except (TypeError, ValueError) as exc:
+        raise CollectionError(f"{what} must be JSON serializable") from exc
+    try:
+        return parse_collection_json(encoded)
+    except CollectionError as exc:
+        raise CollectionError(f"{what} cannot be stored: {exc}") from exc
 
 
 def _reject_unbundled(extensions: Sequence[str]) -> None:
@@ -550,10 +557,7 @@ class Collection:
             raise CollectionError("providers must not be empty")
         object.__setattr__(self, "providers", tuple(Provider.from_any(value) for value in self.providers))
         supplied_metadata = self._flat_metadata()
-        try:
-            extension_metadata = json.loads(json.dumps(self.contract.extension_metadata(), allow_nan=False))
-        except (TypeError, ValueError) as exc:
-            raise CollectionError("extension collection metadata must be JSON serializable") from exc
+        extension_metadata = _json_copy(self.contract.extension_metadata(), "extension collection metadata")
         for name, value in extension_metadata.items():
             if name in supplied_metadata and supplied_metadata[name] != value:
                 raise CollectionError(f"collection metadata {name!r} conflicts with the active extension")
@@ -611,8 +615,7 @@ class Collection:
                 groups.pop(name, None)
             else:
                 groups[name] = value
-        # A replaced or removed built-in group drops the version it declared:
-        # the current model writes the new group, and declared() adds that version back.
+        # Drop old built-in versions when their metadata changes.
         stale = {identifier for name in changes if name in SUPPORTED_OWNERS for identifier in SUPPORTED_OWNERS[name]}
         parameters["extensions"] = tuple(
             identifier for identifier in parameters["extensions"] if identifier not in stale

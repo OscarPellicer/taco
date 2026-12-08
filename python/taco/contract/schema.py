@@ -14,7 +14,7 @@ from ..container.parquet import Encoding
 from ..errors import ContractError, SampleError
 from .extension import CollectionSummary, Extension
 from .naming import validate_field_name
-from .types import check_type
+from .types import check_fixed_size_lists, check_type
 
 if TYPE_CHECKING:  # pragma: no cover - typing only
     from pydantic import BaseModel
@@ -162,10 +162,11 @@ def _pydantic_arrow_type(model_field: Any) -> pa.DataType:
     return _arrow_type(model_field.annotation)
 
 
-def _check_stored_type(qualified: str, dtype: pa.DataType) -> None:
+def _check_stored_type(qualified: str, dtype: pa.DataType, nullable: bool) -> None:
     # COLLECTION.json keeps only the type string, so it must describe the type exactly.
     try:
         check_type(dtype)
+        check_fixed_size_lists(dtype, nullable)
     except ContractError as exc:
         raise ContractError(f"metadata field {qualified!r}: {exc}") from exc
 
@@ -194,7 +195,7 @@ def _model_fields(namespace: str, model: type[BaseModel], optional: bool) -> tup
         if hint is not None:
             metadata.update(hint.metadata)
         dtype = _pydantic_arrow_type(model_field)
-        _check_stored_type(qualified, dtype)
+        _check_stored_type(qualified, dtype, optional or nullable)
         result.append((name, pa.field(qualified, dtype, nullable=optional or nullable, metadata=metadata or None)))
     if not result:
         raise ContractError(f"metadata model {model.__name__} has no fields")
@@ -274,7 +275,7 @@ def _extension_binding(namespace: str, value: Extension, *, optional: bool = Fal
     for field in value.fields:
         qualified = f"{namespace}:{field.name}"
         validate_qualified_field(qualified)
-        _check_stored_type(qualified, field.type)
+        _check_stored_type(qualified, field.type, field.nullable or optional)
         metadata = field.metadata
         item = (field.name, pa.field(qualified, field.type, nullable=field.nullable or optional, metadata=metadata))
         if qualified in positions:

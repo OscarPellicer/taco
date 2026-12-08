@@ -71,6 +71,7 @@ def _after_fork_in_parent() -> None:
 
 
 def _after_fork_in_child() -> None:
+    # DuckDB may hang closing inherited connections; forked children need os._exit.
     global _connections, _lock, _state
     _inherited.extend((_state, *_forking))
     _forking.clear()

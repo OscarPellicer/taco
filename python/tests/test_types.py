@@ -6,7 +6,7 @@ from decimal import Decimal
 import pyarrow as pa
 import pytest
 
-from taco.contract.types import check_type, coerce_value, parse_type, type_name
+from taco.contract.types import check_fixed_size_lists, check_type, coerce_value, parse_type, type_name
 from taco.errors import TypeSpecError
 
 
@@ -130,10 +130,12 @@ def test_parse_type_rejects_garbage(spec) -> None:
         pa.struct([("x", pa.float64()), ("name", pa.string())]),
         pa.map_(pa.string(), pa.list_(pa.int32())),
         pa.decimal128(9, 3),
-        pa.decimal256(40, 5),
+        pa.decimal256(38, 5),
         pa.binary(16),
         pa.float16(),
         pa.duration("s"),
+        pa.timestamp("ms", tz="UTC"),
+        pa.time32("ms"),
     ],
 )
 def test_type_name_round_trips(dtype: pa.DataType) -> None:
@@ -219,6 +221,56 @@ def test_struct_field_names_may_hold_spaces_inside() -> None:
 def test_check_type_rejects_types_without_a_canonical_string(dtype: pa.DataType, message: str) -> None:
     with pytest.raises(TypeSpecError, match=message):
         check_type(dtype)
+
+
+@pytest.mark.parametrize(
+    ("dtype", "message"),
+    [
+        (pa.decimal256(50, 2), r"decimal256\(50, 2\): decimal precision above 38"),
+        (pa.decimal256(39, 0), "decimal precision above 38"),
+        (pa.list_(pa.decimal256(40, 5)), "decimal precision above 38"),
+        (pa.date64(), "date64 is stored in Parquet as date32; declare date32 instead"),
+        (pa.timestamp("s"), r"timestamp\[s\] is stored in Parquet as timestamp\[ms\]"),
+        (pa.timestamp("s", tz="UTC"), r"declare timestamp\[ms, UTC\] instead"),
+        (pa.time32("s"), r"time32\[s\] is stored in Parquet as time32\[ms\]"),
+        (pa.struct([pa.field("when", pa.list_(pa.timestamp("s")))]), r"timestamp\[s\] is stored"),
+        (pa.map_(pa.string(), pa.date64()), "date64 is stored"),
+    ],
+)
+def test_check_type_rejects_types_parquet_stores_differently(dtype: pa.DataType, message: str) -> None:
+    with pytest.raises(TypeSpecError, match=message):
+        check_type(dtype)
+
+
+_PAIR = pa.list_(pa.field("item", pa.float64(), nullable=False), 2)
+
+
+@pytest.mark.parametrize(
+    ("dtype", "nullable"),
+    [
+        (_PAIR, True),
+        (pa.struct([pa.field("pair", _PAIR, nullable=False)]), True),
+        (pa.struct([pa.field("pair", _PAIR, nullable=True)]), False),
+        (pa.list_(pa.field("item", _PAIR, nullable=True)), False),
+        (pa.map_(pa.string(), pa.field("value", _PAIR, nullable=True)), False),
+    ],
+)
+def test_fixed_size_lists_cannot_be_null(dtype: pa.DataType, nullable: bool) -> None:
+    with pytest.raises(TypeSpecError, match="a fixed-size tuple, cannot be nullable"):
+        check_fixed_size_lists(dtype, nullable)
+
+
+@pytest.mark.parametrize(
+    ("dtype", "nullable"),
+    [
+        (_PAIR, False),
+        (pa.list_(pa.field("item", pa.float64(), nullable=True), 2), False),
+        (pa.list_(pa.field("item", _PAIR, nullable=False)), True),
+        (pa.struct([pa.field("pair", _PAIR, nullable=False)]), False),
+    ],
+)
+def test_fixed_size_lists_may_sit_where_they_are_never_null(dtype: pa.DataType, nullable: bool) -> None:
+    check_fixed_size_lists(dtype, nullable)
 
 
 def test_check_type_ignores_names_the_string_does_not_store() -> None:

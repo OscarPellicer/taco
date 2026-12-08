@@ -10,7 +10,7 @@ import pyarrow as pa
 
 from ..errors import TypeSpecError
 
-__all__ = ["check_type", "coerce_value", "parse_type", "type_name"]
+__all__ = ["check_fixed_size_lists", "check_type", "coerce_value", "parse_type", "type_name"]
 
 _PRIMITIVES: dict[str, pa.DataType] = {
     "bool": pa.bool_(),
@@ -244,6 +244,38 @@ def _struct_names(dtype: pa.DataType) -> Iterator[str]:
         yield from _struct_names(field.type)
 
 
+def _nested_fields(dtype: pa.DataType) -> list[pa.Field]:
+    if pa.types.is_struct(dtype):
+        return list(dtype)
+    if pa.types.is_map(dtype):
+        return [dtype.key_field, dtype.item_field]
+    if pa.types.is_list(dtype) or pa.types.is_large_list(dtype) or pa.types.is_fixed_size_list(dtype):
+        return [dtype.value_field]
+    return []
+
+
+def _parquet_stored(dtype: pa.DataType) -> pa.DataType | None:
+    if pa.types.is_date64(dtype):
+        return pa.date32()
+    if pa.types.is_timestamp(dtype) and dtype.unit == "s":
+        return pa.timestamp("ms", tz=dtype.tz)
+    if pa.types.is_time32(dtype) and dtype.unit == "s":
+        return pa.time32("ms")
+    return None
+
+
+def _check_storable(dtype: pa.DataType) -> None:
+    stored = _parquet_stored(dtype)
+    if stored is not None:
+        raise TypeSpecError(
+            f"{type_name(dtype)} is stored in Parquet as {type_name(stored)}; declare {type_name(stored)} instead"
+        )
+    if pa.types.is_decimal(dtype) and dtype.precision > 38:
+        raise TypeSpecError(f"{type_name(dtype)}: decimal precision above 38 is not read by DuckDB")
+    for field in _nested_fields(dtype):
+        _check_storable(field.type)
+
+
 def check_type(dtype: pa.DataType) -> None:
     """Reject a :mod:`pyarrow` type that its canonical string does not describe exactly."""
     name = type_name(dtype)
@@ -252,6 +284,18 @@ def check_type(dtype: pa.DataType) -> None:
     parsed = parse_type(name)
     if parsed != dtype:
         raise TypeSpecError(f"{dtype} has no canonical type string; {name!r} would read back as {parsed}")
+    _check_storable(dtype)
+
+
+def check_fixed_size_lists(dtype: pa.DataType, nullable: bool) -> None:
+    """Reject a fixed_size_list that can be null, itself or through a struct around it."""
+    if pa.types.is_fixed_size_list(dtype) and nullable:
+        raise TypeSpecError(
+            f"{type_name(dtype)}, a fixed-size tuple, cannot be nullable or sit in a nullable struct or "
+            "optional group: pyarrow cannot read a null one back from Parquet; make it required or use tuple[T, ...]"
+        )
+    for field in _nested_fields(dtype):
+        check_fixed_size_lists(field.type, field.nullable or (nullable and pa.types.is_struct(dtype)))
 
 
 def _reject(value: object, dtype: pa.DataType, reason: str) -> None:

@@ -92,6 +92,26 @@ def _source_name(path: Path, directory: Path) -> str:
     return source
 
 
+def _check_catalog(target: Path) -> None:
+    # overwrite=True replaces a TACOCAT, never an arbitrary directory.
+    refusal = f"refusing to overwrite {target}: it is not a TACOCAT catalog"
+    try:
+        collection = json.loads((target / COLLECTION_FILENAME).read_bytes())
+        levels = collection["taco:metadata"]
+        if "taco:sources" not in collection or not isinstance(levels, dict):
+            raise ValueError("no taco:sources or taco:metadata")
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        raise ConsolidationError(f"{refusal} ({exc})") from exc
+    expected = {COLLECTION_FILENAME, *(level_to_filename(str(level)) for level in levels)}
+    folders = {parent.as_posix() for name in expected for parent in Path(name).parents if parent != Path()}
+    for root, directories, files in os.walk(target):
+        for entry, allowed in [*((name, folders) for name in directories), *((name, expected) for name in files)]:
+            path = Path(root, entry)
+            relative = path.relative_to(target).as_posix()
+            if path.is_symlink() or relative not in allowed:
+                raise ConsolidationError(f"{refusal}: it holds {relative}")
+
+
 def _source_entry(dataset: DatasetView, source: str) -> dict[str, Any]:
     entry: dict[str, Any] = {"file": source, "samples": dataset.sample_count}
     extent = dataset.collection.extent
@@ -129,11 +149,15 @@ def consolidate(
     if len(source_names) != len(set(source_names)):
         raise ConsolidationError("partition paths must be unique")
     target = directory / name
-    if target.exists():
+    inside = [path for path in paths if path.is_relative_to(target) or path.is_relative_to(target.resolve())]
+    if inside:
+        raise ConsolidationError(f"refusing to replace {target}: it holds the partition {inside[0]}")
+    if target.exists() or target.is_symlink():
         if not overwrite:
             raise ConsolidationError(f"{target} already exists (set overwrite=True)")
-        if not target.is_dir():
+        if target.is_symlink() or not target.is_dir():
             raise ConsolidationError(f"{target} is not a directory")
+        _check_catalog(target)
 
     reference = open_view(paths[0])
     _check_partition(reference, reference)
