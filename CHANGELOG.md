@@ -24,6 +24,7 @@ JavaScript reader are documented here. The format follows
   require a supplied instrument record.
 - The core builds with Karu 0.6.2.
 - The `annotation` namespace belongs to the annotation extension.
+- `taco-eo` supports Python 3.11 to 3.15. Python 3.10 is no longer supported.
 
 ### Fixed
 

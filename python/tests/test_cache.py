@@ -193,6 +193,18 @@ def test_cached_download_does_not_retry_missing_files(
     assert sleeps == []
 
 
+def test_cached_download_gives_up_after_server_errors(
+    tmp_path: Path, cache_dir: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    sleeps: list[float] = []
+    monkeypatch.setattr(cache.time, "sleep", sleeps.append)
+    with origin(served(tmp_path)) as server:
+        server.failures = [503] * 4
+        with pytest.raises(urllib.error.HTTPError, match="503"):
+            cache.cached_download(f"{server.url}/global.parquet", "majortom-index")
+    assert sleeps == [1, 2, 4]
+
+
 def test_interrupted_download_leaves_no_entry(tmp_path: Path, cache_dir: Path) -> None:
     with origin(served(tmp_path)) as server:
         server.truncate = 2
@@ -413,6 +425,8 @@ def _close_in_child(dataset: taco.Dataset) -> None:
 
 
 @pytest.mark.skipif(not hasattr(os, "fork"), reason="needs fork")
+# Python 3.15 warns on fork in a threaded process, which this test does on purpose.
+@pytest.mark.filterwarnings("ignore:This process .* is multi-threaded:DeprecationWarning")
 def test_a_forked_child_keeps_the_snapshot_of_its_parent(tmp_path: Path, cache_dir: Path) -> None:
     dataset = taco.open_dataset(publish(tmp_path / "remote.zip", {"a": b"a", "b": b"b"}))
     [snapshot] = snapshots(cache_dir)

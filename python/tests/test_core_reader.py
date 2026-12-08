@@ -695,6 +695,8 @@ def test_file_uris_give_the_locations_of_their_path(tmp_path: Path) -> None:
 
 
 @pytest.mark.skipif(not hasattr(os, "fork"), reason="needs fork")
+# Python 3.15 warns on fork in a threaded process, which this test does on purpose.
+@pytest.mark.filterwarnings("ignore:This process .* is multi-threaded:DeprecationWarning")
 def test_a_fork_while_another_thread_opens_a_local_zip(data: Path, tmp_path: Path) -> None:
     from taco.reader import native
 

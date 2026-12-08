@@ -1,5 +1,5 @@
 import io
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Annotated, Literal
 
 import numpy as np
@@ -102,7 +102,7 @@ chips = [
         "site": (-77.04, -12.05),
         "crs": "EPSG:32718",
         "origin": (279_680.0, 8_667_920.0),
-        "time": datetime(2024, 6, 15, 15, 26, tzinfo=timezone.utc),
+        "time": datetime(2024, 6, 15, 15, 26, tzinfo=UTC),
         "cloud": 2.4,
         "cover": "urban",
         "split": "train",
@@ -112,7 +112,7 @@ chips = [
         "site": (-71.97, -13.53),
         "crs": "EPSG:32719",
         "origin": (177_200.0, 8_502_080.0),
-        "time": datetime(2024, 7, 10, 15, 17, tzinfo=timezone.utc),
+        "time": datetime(2024, 7, 10, 15, 17, tzinfo=UTC),
         "cloud": 8.1,
         "cover": "vegetation",
         "split": "validation",
@@ -122,7 +122,7 @@ chips = [
         "site": (-80.63, -5.19),
         "crs": "EPSG:32717",
         "origin": (541_120.0, 9_426_880.0),
-        "time": datetime(2024, 8, 24, 15, 46, tzinfo=timezone.utc),
+        "time": datetime(2024, 8, 24, 15, 46, tzinfo=UTC),
         "cloud": 0.7,
         "cover": "water",
         "split": "test",

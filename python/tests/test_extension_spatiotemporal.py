@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pyarrow as pa
@@ -21,8 +21,8 @@ from taco.extensions._builtin.stac.models import (
     to_float32,
 )
 
-START = datetime(2024, 1, 1, tzinfo=timezone.utc)
-END = datetime(2024, 1, 3, tzinfo=timezone.utc)
+START = datetime(2024, 1, 1, tzinfo=UTC)
+END = datetime(2024, 1, 3, tzinfo=UTC)
 # A 10 x 10 grid of 0.25 degree pixels from (-1.25, 1.25) to (1.25, -1.25).
 GRID = {"proj_code": "EPSG:4326", "proj_shape": (10, 10), "proj_transform": (0.25, 0, -1.25, 0, -0.25, 1.25)}
 

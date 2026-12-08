@@ -1,6 +1,6 @@
 import io
 import struct
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from typing import Annotated, Literal
 
 import numpy as np
@@ -119,7 +119,7 @@ windows = [
     {
         "site": (-43.8, 35.2),
         "ring": [(-45.3, 33.9), (-44.5, 33.6), (-42.1, 36.1), (-42.8, 36.7), (-43.9, 35.8)],
-        "time": datetime(2024, 2, 11, 3, 42, tzinfo=timezone.utc),
+        "time": datetime(2024, 2, 11, 3, 42, tzinfo=UTC),
         "cycle": 12,
         "pass": 143,
         "direction": "ascending",
@@ -131,7 +131,7 @@ windows = [
     {
         "site": (64.4, -42.7),
         "ring": [(62.9, -44.1), (63.6, -44.5), (66.0, -41.6), (65.2, -41.0), (64.0, -42.0)],
-        "time": datetime(2024, 3, 6, 18, 7, tzinfo=timezone.utc),
+        "time": datetime(2024, 3, 6, 18, 7, tzinfo=UTC),
         "cycle": 13,
         "pass": 392,
         "direction": "descending",

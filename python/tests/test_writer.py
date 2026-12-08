@@ -9,7 +9,7 @@ import sys
 import time
 import zipfile
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from types import MappingProxyType
 from typing import ClassVar
@@ -294,11 +294,11 @@ def test_stac_generates_extent(tmp_path: Path) -> None:
     # Chips of 0.25 degrees. The extent leaves out the widest gap, the 174.75
     # degrees between the chips at -178 and -3, so it runs east from -3.125
     # across the antimeridian to -177.875.
-    first, last = datetime(2024, 1, 1, tzinfo=timezone.utc), datetime(2024, 1, 5, tzinfo=timezone.utc)
+    first, last = datetime(2024, 1, 1, tzinfo=UTC), datetime(2024, 1, 5, tzinfo=UTC)
     records = [
-        (94, -10, {"start_datetime": datetime(2024, 1, 2, tzinfo=timezone.utc), "end_datetime": last}),
+        (94, -10, {"start_datetime": datetime(2024, 1, 2, tzinfo=UTC), "end_datetime": last}),
         (-178, 20, {"datetime": first}),
-        (-3, 5, {"datetime": datetime(2024, 1, 3, tzinfo=timezone.utc)}),
+        (-3, 5, {"datetime": datetime(2024, 1, 3, tzinfo=UTC)}),
     ]
     with taco.open_writer(collection, tmp_path / "data.zip", batch_size=1) as writer:
         for index, (lon, lat, times) in enumerate(records):
@@ -330,7 +330,7 @@ def test_extent_covers_footprints_across_the_antimeridian(tmp_path: Path) -> Non
         providers=["me"],
         tasks=["other"],
     )
-    moment = datetime(2024, 1, 1, tzinfo=timezone.utc)
+    moment = datetime(2024, 1, 1, tzinfo=UTC)
     split = MultiPolygon([box(179.5, -1, 180, 1), box(-180, -1, -179.5, 1)])
     with taco.open_writer(collection, tmp_path / "pacific.zip") as writer:
         writer.add(

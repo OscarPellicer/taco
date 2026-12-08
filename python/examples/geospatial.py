@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 import taco
 
@@ -33,7 +33,7 @@ with taco.open_writer(collection, "geospatial.zip", overwrite=True) as writer:
             proj_code="EPSG:4326",
             proj_shape=(8, 8),
             proj_transform=(0.0125, 0, longitude - 0.05, 0, -0.0125, latitude + 0.05),
-            datetime=datetime(2024, 1, index + 1, tzinfo=timezone.utc),
+            datetime=datetime(2024, 1, index + 1, tzinfo=UTC),
         )
         asset = taco.Asset(bytes([index + 1]) * 64, path="image.bin")
         writer.add(taco.Sample(id=f"scene-{index}", assets=asset, metadata=taco.Metadata(stac=stac)))

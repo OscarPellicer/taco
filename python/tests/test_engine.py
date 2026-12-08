@@ -5,7 +5,7 @@ import multiprocessing
 import os
 import threading
 from collections.abc import Callable
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -17,6 +17,8 @@ import taco
 import taco.reader.engine as engine
 
 needs_fork = pytest.mark.skipif(not hasattr(os, "fork"), reason="needs fork")
+# Python 3.15 warns on fork in a threaded process, which these tests do on purpose.
+forks_with_threads = pytest.mark.filterwarnings("ignore:This process .* is multi-threaded:DeprecationWarning")
 
 
 def _run_forked(target: Callable[..., None], *args: Any) -> int | None:
@@ -39,6 +41,7 @@ def _read_in_child(dataset: taco.Dataset, parent: duckdb.DuckDBPyConnection) -> 
 
 
 @needs_fork
+@forks_with_threads
 def test_forked_child_opens_its_own_connection(archive: Path) -> None:
     dataset = taco.open_dataset(archive)
     assert dataset.read().num_rows == 4
@@ -50,6 +53,7 @@ def test_forked_child_opens_its_own_connection(archive: Path) -> None:
 
 
 @needs_fork
+@forks_with_threads
 def test_fork_keeps_the_connections_of_other_threads(archive: Path) -> None:
     dataset = taco.open_dataset(archive)
     parent = engine.open_reader()
@@ -101,7 +105,7 @@ def test_reader_keeps_utc_offline(archive: Path, tmp_path: Path, monkeypatch: py
 
     assert timezone_setting in {("UTC",), None}
     assert table.schema.field("stac:datetime").type == pa.timestamp("us", tz="UTC")
-    assert table.column("stac:datetime")[0].as_py() == datetime(2024, 1, 1, tzinfo=timezone.utc)
+    assert table.column("stac:datetime")[0].as_py() == datetime(2024, 1, 1, tzinfo=UTC)
     assert not list((tmp_path / "extensions").rglob("*.duckdb_extension"))
 
 

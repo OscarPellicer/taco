@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import datetime, time, timedelta, timezone
+from datetime import UTC, datetime, time, timedelta, timezone
 from decimal import Decimal
 
 import pyarrow as pa
@@ -371,7 +371,7 @@ def test_coerce_value_rejects_timezone_mismatch() -> None:
         ({"x": 1e39}, pa.struct([("x", pa.float32())])),
         (datetime(2020, 1, 1, 0, 0, 0, 500_000), pa.timestamp("s")),
         (datetime(2020, 1, 1, 0, 0, 0, 123_456), pa.timestamp("ms")),
-        (datetime(2020, 1, 1, 0, 0, 0, 1, tzinfo=timezone.utc), pa.timestamp("s", tz="UTC")),
+        (datetime(2020, 1, 1, 0, 0, 0, 1, tzinfo=UTC), pa.timestamp("s", tz="UTC")),
         (time(1, 2, 3, 456_789), pa.time32("s")),
         (time(1, 2, 3, 456_789), pa.time32("ms")),
         (timedelta(microseconds=1500), pa.duration("ms")),

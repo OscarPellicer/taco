@@ -5,7 +5,7 @@ import struct
 import sys
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from datetime import date, datetime, timezone
+from datetime import UTC, date, datetime
 from decimal import Decimal
 from pathlib import Path
 from types import SimpleNamespace
@@ -49,8 +49,8 @@ GRID = {"proj_code": "EPSG:4326", "proj_shape": (256, 256), "proj_transform": (1
 
 
 def test_stac_time_rules() -> None:
-    day = datetime(2024, 1, 1, tzinfo=timezone.utc)
-    later = datetime(2024, 1, 3, tzinfo=timezone.utc)
+    day = datetime(2024, 1, 1, tzinfo=UTC)
+    later = datetime(2024, 1, 3, tzinfo=UTC)
     taco.extensions.sample.stac.STAC(**GRID, datetime=day)
     taco.extensions.sample.stac.STAC(**GRID, start_datetime=day, end_datetime=later)
     taco.extensions.sample.stac.STAC(**GRID, datetime=day, start_datetime=day, end_datetime=later)
@@ -76,7 +76,7 @@ def test_profile_fields_follow_stac() -> None:
 
 
 def test_stac_location_rules() -> None:
-    day = datetime(2024, 1, 1, tzinfo=timezone.utc)
+    day = datetime(2024, 1, 1, tzinfo=UTC)
     with pytest.raises(ValueError, match="geometry is required"):
         taco.extensions.sample.stac.STAC(datetime=day)
     with pytest.raises(ValueError, match="given together"):
