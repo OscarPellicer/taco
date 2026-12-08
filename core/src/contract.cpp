@@ -86,7 +86,8 @@ void validate_structure_leaf(const std::string& declaration, bool legacy, const 
     const auto open = declaration.find('[', star);
     const auto comma = declaration.find(',', open == std::string::npos ? star : open);
     const auto close = declaration.find(']', comma == std::string::npos ? star : comma);
-    const auto slash = declaration.rfind('/', star);
+    // A star before the last slash makes a folder a sequence, which SPEC 5.2 never allows.
+    const auto slash = declaration.rfind('/');
     const auto basename = slash == std::string::npos ? 0 : slash + 1;
     if (star == basename || declaration.find_first_of("*[]", basename) != star || open != star + 1 ||
         comma == std::string::npos || close == std::string::npos ||

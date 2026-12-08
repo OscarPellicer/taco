@@ -96,7 +96,8 @@ def parse_leaf(declaration: str, *, legacy: bool = False, devices: bool = True) 
     validate_component(f"{prefix}0{suffix}", context="variable leaf file name", devices=devices)
     if minimum > maximum:
         raise ContractError(f"variable leaf {declaration!r} has min > max")
-    if maximum < 1:
+    # A 3.0.0 sequence held at least one file, as the core and the JavaScript reader require.
+    if maximum < 1 or (legacy and minimum < 1):
         raise ContractError(f"variable leaf {declaration!r} must allow at least one file")
     return Leaf(declaration, folder, basename, prefix, minimum, maximum, suffix)
 

@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { Dataset, openDataset, read, SUPPORTED_TACO_VERSION, TacoError } from "../src/index.js";
@@ -1288,13 +1289,21 @@ test("rejects structures whose entries readers cannot tell apart", () => {
       structure.join(" "),
     );
   }
-  // A sequence produces img0.tif to img2.tif, and its prefix need not be a valid name.
-  for (const structure of [
-    ["img*[1,3].tif", "img10.tif", "img02.tif"],
-    ["img*[1,10].tif", "img1*[1,3].tif"],
-    ["img.*[1,3].tif", "img *[1,9007199254740991].tif"],
-  ]) {
-    parseCollection(collection(structure));
+  // The prefix of a sequence need not be a valid name.
+  parseCollection(collection(["img.*[1,3].tif", "img *[1,9007199254740991].tif"]));
+});
+
+test("accepts and rejects the shared structure conformance cases", () => {
+  // The C++ core and the Python writer run the same file, so only validity is compared.
+  const { cases } = JSON.parse(readFileSync(new URL("../../tests/conformance/structure.json", import.meta.url), "utf8"));
+  for (const { structure, valid, rule, version } of cases) {
+    const label = `${rule}: ${JSON.stringify(structure)}${version ? ` (${version})` : ""}`;
+    const parse = () => parseCollection(structureCollection(structure, version));
+    if (valid) {
+      assert.doesNotThrow(parse, label);
+    } else {
+      assert.throws(parse, TacoError, label);
+    }
   }
 });
 
@@ -1326,7 +1335,6 @@ test("a 4.0.0 sequence may hold no file but must allow one", () => {
 });
 
 test("a 3.0.0 sequence must require at least one file", () => {
-  parseCollection(structureCollection(["img*[1,3].tif"], "3.0.0"));
   assert.throws(
     () => parseCollection(structureCollection(["img*[0,3].tif"], "3.0.0")),
     (error) => error instanceof TacoError &&

@@ -1,4 +1,5 @@
 #include "cache.hpp"
+#include "contract.hpp"
 #include "cozip_index.hpp"
 #include "dataset.hpp"
 #include "error.hpp"
@@ -1499,6 +1500,38 @@ void test_sequence_bounds() {
     CHECK_THROWS(open("img*[4,3].tif"), "has min > max");
 }
 
+// The structure cases that the JavaScript reader and the Python writer also run.
+// Messages differ between them, so only validity is compared.
+void test_structure_conformance() {
+    std::ifstream input(TACO_CONFORMANCE "/structure.json", std::ios::binary);
+    const std::string text((std::istreambuf_iterator<char>(input)), std::istreambuf_iterator<char>());
+    const auto root = taco::json::parse(text);
+    const auto* cases = root.find("cases");
+    CHECK(cases && cases->is_array() && !cases->items.empty());
+    for (const auto& item : cases ? cases->items : std::vector<taco::json::Value>{}) {
+        const auto* version = item.find("version");
+        const std::string collection = "{\"taco:version\": " +
+                                       (version ? std::string(version->raw) : std::string("\"4.0.0\"")) +
+                                       ", \"taco:structure\": " + std::string(item.find("structure")->raw) +
+                                       ", \"taco:metadata\": {}}";
+        bool valid = true;
+        std::string reason;
+        try {
+            taco::read_contract(collection, "conformance");
+        } catch (const std::exception& error) {
+            valid = false;
+            reason = error.what();
+        }
+        ++checks;
+        if (valid != item.find("valid")->boolean) {
+            ++failures;
+            std::fprintf(stderr, "structure conformance: %s %s should be %s%s%s\n",
+                         std::string(item.find("structure")->raw).c_str(), item.find("rule")->string.c_str(),
+                         valid ? "invalid" : "valid", reason.empty() ? "" : ", got ", reason.c_str());
+        }
+    }
+}
+
 // A COLLECTION.json that repeats a key or holds a number beyond a double is
 // not read, as JSON readers disagree on it.
 void test_collection_json() {
@@ -2080,6 +2113,7 @@ int main() {
     RUN(test_partitions);
     RUN(test_file_uris);
     RUN(test_sequence_bounds);
+    RUN(test_structure_conformance);
     RUN(test_collection_json);
     RUN(test_progress);
     RUN(test_fork_while_opening);

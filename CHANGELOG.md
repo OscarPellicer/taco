@@ -53,6 +53,9 @@ JavaScript reader are documented here. The format follows
   open, and `validate` reports such names.
 - The core rejects structure entries that differ only in case or whose
   variable sequences can produce the same file name.
+- The core rejects variable sequences used as folders, such as `a*[1,2]/b.tif`.
+- Exporting a 3.0.0 dataset rejects sequences that allow no file, as the
+  readers do.
 - R opens non-ASCII local paths under a C locale.
 - R and Julia `inspect(source, "profile")` accept CoZIP archives without a
   TACO dataset.

@@ -129,26 +129,16 @@ def test_variable_leaf_requires_at_least_one_file() -> None:
 @pytest.mark.parametrize(
     "structure",
     [
-        [],
-        ["../a.bin"],
         ["bad[folder]/a.bin"],
         ["a.bin", "a.bin"],
         ["x*[2,1].bin"],
-        ["x*[0,0].bin"],
         ["x*[1,2].bin", "x0.bin"],
-        ["x*[1,2]1", "x1*[1,2]"],
         ["x*[1,2]", "x0/a.bin"],
     ],
 )
 def test_invalid_structures(structure: list[str]) -> None:
     with pytest.raises(ContractError):
         taco.Contract(structure=structure)
-
-
-def test_disjoint_variable_leaves_with_similar_names() -> None:
-    taco.Contract(structure=["x*[1,2]1", "x1*[1,1]"])
-    taco.Contract(structure=["x*[1,2]", "x9"])
-    taco.Contract(structure=["x*[1,2]", "x9/a.bin"])
 
 
 @pytest.mark.parametrize(
