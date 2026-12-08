@@ -482,8 +482,9 @@ struct LocalExtractions {
     fs::path create_entry() {
         const std::lock_guard lock(mutex);
         reset_after_fork();
+        // A level file below the root may pass 260 characters on Windows.
         if (root.empty())
-            root = temporary_directory();
+            root = long_path(temporary_directory());
         std::random_device random;
         std::error_code error;
         for (int attempt = 0; attempt < 16; ++attempt) {

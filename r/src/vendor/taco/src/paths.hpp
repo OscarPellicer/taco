@@ -11,8 +11,12 @@
 namespace taco {
 
 // Paths cross the C API as UTF-8, whatever the platform's native encoding.
+// On Windows, local_path uses backslashes and utf8_path drops the \\?\ prefix.
 std::filesystem::path local_path(std::string_view utf8);
 std::string utf8_path(const std::filesystem::path& path);
+// Use Windows extended paths so descendants can exceed 260 characters.
+// Return paths unchanged on other platforms.
+std::filesystem::path long_path(const std::filesystem::path& path);
 
 // scheme://, as opposed to a local path such as C:/data or /data.
 bool has_uri_scheme(std::string_view path) noexcept;

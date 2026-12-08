@@ -185,6 +185,18 @@ void test_paths() {
     CHECK(!taco::has_uri_scheme("/tmp/x.zip"));
     CHECK(!taco::has_uri_scheme("1ab://x"));
 
+#ifdef _WIN32
+    CHECK(taco::long_path(taco::local_path("C:/a/../b/c.parquet")).native() == L"\\\\?\\C:\\b\\c.parquet");
+    CHECK(taco::long_path(taco::local_path("//server/share/a")).native() == L"\\\\?\\UNC\\server\\share\\a");
+    CHECK(taco::long_path(L"\\\\.\\pipe\\x").native() == L"\\\\.\\pipe\\x");
+    CHECK(taco::long_path(L"\\\\?\\C:\\b").native() == L"\\\\?\\C:\\b");
+    CHECK(taco::utf8_path(taco::long_path(taco::local_path("C:/b/c.parquet"))) == "C:/b/c.parquet");
+    CHECK(taco::utf8_path(taco::long_path(taco::local_path("//server/share/a"))) == "//server/share/a");
+#else
+    CHECK(taco::long_path("relative/a").native() == "relative/a");
+#endif
+    CHECK(taco::long_path(fs::path()).empty());
+
     CHECK(taco::is_zip_name("https://host/a.ZIP?download=1"));
     CHECK(taco::is_zip_name("a.zip"));
     CHECK(!taco::is_zip_name("https://host/.tacocat"));
@@ -919,8 +931,20 @@ void test_level_names() {
     const std::string longest(247, 'x');
     const fs::path longest_folder = root / "longest-folder";
     write_folder(longest_folder, dataset_files({longest + "/y.tif"}, {"samples", "sample", "sample/" + longest}));
-    // This 255-character filename puts the full Windows path past 260 characters.
-    CHECK(taco::open_dataset("file://" + longest_folder.generic_string(), cache).level_names.size() == 3);
+    // This 255-character filename puts the full Windows path past 260 characters,
+    // in the cache, in a local ZIP's extraction and in a cached ZIP.
+    const fs::path longest_archive = root / "longest.zip";
+    std::ofstream(native(longest_archive), std::ios::binary)
+        << cozip_archive(dataset_files({longest + "/y.tif"}, {"samples", "sample", "sample/" + longest}));
+    for (const auto& source : {"file://" + longest_folder.generic_string(), longest_archive.generic_string(),
+                               "file://" + longest_archive.generic_string()}) {
+        const auto dataset = taco::open_dataset(source, cache);
+        CHECK(dataset.level_names.size() == 3);
+        // Paths come back without the \\?\ prefix.
+        CHECK(dataset.level_paths[2].ends_with("/sample/" + longest + ".parquet"));
+        CHECK(!dataset.level_paths[2].starts_with("//?/"));
+        CHECK(fs::is_regular_file(native(taco::local_path(dataset.level_paths[2]))));
+    }
     const std::string too_long(248, 'x');
     const fs::path long_folder = root / "long-folder";
     write_folder(long_folder, dataset_files({"a/" + too_long + "/y.tif"}, {"samples", "sample"}));

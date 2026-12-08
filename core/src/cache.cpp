@@ -349,7 +349,7 @@ Snapshots& snapshots() {
 } // namespace
 
 std::string read_local(const fs::path& path) {
-    std::ifstream stream(path, std::ios::binary);
+    std::ifstream stream(long_path(path), std::ios::binary);
     if (!stream)
         throw Error(TACO_ERR_IO, "could not read " + utf8_path(path));
     std::ostringstream out;
@@ -394,8 +394,9 @@ std::string cache_origin(std::string_view source) {
     return scheme;
 }
 
+// Entries below the root may pass 260 characters on Windows.
 CacheEntry::CacheEntry(const std::string& root, const std::string& identity)
-    : root_(local_path(root)), hash_(hex64(fnv1a64(identity)).substr(4)) {}
+    : root_(long_path(local_path(root))), hash_(hex64(fnv1a64(identity)).substr(4)) {}
 
 std::optional<CacheStamp> CacheEntry::find(const std::vector<std::string>& files, std::string_view key) {
     if (refreshing())
