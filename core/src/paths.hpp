@@ -15,7 +15,7 @@ namespace taco {
 std::filesystem::path local_path(std::string_view utf8);
 std::string utf8_path(const std::filesystem::path& path);
 // Use Windows extended paths so descendants can exceed 260 characters.
-// Return paths unchanged on other platforms.
+// Return paths unchanged on other platforms and with libstdc++.
 std::filesystem::path long_path(const std::filesystem::path& path);
 
 // scheme://, as opposed to a local path such as C:/data or /data.

@@ -185,7 +185,7 @@ void test_paths() {
     CHECK(!taco::has_uri_scheme("/tmp/x.zip"));
     CHECK(!taco::has_uri_scheme("1ab://x"));
 
-#ifdef _WIN32
+#if defined(_WIN32) && !defined(__GLIBCXX__)
     CHECK(taco::long_path(taco::local_path("C:/a/../b/c.parquet")).native() == L"\\\\?\\C:\\b\\c.parquet");
     CHECK(taco::long_path(taco::local_path("//server/share/a")).native() == L"\\\\?\\UNC\\server\\share\\a");
     CHECK(taco::long_path(L"\\\\.\\pipe\\x").native() == L"\\\\.\\pipe\\x");

@@ -72,7 +72,8 @@ std::string utf8_path(const std::filesystem::path& path) {
 }
 
 std::filesystem::path long_path(const std::filesystem::path& path) {
-#ifdef _WIN32
+// libstdc++, which R uses on Windows, cannot list or stat \\?\ paths.
+#if defined(_WIN32) && !defined(__GLIBCXX__)
     if (path.empty() || path.native().starts_with(extended_prefix))
         return path;
     std::error_code error;
