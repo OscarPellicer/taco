@@ -190,8 +190,8 @@ function parseIndex(bytes, archiveSize) {
     if (size === 0) {
       fail("INVALID_OFFSET", `priority entry ${JSON.stringify(names[index])} is empty`);
     }
-    if (!Number.isSafeInteger(end) || end > archiveSize) {
-      fail("INVALID_OFFSET", `priority entry ${JSON.stringify(names[index])} exceeds the archive`);
+    if (offsets[index] < LFH_SIZE || !Number.isSafeInteger(end) || end > archiveSize) {
+      fail("INVALID_OFFSET", `priority entry ${JSON.stringify(names[index])} has a range outside the archive`);
     }
     sizes[index] = size;
     cursor += 8;

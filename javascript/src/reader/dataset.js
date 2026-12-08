@@ -1,13 +1,14 @@
 import { rumiFileField } from "../contract/rumi.js";
 import { matchLeaf } from "../contract/structure.js";
 import { TacoAsset } from "../container/asset.js";
-import { TacoParquet, READER_COLUMNS } from "../container/parquet.js";
+import { TacoParquet } from "../container/parquet.js";
 import {
   basename,
   contractPath,
   legacyLevel,
   parentLevel,
   pathLevel,
+  relativePath,
   SAMPLE_LEVEL,
   SAMPLES_LEVEL,
 } from "../container/paths.js";
@@ -200,6 +201,13 @@ export class Dataset {
       }
     }
     const rows = await this.readLevel(SAMPLES_LEVEL, options);
+    // A sample ID must match its row position.
+    const first = options.rowStart ?? 0;
+    for (const [offset, row] of rows.entries()) {
+      if (safeInteger(row[ID_CURRENT], ID_CURRENT) !== first + offset) {
+        fail("INVALID_METADATA", `${SAMPLES_LEVEL} row ${first + offset} has ${ID_CURRENT} ${row[ID_CURRENT]}`);
+      }
+    }
     if (this.container !== "tacocat" || idx === null) return rows;
     return rows.filter((row) => {
       const id = safeInteger(row[ID_CURRENT], ID_CURRENT);
@@ -241,9 +249,13 @@ export class Dataset {
     // missing optional files and gives variable leaves an empty-list default.
     const columns = new Map(leaves.map((leaf) => [leaf, this.#wideColumns(leaf)]));
     const outputs = new Map();
+    const declared = Object.keys(this.contract.metadata[SAMPLES_LEVEL] ?? {});
     for (const sample of samples) {
       const output = this.#sampleIdentity(sample);
-      copyUserMetadata(output, sample);
+      for (const name of declared) {
+        const stored = storedName(sample, name, SAMPLES_LEVEL);
+        output[stored] = sample[stored];
+      }
       for (const leaf of leaves) {
         const names = /** @type {WideColumns} */ (columns.get(leaf));
         for (const name of [names.location, ...names.rumi.map((column) => column.name)]) {
@@ -254,7 +266,7 @@ export class Dataset {
     }
     if (!location || samples.length === 0) return [...outputs.values()];
 
-    const files = await this.#fileNodes(samples, leaves, true);
+    const files = await this.#fileNodes(samples, leaves, true, true);
     // Variable leaves are collected with their numeric index and sorted only
     // after the hierarchy has been walked.
     /** @type {Map<string, Map<TacoLeaf, Array<{ index: number, location: string, row: Row }>>>} */
@@ -324,28 +336,54 @@ export class Dataset {
    * @param {boolean} location
    */
   async #longRows(samples, leaves, location) {
-    const files = await this.#fileNodes(samples, leaves, false);
+    const files = await this.#fileNodes(samples, leaves, false, location);
+    const fields = this.#longFields();
     return files.map((node) => {
       const output = this.#sampleIdentity(node.sample.row);
       output.path = contractPath(requirePath(node.row));
       output["taco:location"] = location ? this.#source.location(node.row) : null;
+      for (const name of fields.values()) output[name] = null;
+      /** @type {Set<string>} */
+      const assigned = new Set();
       /** @type {Node | null} */
       let current = node;
       while (current) {
-        copyUserMetadata(output, current.row, true);
+        for (const name of Object.keys(this.contract.metadata[current.level] ?? {})) {
+          const field = /** @type {string} */ (fields.get(name.toLowerCase()));
+          if (assigned.has(field)) continue;
+          assigned.add(field);
+          output[field] = current.row[storedName(current.row, name, current.level)];
+        }
         current = current.parent;
       }
       return output;
     });
   }
 
+  /** Declared fields in native long-row order, keyed without case. */
+  #longFields() {
+    const levels = [...this.levels].sort((left, right) => (
+      left.split("/").length - right.split("/").length || (left < right ? -1 : left > right ? 1 : 0)
+    ));
+    /** @type {Map<string, string>} */
+    const spelling = new Map();
+    for (const level of levels.reverse()) {
+      for (const name of Object.keys(this.contract.metadata[level] ?? {})) {
+        if (!spelling.has(name.toLowerCase())) spelling.set(name.toLowerCase(), name);
+      }
+    }
+    const names = [...spelling.values()].sort((left, right) => (left < right ? -1 : left > right ? 1 : 0));
+    return new Map(names.map((name) => [name.toLowerCase(), name]));
+  }
+
   /**
    * @param {Row[]} samples
    * @param {TacoLeaf[]} leaves
    * @param {boolean} identityOnly
+   * @param {boolean} location
    * @returns {Promise<Node[]>}
    */
-  async #fileNodes(samples, leaves, identityOnly) {
+  async #fileNodes(samples, leaves, identityOnly, location) {
     // Reconstruct the metadata tree level by level. Each read is restricted to
     // known parent ids, so unrelated Parquet rows are never decoded.
     /** @type {Map<string, Map<string, Node>>} */
@@ -391,7 +429,11 @@ export class Dataset {
         if (!parentNode) continue;
         /** @type {Node} */
         const node = { row, level, parent: parentNode, sample: parentNode.sample };
-        currentNodes.set(this.#identity(row), node);
+        const identity = this.#identity(row);
+        if (currentNodes.has(identity)) {
+          fail("INVALID_METADATA", `${level} repeats ${ID_CURRENT} ${identity}`);
+        }
+        currentNodes.set(identity, node);
         const siblings = children.get(parentNode);
         if (siblings) siblings.push(node);
         else children.set(parentNode, [node]);
@@ -406,6 +448,8 @@ export class Dataset {
     const visit = (parent) => {
       for (const node of children.get(parent) ?? []) {
         const path = requirePath(node.row);
+        // Check FOLDER paths before filtering leaves.
+        if (location && this.container === "folder") relativePath(path, `FOLDER ${ID_PATH} ${JSON.stringify(path)}`);
         if (directFolders.get(node.level)?.has(basename(path))) visit(node);
         else if (leaves.some((leaf) => matchLeaf(leaf, contractPath(path)) !== null)) files.push(node);
       }
@@ -460,12 +504,19 @@ function normalizeIdx(value) {
   return /** @type {[number, number]} */ (value);
 }
 
-/** @param {Row} output @param {Row} input @param {boolean} [keepNearest] */
-function copyUserMetadata(output, input, keepNearest = false) {
-  for (const [name, value] of Object.entries(input)) {
-    if (name.startsWith("internal:") || READER_COLUMNS.has(name)) continue;
-    if (!keepNearest || !(name in output)) output[name] = value;
-  }
+/**
+ * The stored column of a declared field, matched without case as SQL does.
+ *
+ * @param {Row} row
+ * @param {string} name
+ * @param {string} level
+ */
+function storedName(row, name, level) {
+  if (Object.hasOwn(row, name)) return name;
+  const lowered = name.toLowerCase();
+  const stored = Object.keys(row).find((key) => key.toLowerCase() === lowered);
+  if (stored === undefined) fail("INVALID_METADATA", `${level} has no column for declared field ${JSON.stringify(name)}`);
+  return stored;
 }
 
 /** @param {Row} row */

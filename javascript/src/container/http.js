@@ -1,5 +1,7 @@
 import { fail } from "../errors.js";
 
+const PREALLOCATE_LIMIT = 64 * 1024 * 1024;
+
 /** @typedef {typeof globalThis.fetch} FetchFunction */
 /** @typedef {(progress: {loaded: number, total: number}) => void} ProgressCallback */
 
@@ -100,14 +102,18 @@ export class HttpClient {
 
   /**
    * @param {string} url
+   * @param {number} [maxBytes] Stop reading a longer body.
    * @returns {Promise<Uint8Array>}
    */
-  async get(url) {
+  async get(url, maxBytes) {
     const response = await this.getResponse(url);
     if (!response.ok) {
       fail("HTTP_ERROR", `HTTP ${response.status} ${response.statusText} for ${url}`);
     }
-    return new Uint8Array(await response.arrayBuffer());
+    if (maxBytes === undefined) return new Uint8Array(await response.arrayBuffer());
+    const bytes = await readResponseBytes(response, undefined, undefined, maxBytes);
+    if (bytes.length > maxBytes) fail("FULL_RESPONSE_TOO_LARGE", `HTTP response exceeds ${maxBytes} bytes`);
+    return bytes;
   }
 
   /**
@@ -359,7 +365,8 @@ async function readResponseBytes(response, expected, onProgress, maxBytes = unde
   }
 
   const reader = response.body.getReader();
-  const output = expected === undefined ? null : new Uint8Array(expected);
+  // A server can declare any Content-Length, so a large one is not allocated before its bytes arrive.
+  const output = expected === undefined || expected > PREALLOCATE_LIMIT ? null : new Uint8Array(expected);
   const chunks = [];
   let loaded = 0;
   let lastUpdate = Date.now();
@@ -378,6 +385,10 @@ async function readResponseBytes(response, expected, onProgress, maxBytes = unde
       }
       output.set(value, loaded);
     } else {
+      if (expected !== undefined && loaded + value.byteLength > expected) {
+        await reader.cancel();
+        throw new Error("HTTP response exceeds its declared Content-Length");
+      }
       chunks.push(value);
     }
     loaded += value.byteLength;
