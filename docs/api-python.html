@@ -165,7 +165,7 @@ peaks.slice(0, 1).to_pylist()</code></pre>
  'internal:size', 'rumi:header', 'rumi:minimum', 'rumi:maximum', 'rumi:mean', 'rumi:stddev',
  'rumi:p2', 'rumi:p98']</code></pre>
       <p>Queries run as <code>SELECT * FROM (query)</code> under a <code>WITH</code> defining the relations, so each query must be one statement. DuckDB error line numbers include that wrapper; query failures raise DuckDB exceptions, not <code>TacoError</code> (<a href="#errors">Errors</a>).</p>
-      <p>Each thread keeps a DuckDB connection with <code>TimeZone=UTC</code>; <code>read</code> shares it. A forked process, such as a Linux PyTorch <code>DataLoader</code> worker, opens its own connection.</p>
+      <p>Each thread keeps a DuckDB connection set to UTC; <code>read</code> shares it. Forked workers open their own connection. After the parent has read, a forked child must exit with <code>os._exit</code>, as <code>multiprocessing</code> and <code>DataLoader</code> workers do: DuckDB 1.5.5 can hang while closing inherited connections.</p>
 
       <h3 id="read_bytes">read_bytes</h3>
 <pre><code class="sig language-python">taco.read_bytes(location) -&gt; bytes

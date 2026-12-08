@@ -194,11 +194,12 @@ inspect(url, "profile")</code></pre>
       <table class="spec">
         <tr><th>uint64, int64</th><td>Double, exact up to 2<sup>53</sup>. This covers <code>taco:sample_index</code>, the <code>internal:</code> columns, <code>count(*)</code> and the items of a <code>list&lt;int64&gt;</code>.</td></tr>
         <tr><th>float, double</th><td>Double.</td></tr>
+        <tr><th>decimal128, decimal256</th><td>Double, so digits beyond about 15 significant ones are lost.</td></tr>
         <tr><th>string</th><td>Character. Each <code>::location</code> of a fixed file is one string.</td></tr>
-        <tr><th>timestamp[us, UTC]</th><td><code>POSIXct</code> with <code>tzone</code> <code>"UTC"</code>.</td></tr>
+        <tr><th>timestamp[us, UTC]</th><td><code>POSIXct</code> with <code>tzone</code> <code>"UTC"</code>. A timestamp without a time zone also comes back as <code>POSIXct</code> in UTC.</td></tr>
         <tr><th>binary</th><td>A list of raw vectors, with <code>NULL</code> for a null value: a WKB geometry, a Rumi header.</td></tr>
         <tr><th>list&lt;T&gt;</th><td>A list of vectors. A sequence such as <code>extra*[1,3].png</code> gives <code>extra::location</code>, a list of character vectors of one to three paths.</td></tr>
-        <tr><th>struct</th><td>A data frame column, so <code>row[["spatial:centroid"]]$lon</code>.</td></tr>
+        <tr><th>struct</th><td>A data frame column, so <code>row[["spatial:centroid"]]$lon</code>. A null struct and a struct whose fields are all null both read as a row of <code>NA</code>.</td></tr>
       </table>
 <pre><code class="language-r">row &lt;- sql(dataset, "SELECT * FROM dataset WHERE id = 'MT10km_0137D_0827L'")
 row[["taco:sample_index"]]

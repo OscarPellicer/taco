@@ -8,38 +8,64 @@ JavaScript reader are documented here. The format follows
 
 ### Added
 
-- Labels 1.3.0 adds an optional boolean `nodata` to a class. It marks a code
-  that carries no ground truth, such as unlabelled pixels, areas outside the
-  survey or padding, so a reader need not guess it from the class name.
-  `Label("unlabeled", nodata=True)` writes `{"name": "unlabeled", "nodata": true}`.
-- Labels 1.3.0 adds `labels:legends` to identify the published legend behind a
-  labelled file or column. A legend has a name, with an optional version and
-  URL. Declare one only when the stored codes retain their original values.
-  Datasets that declare labels 1.2.0 or older still validate under the version
-  they declare.
+- Labels 1.3.0 adds `nodata` for codes without ground truth and
+  `labels:legends` for their source legend. Older declarations remain valid.
 
 ### Changed
 
-- Instrument 1.1.0 adds radar bands. Sentinel-1 uses polarization names such as
-  `VV` and `VH`; each band records its `polarization` and `center_frequency`
-  (GHz), with optional `bandwidth` (MHz). Spectral bands use `center_wavelength`
-  and `bandwidth` (nm). A custom band needs either `center_wavelength` and
-  `bandwidth`, or `center_frequency` and `polarization`. Datasets declaring
-  Instrument 1.0.0 still validate and export as 1.0.0.
-- The bundled AEOI catalogue now comes from commit 320cc510d696. It adds
-  Sentinel-1A through 1D, EnMAP and both PRISMA cameras, and updates band
-  metadata for EMIT and WorldView-4. AEOI kept its 0.4.0 version, so new
-  `instrument:catalogue` records include the full source commit and a URL
-  pinned to it.
-- AEOI has no band definitions for `HYC_PRISMA` or `SEQUOIA_RGB_PARROT`. To use
-  either ID, supply its record in `Instrument(instruments=...)`. Without one,
-  `Instrument` reports that AEOI has no bands for it.
-- The core now builds with Karu 0.6.2, up from 0.6.1.
+- Instrument 1.1.0 supports radar bands alongside spectral bands. Datasets
+  declaring 1.0.0 still validate and export under that version.
+- The bundled AEOI catalogue is pinned to commit 320cc510d696. It adds
+  Sentinel-1A through 1D, EnMAP and PRISMA identifiers; entries without bands
+  require a supplied instrument record.
+- The core builds with Karu 0.6.2.
 
 ### Fixed
 
-- Windows FOLDER reads now handle metadata level paths longer than 260
-  characters, including a level file for a 247-byte folder name.
+- The core loads metadata paths longer than 260 characters on Windows in
+  FOLDER datasets, local ZIPs and the cache.
+- ZIP and TACOCAT reads reject payload ranges that are not integers, are null
+  or have size 0.
+- `taco_fetch` processes ranges in batches and rejects totals above
+  `2^64 - 1` bytes.
+- `TACO_CACHE_REFRESH=0` no longer forces a refresh; `TACO_CACHE_SIZE=-1` is
+  rejected.
+- `taco.read_bytes(None)` raises `TypeError`.
+- The JavaScript reader rejects inconsistent sample IDs, repeated child IDs
+  and non-normalized FOLDER paths.
+- JavaScript wide and long reads use declared metadata fields. Long rows
+  include nulls for fields absent at a file's level.
+- JavaScript rejects duplicate collection keys, collections over 64 MiB and
+  invalid CoZIP priority offsets. HTTP reads no longer preallocate an
+  untrusted `Content-Length`.
+- The writer rejects decimals above precision 38, nullable fixed-size tuples
+  and date or time types that Parquet changes on write.
+- Collection metadata is checked against native JSON limits when built.
+- Partitioned ZIP overwrites refuse catalogs that list parts the new build
+  would leave behind.
+- Partition labels are shortened for CoZIP's temporary filenames. Output names
+  that leave too little room fail early.
+- `consolidate(overwrite=True)` refuses a target that holds a partition or is
+  not a TACOCAT catalog.
+- FOLDER append rejects changes to `labels:*` and `instrument:files` that
+  would reinterpret stored codes or bands.
+- New structure names reject Windows device names. Stored contracts still
+  open, and `validate` reports such names.
+- The core rejects structure entries that differ only in case or whose
+  variable sequences can produce the same file name.
+- R opens non-ASCII local paths under a C locale.
+- R and Julia `inspect(source, "profile")` accept CoZIP archives without a
+  TACO dataset.
+- Julia deep copies share the native dataset handle safely. Open datasets
+  refuse serialization.
+- Native wide reads use declared `samples` fields, so undeclared columns cannot
+  shadow generated locations. Field names containing `::` or NUL are refused.
+- Native long reads preserve sample indices across source lists when `files`
+  filters rows. Native readers reject `idx` together with `level`.
+- `validate` reports TACOCAT partitions without sample counts.
+- MajorTOM builds grid rows on demand and rejects cell sizes below 1 km.
+- `tools/sync_r_core.py` checks for a populated Karu checkout before replacing
+  the vendored sources.
 
 ## 0.17.0 - 2026-12-06
 

@@ -247,7 +247,7 @@ console.log(high.length, top);</code></pre>
       <ul class="list">
         <li><code>taco:sample_index</code> is a Number. The reader converts it and fails with <code>UNSAFE_INTEGER</code> above 2<sup>53</sup> - 1.</li>
         <li>Other 64-bit integers are BigInt, inside lists too: <code>internal:offset</code> is <code>224n</code> and <code>spatial:proj_shape</code> is <code>[352n, 352n]</code>. Arithmetic that mixes BigInt and Number throws <code>TypeError</code>.</li>
-        <li>Floats and doubles are Numbers, and strings are strings. Binary values are <code>Uint8Array</code>, such as the 37 bytes of <code>dem.rumi::header</code>. Structs are objects, such as <code>spatial:centroid</code>, <code>{ lon, lat }</code>, and lists are arrays.</li>
+        <li>Decimals are Numbers, so a <code>decimal128</code> or <code>decimal256</code> loses digits beyond about 15 significant ones. Floats and doubles are Numbers, and strings are strings. Binary values are <code>Uint8Array</code>, such as the 37 bytes of <code>dem.rumi::header</code>. Structs are objects, such as <code>spatial:centroid</code>, <code>{ lon, lat }</code>, and lists are arrays.</li>
         <li>A null value is <code>null</code>, but a null list can come back as <code>undefined</code>, as <code>spatial:bbox</code> does in Core-DEM.</li>
         <li>A location in a ZIP or TACOCAT is <code>/vsisubfile/{offset}_{size},/vsicurl/{url}</code>. In a FOLDER it is <code>/vsicurl/</code> followed by the file's URL under <code>DATA/</code>, with each path component percent-encoded.</li>
       </ul>
