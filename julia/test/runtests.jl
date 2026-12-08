@@ -135,9 +135,20 @@ const NESTED_FIXTURE = joinpath(@__DIR__, "data", "taco_nested.zip")
         @test Taco.inspect(FIXTURE, "levels") == ["samples", "sample"]
         @test Taco.inspect(FIXTURE, "collection")["id"] == "taco-fixture"
         @test Taco.inspect(FIXTURE, "profile") == "taco"
+        @test Taco.inspect(joinpath(@__DIR__, "data", "flat.zip"), "profile") == "flat"
         @test Taco.inspect(FIXTURE, "contract") isa DataFrame
         @test occursin("read_parquet", Taco.inspect(FIXTURE, "native_sql"))
         @test_throws "must be one of" Taco.inspect(FIXTURE, "unknown")
+    end
+
+    @testset "copies share the native handle" begin
+        dataset = Taco.open_dataset(FIXTURE)
+        copied = deepcopy(dataset)
+        @test copied._opened[1] === dataset._opened[1]
+        dataset = nothing
+        GC.gc(true)
+        @test size(Taco.read(copied), 1) == 3
+        @test_throws "cannot be serialized" Taco.Serialization.serialize(IOBuffer(), copied)
     end
 
     @testset "paths and partitions" begin

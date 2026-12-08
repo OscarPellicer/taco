@@ -67,7 +67,8 @@ std::string environment(const char* name) {
 }
 
 bool refreshing() {
-    return !environment("TACO_CACHE_REFRESH").empty();
+    const std::string value = environment("TACO_CACHE_REFRESH");
+    return !value.empty() && value != "0";
 }
 
 std::uint64_t cache_size_cap() {
@@ -76,7 +77,8 @@ std::uint64_t cache_size_cap() {
         return default_cache_size;
     char* end = nullptr;
     const auto parsed = std::strtoull(value.c_str(), &end, 10);
-    if (end == value.c_str() || *end != '\0')
+    // strtoull takes "-1" as the largest value, which would lift the cap.
+    if (value.front() < '0' || value.front() > '9' || *end != '\0')
         fail(std::string("TACO_CACHE_SIZE must be a number of bytes, got ") + value);
     return parsed;
 }

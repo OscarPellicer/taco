@@ -560,6 +560,11 @@ void test_sql() {
                      o.has_files = true;
                  }),
                  "files does not apply when level is set");
+    CHECK_THROWS(error([](auto& o) {
+                     o.level = "samples";
+                     o.idx = "1";
+                 }),
+                 "idx does not apply when level is set");
 
     const auto folder = taco::open_dataset(data("taco_folder"), cache);
     CHECK(contains(taco::build_sql(folder, taco::ReadOptions{}), taco::sql_literal(data("taco_folder") + "/DATA/")));
@@ -913,12 +918,47 @@ void test_level_names() {
     const fs::path cased = root / "cased";
     write_folder(cased, dataset_files({"A/x.tif", "a/y.tif"}, {"samples", "sample", "sample/A", "sample/a"}));
     CHECK_THROWS(taco::open_dataset(cased.generic_string(), cache),
-                 "levels 'sample/A' and 'sample/a' would share the Parquet file sample/a.parquet");
+                 "entries 'A' and 'a' under the sample root differ only in case");
     const fs::path shared_archive = root / "shared.zip";
     Files colliding = dataset_files({"A/x.tif"}, {"samples", "sample", "sample/A"});
     colliding[0].second = collection_json({"A/x.tif", "a/y.tif"}, {"samples", "sample", "sample/A", "sample/a"});
     std::ofstream(shared_archive, std::ios::binary) << cozip_archive(colliding);
-    CHECK_THROWS(taco::open_dataset(shared_archive.generic_string(), cache), "would share the Parquet file");
+    CHECK_THROWS(taco::open_dataset(shared_archive.generic_string(), cache), "differ only in case");
+
+    // Entries of a folder have distinct identifiers ignoring case, and no
+    // sequence produces another entry's name (SPEC 5.2).
+    const std::vector<std::pair<Strings, std::string>> ambiguous = {
+        {{"a*[0,2].tif", "a*[0,2].png"}, "two entries named 'a' under the sample root"},
+        {{"A.tif", "a.tif"}, "entries 'A.tif' and 'a.tif' under the sample root differ only in case"},
+        {{"d/img*[0,3].tif", "d/img1.tif"}, "sequence 'd/img*[0,3].tif' produces 'img1.tif', another entry under d"},
+        {{"IMG1.TIF", "img*[0,3].tif"}, "produces 'IMG1.TIF'"},
+        {{"img0/x.tif", "img*[1,3]"}, "produces 'img0'"},
+        {{"a*[1,3]1.tif", "a1*[1,3].tif"}, "sequences 'a*[1,3]1.tif' and 'a1*[1,3].tif' produce the same name"},
+        {{"x*[1,20].tif", "x1*[1,10].TIF"}, "produce the same name"},
+        {{"x.tif", "x.tif"}, "declares 'x.tif' twice"},
+    };
+    for (std::size_t i = 0; i < ambiguous.size(); ++i) {
+        const auto& [structure, reason] = ambiguous[i];
+        const fs::path folder = root / ("ambiguous" + std::to_string(i));
+        Strings levels = {"samples", "sample"};
+        for (const auto& leaf : structure) {
+            if (const auto slash = leaf.find('/'); slash != std::string::npos)
+                levels.push_back("sample/" + leaf.substr(0, slash));
+        }
+        levels.erase(std::unique(levels.begin(), levels.end()), levels.end());
+        write_folder(folder, dataset_files(structure, levels));
+        CHECK_THROWS(taco::open_dataset(folder.generic_string(), cache), reason);
+    }
+    // img10.tif is above img*[1,3].tif, and only a*[1,10]5.tif ends in 5.
+    for (const Strings& structure : {Strings{"img*[1,3].tif", "img10.tif"}, Strings{"a*[1,10]5.tif", "a1*[1,3].tif"},
+                                     Strings{"img*[1,3].tif", "mask*[1,3].tif", "imgs/x.tif"}}) {
+        const fs::path folder = root / ("distinct" + std::to_string(fs::hash_value(structure[1])));
+        Strings levels = {"samples", "sample"};
+        if (structure.size() > 2)
+            levels.push_back("sample/imgs");
+        write_folder(folder, dataset_files(structure, levels));
+        CHECK(taco::open_dataset(folder.generic_string(), cache).contract.structure == structure);
+    }
 
     // The table of folder x is x.parquet, so no folder may end in .parquet.
     for (const char* leaf : {"x.parquet/y.tif", "a/X.PARQUET/y.tif", "a/.parquet/y.tif"}) {
@@ -1477,6 +1517,21 @@ void test_collection_json() {
         for (const auto& source : {folder.generic_string(), "file://" + folder.generic_string()})
             CHECK_THROWS(taco::open_dataset(source, cache), "COLLECTION.json is not valid JSON " + invalid[i].second);
     }
+
+    // A field name becomes a quoted SQL identifier, and :: marks generated columns.
+    const std::vector<std::pair<std::string, std::string>> fields = {
+        {R"("a:b\u0000c")", "a field of metadata level 'samples' contains NUL"},
+        {R"("x.tif::location")", "field 'x.tif::location' contains '::'"},
+    };
+    for (std::size_t i = 0; i < fields.size(); ++i) {
+        const fs::path folder = root / ("field" + std::to_string(i));
+        write_folder(folder, dataset_files({"x.tif"}, {"samples", "sample"}));
+        std::string text = valid;
+        const std::string level = "\"samples\": {";
+        text.replace(text.find(level + "}"), level.size() + 1, level + fields[i].first + ": {\"type\": \"string\"}}");
+        write_file(folder / "COLLECTION.json", text);
+        CHECK_THROWS(taco::open_dataset(folder.generic_string(), cache), fields[i].second);
+    }
 }
 
 #ifndef _WIN32
@@ -1846,6 +1901,10 @@ void test_fetch() {
     CHECK(read_file(out / "piece.bin") == "PK\x03\x04");
 
     CHECK_THROWS(taco::fetch_files({taco::Fetch{archive, index.file_size + 1, 0, target("x")}}), "past the end");
+    // Two lengths of 2^63 would wrap a plain sum to 0.
+    const std::uint64_t half = std::uint64_t{1} << 63;
+    CHECK_THROWS(taco::fetch_files({taco::Fetch{archive, 0, half, target("w1")}, taco::Fetch{archive, 0, half, target("w2")}}),
+                 "more than 2^64 bytes");
     CHECK_THROWS(taco::fetch_files({taco::Fetch{data("does_not_exist.zip"), 0, 4, target("y")}}), "could not");
     CHECK_THROWS(taco::fetch_files({taco::Fetch{archive, 0, 4, target("")}}), "could not write");
 

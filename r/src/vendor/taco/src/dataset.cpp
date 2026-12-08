@@ -16,6 +16,7 @@
 #include <exception>
 #include <filesystem>
 #include <fstream>
+#include <map>
 #include <mutex>
 #include <new>
 #include <optional>
@@ -150,6 +151,184 @@ void validate_structure_leaf(const std::string& declaration, bool legacy, const 
         fail("COLLECTION.json: variable leaf '" + declaration + "' must allow at least one file: " + source);
     if (minimum > maximum)
         fail("COLLECTION.json: variable leaf '" + declaration + "' has min > max: " + source);
+}
+
+std::string lowercase(std::string_view text) {
+    std::string out(text);
+    for (char& c : out) {
+        if (c >= 'A' && c <= 'Z')
+            c = static_cast<char>(c - 'A' + 'a');
+    }
+    return out;
+}
+
+// A variable sequence with its prefix and suffix in lower case.
+struct Sequence {
+    std::string declaration;
+    std::string prefix;
+    std::string suffix;
+    std::uint64_t maximum = 0;
+};
+
+bool sequence_produces(const Sequence& sequence, std::string_view name) {
+    if (name.size() <= sequence.prefix.size() + sequence.suffix.size() || !name.starts_with(sequence.prefix) ||
+        !name.ends_with(sequence.suffix))
+        return false;
+    const auto digits =
+        name.substr(sequence.prefix.size(), name.size() - sequence.prefix.size() - sequence.suffix.size());
+    if (digits.find_first_not_of("0123456789") != std::string_view::npos || (digits.size() > 1 && digits[0] == '0'))
+        return false;
+    std::uint64_t index = 0;
+    const auto [end, error] = std::from_chars(digits.data(), digits.data() + digits.size(), index);
+    return error == std::errc() && end == digits.data() + digits.size() && index < sequence.maximum;
+}
+
+// Find a shared name by checking each possible digit width.
+bool sequences_overlap(const Sequence& first, const Sequence& second) {
+    struct Side {
+        const Sequence& sequence;
+        std::string limit;
+        std::size_t width = 0;
+
+        // The digit position of the index at position, or npos for a fixed character.
+        [[nodiscard]] std::size_t digit(std::size_t position) const {
+            const auto prefix = sequence.prefix.size();
+            return position >= prefix && position < prefix + width ? position - prefix : std::string::npos;
+        }
+        [[nodiscard]] char character(std::size_t position) const {
+            const auto prefix = sequence.prefix.size();
+            return position < prefix ? sequence.prefix[position] : sequence.suffix[position - prefix - width];
+        }
+    };
+    Side sides[2] = {{first, std::to_string(first.maximum - 1), 0}, {second, std::to_string(second.maximum - 1), 0}};
+    const auto fixed = [](const Side& side) { return side.sequence.prefix.size() + side.sequence.suffix.size(); };
+
+    const auto shortest = std::max(fixed(sides[0]), fixed(sides[1])) + 1;
+    const auto longest = std::min(fixed(sides[0]) + sides[0].limit.size(), fixed(sides[1]) + sides[1].limit.size());
+    for (auto length = shortest; length <= longest; ++length) {
+        sides[0].width = length - fixed(sides[0]);
+        sides[1].width = length - fixed(sides[1]);
+        if (sides[0].width > sides[0].limit.size() || sides[1].width > sides[1].limit.size())
+            continue;
+        // Each state tracks whether its indices still match their upper bounds.
+        unsigned states = 1U << ((sides[0].width == sides[0].limit.size() ? 2U : 0U) +
+                                 (sides[1].width == sides[1].limit.size() ? 1U : 0U));
+        for (std::size_t position = 0; position < length && states; ++position) {
+            std::string choices;
+            const std::size_t digits[2] = {sides[0].digit(position), sides[1].digit(position)};
+            if (digits[0] == std::string::npos && digits[1] == std::string::npos) {
+                if (sides[0].character(position) == sides[1].character(position))
+                    choices = sides[0].character(position);
+            } else if (digits[0] == std::string::npos || digits[1] == std::string::npos) {
+                const char fixed_char = sides[digits[0] == std::string::npos ? 0 : 1].character(position);
+                if (fixed_char >= '0' && fixed_char <= '9')
+                    choices = fixed_char;
+            } else {
+                choices = "0123456789";
+            }
+            for (std::size_t side = 0; side < 2; ++side) {
+                if (digits[side] == 0 && sides[side].width > 1)
+                    std::erase(choices, '0');
+            }
+
+            unsigned next = 0;
+            for (unsigned state = 0; state < 4; ++state) {
+                if (!(states & (1U << state)))
+                    continue;
+                for (const char value : choices) {
+                    bool tight[2] = {(state & 2U) != 0, (state & 1U) != 0};
+                    bool allowed = true;
+                    for (std::size_t side = 0; side < 2 && allowed; ++side) {
+                        if (digits[side] == std::string::npos || !tight[side])
+                            continue;
+                        const char limit = sides[side].limit[digits[side]];
+                        allowed = value <= limit;
+                        tight[side] = value == limit;
+                    }
+                    if (allowed)
+                        next |= 1U << ((tight[0] ? 2U : 0U) + (tight[1] ? 1U : 0U));
+                }
+            }
+            states = next;
+        }
+        if (states)
+            return true;
+    }
+    return false;
+}
+
+// Enforce sibling name uniqueness (SPEC 5.2).
+void validate_structure_tree(const std::vector<std::string>& structure, const std::string& source) {
+    struct Entries {
+        std::vector<std::string> identifiers;
+        std::set<std::string> folders;
+        // Folder and fixed file names, which no sequence may produce.
+        std::vector<std::string> names;
+        std::vector<Sequence> sequences;
+    };
+    std::map<std::string, Entries> tree;
+    const auto where = [](const std::string& folder) {
+        return folder.empty() ? std::string("the sample root") : folder;
+    };
+    const auto add = [&](const std::string& folder, const std::string& identifier) {
+        auto& identifiers = tree[folder].identifiers;
+        for (const auto& other : identifiers) {
+            if (other == identifier)
+                fail("COLLECTION.json: taco:structure has two entries named '" + identifier + "' under " +
+                     where(folder) + ": " + source);
+            if (lowercase(other) == lowercase(identifier))
+                fail("COLLECTION.json: taco:structure entries '" + other + "' and '" + identifier + "' under " +
+                     where(folder) + " differ only in case: " + source);
+        }
+        identifiers.push_back(identifier);
+    };
+
+    std::set<std::string> declarations;
+    for (const auto& declaration : structure) {
+        if (!declarations.insert(declaration).second)
+            fail("COLLECTION.json: taco:structure declares '" + declaration + "' twice: " + source);
+        std::string parent;
+        std::size_t start = 0;
+        for (std::size_t slash; (slash = declaration.find('/', start)) != std::string::npos; start = slash + 1) {
+            const auto folder = declaration.substr(start, slash - start);
+            if (tree[parent].folders.insert(folder).second) {
+                add(parent, folder);
+                tree[parent].names.push_back(folder);
+            }
+            parent = declaration.substr(0, slash);
+        }
+        const auto name = declaration.substr(start);
+        const auto star = name.find('*');
+        if (star == std::string::npos) {
+            add(parent, name);
+            tree[parent].names.push_back(name);
+            continue;
+        }
+        add(parent, name.substr(0, star));
+        const auto comma = name.find(',', star);
+        const auto close = name.find(']', comma);
+        Sequence sequence{declaration, lowercase(name.substr(0, star)), lowercase(name.substr(close + 1)), 0};
+        if (std::from_chars(name.data() + comma + 1, name.data() + close, sequence.maximum).ec != std::errc())
+            fail("COLLECTION.json: malformed variable leaf '" + declaration + "': " + source);
+        tree[parent].sequences.push_back(std::move(sequence));
+    }
+
+    for (const auto& [folder, entries] : tree) {
+        for (std::size_t i = 0; i < entries.sequences.size(); ++i) {
+            const auto& sequence = entries.sequences[i];
+            for (const auto& name : entries.names) {
+                if (sequence_produces(sequence, lowercase(name)))
+                    fail("COLLECTION.json: taco:structure sequence '" + sequence.declaration + "' produces '" + name +
+                         "', another entry under " + where(folder) + ": " + source);
+            }
+            for (std::size_t j = i + 1; j < entries.sequences.size(); ++j) {
+                if (sequences_overlap(sequence, entries.sequences[j]))
+                    fail("COLLECTION.json: taco:structure sequences '" + sequence.declaration + "' and '" +
+                         entries.sequences[j].declaration + "' produce the same name under " + where(folder) + ": " +
+                         source);
+            }
+        }
+    }
 }
 
 void sort_and_validate(std::vector<Level>& levels, const std::string& source) {
@@ -593,7 +772,10 @@ Dataset open_local_directory(const std::string& source) {
     dataset.container = folder ? Container::folder : Container::tacocat;
     dataset.location_base = folder ? directory : parent_path(directory);
 
-    if (fs::file_size(root / collection_name, error) > collection_limit)
+    const auto collection_size = fs::file_size(root / collection_name, error);
+    if (error)
+        throw Error(TACO_ERR_IO, "could not read the size of COLLECTION.json in " + directory + ": " + error.message());
+    if (collection_size > collection_limit)
         fail("COLLECTION.json is larger than 64 MiB, refusing to read it: " + directory);
     dataset.collection = read_local(root / collection_name);
     const fs::path parquet_directory = folder ? root / "METADATA" : root;
@@ -802,6 +984,7 @@ Contract read_contract(const std::string& collection, const std::string& source)
             validate_structure_folders(item.string, source);
         contract.structure.push_back(item.string);
     }
+    validate_structure_tree(contract.structure, source);
 
     // taco:metadata names the user columns of every level. The reader needs
     // them to resolve a field declared at two levels of the same branch.
@@ -820,6 +1003,12 @@ Contract read_contract(const std::string& collection, const std::string& source)
         }
         std::vector<std::string> names;
         for (const auto& member : value.members) {
+            // A NUL would end the quoted identifier early in the generated SQL.
+            if (member.first.find('\0') != std::string::npos)
+                fail("COLLECTION.json: a field of metadata level '" + level + "' contains NUL: " + source);
+            if (member.first.find("::") != std::string::npos)
+                fail("COLLECTION.json: field '" + member.first + "' contains '::', which marks generated columns: " +
+                     source);
             const auto suffix = rumi_file_suffix(member.first);
             if (member.first.starts_with("rumi:") && !suffix)
                 fail("COLLECTION.json: invalid Rumi field '" + member.first + "': " + source);

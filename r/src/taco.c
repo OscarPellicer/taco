@@ -11,10 +11,19 @@ static void core_error(void) {
     Rf_error("%s", taco_last_error());
 }
 
+// Under a C locale translation escapes native bytes as "<c3><b1>"; R's file functions pass them.
+static const char* core_text(SEXP value) {
+#ifndef _WIN32
+    if (Rf_getCharCE(value) == CE_NATIVE)
+        return CHAR(value);
+#endif
+    return Rf_translateCharUTF8(value);
+}
+
 static const char* scalar_string(SEXP value, const char* name) {
     if (!Rf_isString(value) || XLENGTH(value) != 1 || STRING_ELT(value, 0) == NA_STRING)
         Rf_error("`%s` must be a single string", name);
-    return Rf_translateCharUTF8(STRING_ELT(value, 0));
+    return core_text(STRING_ELT(value, 0));
 }
 
 static SEXP scalar_utf8(const char* text) {
@@ -101,7 +110,7 @@ SEXP taco_r_open_all(SEXP sources) {
     for (R_xlen_t i = 0; i < count; ++i) {
         if (STRING_ELT(sources, i) == NA_STRING)
             Rf_error("taco: `source` must not contain NA");
-        paths[i] = Rf_translateCharUTF8(STRING_ELT(sources, i));
+        paths[i] = core_text(STRING_ELT(sources, i));
     }
     // Install finalizers before receiving core handles.
     SEXP result = PROTECT(Rf_allocVector(VECSXP, count));
@@ -176,7 +185,7 @@ SEXP taco_r_sql(SEXP datasets, SEXP idx, SEXP level, SEXP pivoted, SEXP files, S
         R_xlen_t file_count = XLENGTH(files);
         const char** names = (const char**)R_alloc((size_t)file_count, sizeof(char*));
         for (R_xlen_t i = 0; i < file_count; ++i)
-            names[i] = Rf_translateCharUTF8(STRING_ELT(files, i));
+            names[i] = core_text(STRING_ELT(files, i));
         options.files = names;
         options.file_count = (size_t)file_count;
     }
@@ -210,7 +219,7 @@ SEXP taco_r_read_bytes(SEXP locations) {
     for (R_xlen_t i = 0; i < count; ++i) {
         if (STRING_ELT(locations, i) == NA_STRING)
             Rf_error("`location` must not contain NA");
-        values[i] = Rf_translateCharUTF8(STRING_ELT(locations, i));
+        values[i] = core_text(STRING_ELT(locations, i));
     }
     taco_bytes* bytes = NULL;
     if (taco_read_bytes(values, (size_t)count, &bytes) != TACO_OK)

@@ -1,5 +1,6 @@
 import JSON3
 import Libdl
+import Serialization
 using LazyArtifacts
 using ProgressMeter: Progress, ProgressUnknown, update!, finish!
 
@@ -201,6 +202,13 @@ function _adopt(handle::Ptr{Cvoid})
     close = _symbol(:taco_close)
     return finalizer(value -> ccall(close, Cvoid, (Ptr{Cvoid},), value.handle), NativeDataset(handle))
 end
+
+
+# A copied pointer would outlive the original's finalizer; the handle is read-only, so copies share it.
+Base.deepcopy_internal(dataset::NativeDataset, ::IdDict) = dataset
+
+Serialization.serialize(::Serialization.AbstractSerializer, ::NativeDataset) =
+    error("taco: an open dataset cannot be serialized; serialize its sources and open them again")
 
 
 function _open_native(source)
