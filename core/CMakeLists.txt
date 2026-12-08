@@ -45,6 +45,7 @@ add_subdirectory(${TACO_KARU_DIR} ${CMAKE_CURRENT_BINARY_DIR}/karu EXCLUDE_FROM_
 set(TACO_SOURCES
     src/cache.cpp
     src/capi.cpp
+    src/contract.cpp
     src/cozip_index.cpp
     src/dataset.cpp
     src/json.cpp

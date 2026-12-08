@@ -3,35 +3,16 @@
 // Resolves a TACO container and gathers what the SQL builder needs: local
 // copies of the metadata levels, the collection and its contract.
 
+#include "contract.hpp"
+
 #include <cstddef>
 #include <string>
 #include <string_view>
-#include <utility>
 #include <vector>
 
 namespace taco {
 
 enum class Container { zip, folder, tacocat };
-
-struct Contract {
-    struct FileScope {
-        std::string level;
-        std::string field;
-        std::vector<std::string> files;
-    };
-
-    std::vector<std::string> structure;
-    // A TACO 3.0.0 dataset: its levels carry 4.0.0 names but keep their
-    // 3.0.0 files (SPEC 1.2).
-    bool legacy = false;
-    // Every level with the user fields it declares, in COLLECTION.json order.
-    std::vector<std::pair<std::string, std::vector<std::string>>> fields;
-    std::vector<FileScope> file_scopes;
-
-    [[nodiscard]] const std::vector<std::string>* fields_of(std::string_view level) const;
-    [[nodiscard]] bool field_applies(std::string_view level, std::string_view field,
-                                     std::string_view declaration) const;
-};
 
 struct Dataset {
     std::string source;
