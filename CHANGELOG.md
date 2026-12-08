@@ -10,12 +10,10 @@ JavaScript reader are documented here. The format follows
 
 - Labels 1.3.0 adds `nodata` for codes without ground truth and
   `labels:legends` for their source legend. Older declarations remain valid.
-- The annotation extension, a proposal, says what a metadata column of
-  geometries holds in `annotation:columns`: boxes, oriented boxes, points or
-  polygons, their number layout (`xyxy`, `xywh`, `cxcywh`, `cxcywha`,
-  `xyxyxyxy`, `xy`), pixel or normalized coordinates, the file whose grid they
-  refer to, and the field holding their class codes. A rotated box declares
-  its angle convention (unit, direction, range) as the dataset released it.
+- Annotation 1.0.0, a proposal, says what a geometry column holds: boxes,
+  rotated boxes, points or polygons, their layout, pixel or normalized
+  coordinates, the file whose grid they use and the field with their class
+  codes. A rotated box declares its angle convention as released.
 
 ### Changed
 
@@ -25,7 +23,7 @@ JavaScript reader are documented here. The format follows
   Sentinel-1A through 1D, EnMAP and PRISMA identifiers; entries without bands
   require a supplied instrument record.
 - The core builds with Karu 0.6.2.
-- The `annotation` namespace now belongs to the annotation extension.
+- The `annotation` namespace belongs to the annotation extension.
 
 ### Fixed
 

@@ -19,12 +19,12 @@
   "taco:metadata": {
     "samples": {
       "objects:boxes": {
-        "type": "list<fixed_size_list<float?, 4>?>",
+        "type": "list<fixed_size_list<float?, 4>>",
         "nullable": false,
         "description": "Object boxes"
       },
       "objects:oriented": {
-        "type": "list<fixed_size_list<float?, 5>?>",
+        "type": "list<fixed_size_list<float?, 5>>",
         "nullable": false,
         "description": "Oriented object boxes"
       },
@@ -41,14 +41,12 @@
   ],
   "annotation:columns": {
     "objects:boxes": {
-      "type": "box",
       "format": "xyxy",
       "coordinates": "pixel",
       "file": "image.png",
       "classes": "objects:category"
     },
     "objects:oriented": {
-      "type": "oriented-box",
       "format": "cxcywha",
       "coordinates": "pixel",
       "file": "image.png",

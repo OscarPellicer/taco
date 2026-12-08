@@ -78,7 +78,7 @@
 <li><strong>Owner:</strong> Asterisk Labs</li>
 </ul>
 <p><a href="annotation/v1.0.0/schema.json">JSON Schema</a> · <a href="annotation/examples/COLLECTION.json">Example</a></p>
-<p>This extension says what a metadata column of geometries holds: boxes, oriented boxes, points or polygons, how their numbers are laid out, and the file whose pixels they refer to.</p>
+<p>This extension says what a metadata column of geometries holds: boxes, rotated boxes, points or polygons, how their numbers are laid out, and the file whose pixels they refer to.</p>
 <h2 class="part" id="collection-fields">Collection fields</h2>
 <table class="spec">
 <thead>
@@ -98,14 +98,12 @@
 </table>
 <pre><code class="language-json">&quot;annotation:columns&quot;: {
   &quot;objects:boxes&quot;: {
-    &quot;type&quot;: &quot;box&quot;,
     &quot;format&quot;: &quot;xyxy&quot;,
     &quot;coordinates&quot;: &quot;pixel&quot;,
     &quot;file&quot;: &quot;image.png&quot;,
     &quot;classes&quot;: &quot;objects:category&quot;
   },
   &quot;objects:oriented&quot;: {
-    &quot;type&quot;: &quot;oriented-box&quot;,
     &quot;format&quot;: &quot;cxcywha&quot;,
     &quot;angle&quot;: {&quot;unit&quot;: &quot;degrees&quot;, &quot;direction&quot;: &quot;clockwise&quot;, &quot;range&quot;: [-90, 90], &quot;convention&quot;: &quot;le90&quot;},
     &quot;coordinates&quot;: &quot;pixel&quot;,
@@ -123,12 +121,8 @@
 </thead>
 <tbody>
 <tr>
-<td><code>type</code></td>
-<td><code>box</code>, <code>oriented-box</code>, <code>point</code> or <code>polygon</code></td>
-</tr>
-<tr>
 <td><code>format</code></td>
-<td>The order of the numbers, from the table below</td>
+<td>What the geometry is and the order of its numbers, from the table below</td>
 </tr>
 <tr>
 <td><code>coordinates</code></td>
@@ -136,7 +130,7 @@
 </tr>
 <tr>
 <td><code>file</code></td>
-<td>The structure declaration whose pixel grid the coordinates refer to</td>
+<td>The fixed file in <code>taco:structure</code> whose pixel grid the coordinates refer to</td>
 </tr>
 <tr>
 <td><code>angle</code></td>
@@ -151,51 +145,52 @@
 <table class="spec">
 <thead>
 <tr>
-<th><code>type</code></th>
 <th><code>format</code></th>
+<th>Geometry</th>
 <th>Numbers</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td><code>box</code></td>
 <td><code>xyxy</code></td>
+<td>Box</td>
 <td>left, top, right, bottom</td>
 </tr>
 <tr>
-<td><code>box</code></td>
 <td><code>xywh</code></td>
+<td>Box</td>
 <td>left, top, width, height</td>
 </tr>
 <tr>
-<td><code>box</code></td>
 <td><code>cxcywh</code></td>
+<td>Box</td>
 <td>centre x, centre y, width, height</td>
 </tr>
 <tr>
-<td><code>oriented-box</code></td>
 <td><code>cxcywha</code></td>
+<td>Rotated box</td>
 <td>centre x, centre y, width, height, angle</td>
 </tr>
 <tr>
-<td><code>oriented-box</code></td>
 <td><code>xyxyxyxy</code></td>
-<td>the four corners in order around the box</td>
+<td>Rotated box</td>
+<td>x, y of the four corners, clockwise</td>
 </tr>
 <tr>
-<td><code>point</code></td>
 <td><code>xy</code></td>
+<td>Point</td>
 <td>x, y</td>
 </tr>
 <tr>
 <td><code>polygon</code></td>
-<td><code>xy</code></td>
-<td>x, y of each vertex in order, without repeating the first</td>
+<td>Polygon</td>
+<td>x, y of each vertex, clockwise, at least three, without repeating the first</td>
 </tr>
 </tbody>
 </table>
-<p>Every key of <code>annotation:columns</code> MUST be a field in <code>taco:metadata</code>, and <code>file</code> MUST be a declaration in <code>taco:structure</code>. x grows to the right and y downwards from the top-left corner of the top-left pixel of <code>file</code>.
-Rotated boxes come in several conventions, so <code>angle</code> declares the one the dataset was released with instead of imposing one. The angle is that of the box's width side from the x axis.</p>
+<p>Every key of <code>annotation:columns</code> MUST be a field in <code>taco:metadata</code>, and <code>file</code> MUST be a fixed file in <code>taco:structure</code>, not a variable sequence, whose files need not share one grid.</p>
+<p>x grows to the right and y downwards from the top-left corner of the top-left pixel of <code>file</code>, so coordinates fall on pixel edges, not centres. A box over the first ten pixels of a row has left 0 and right 10, and width 10. Clockwise is as seen on screen. A dataset released with inclusive or one-based corners, as Pascal VOC is, MUST be converted before it is written; taco does not convert it. A polygon is one ring without holes; a shape with holes or several parts is not described by this version.</p>
+<p>Rotated boxes come in several conventions, so <code>angle</code> declares the one the dataset was released with instead of imposing one. The angle is that of the box's width side from the x axis.</p>
 <table class="spec">
 <thead>
 <tr>
@@ -214,7 +209,7 @@ Rotated boxes come in several conventions, so <code>angle</code> declares the on
 </tr>
 <tr>
 <td><code>range</code></td>
-<td>Optional <code>[low, high)</code> the angles fall in, such as <code>[-90, 90)</code> for <code>le90</code>, <code>[-45, 135)</code> for <code>le135</code> or <code>[0, 90)</code> for OpenCV's <code>minAreaRect</code></td>
+<td>Optional <code>[low, high)</code> the angles fall in, low below high, such as <code>[-90, 90)</code> for <code>le90</code>, <code>[-45, 135)</code> for <code>le135</code> or <code>[0, 90)</code> for OpenCV's <code>minAreaRect</code></td>
 </tr>
 <tr>
 <td><code>convention</code></td>
@@ -222,7 +217,7 @@ Rotated boxes come in several conventions, so <code>angle</code> declares the on
 </tr>
 </tbody>
 </table>
-<p>A column MUST store a list of numbers, one geometry per row, or a list of such lists, several geometries per row. <code>classes</code>, when given, MUST be a field at the same levels that stores an integer for one geometry per row, or a list of integers matched by position for several. Its codes SHOULD be named in <code>labels:columns</code>. <code>taco.validate()</code> checks the fields and their types, not the stored numbers.</p>
+<p>A column MUST store a list of numbers, one geometry per row, or a list of such lists, several geometries per row. When that list has a fixed size, it MUST be the number of values of its format, and an even number of at least 6 for a polygon. <code>classes</code>, when given, MUST be a field at the same levels that stores an integer for one geometry per row, or a list of integers matched by position for several. Its codes SHOULD be named in <code>labels:columns</code>. <code>taco.validate()</code> checks the fields and their types, not the stored numbers.</p>
 <h2 class="part" id="level-fields">Level fields</h2>
 <p>None.</p>
 <h2 class="part" id="writer">Writer</h2>
@@ -233,7 +228,6 @@ taco.Collection(
     annotation=Annotation(
         columns={
             &quot;objects:boxes&quot;: {
-                &quot;type&quot;: &quot;box&quot;,
                 &quot;format&quot;: &quot;xyxy&quot;,
                 &quot;coordinates&quot;: &quot;pixel&quot;,
                 &quot;file&quot;: &quot;image.png&quot;,

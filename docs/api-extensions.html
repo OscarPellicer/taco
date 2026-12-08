@@ -399,21 +399,18 @@ lima.collection.metadata["scientific"]</code></pre>
 
       <h3 id="annotation">Annotation</h3>
 <pre><code class="sig language-python">Annotation(*, columns)</code></pre>
-      <p>What each metadata column of geometries holds: <code>type</code> (<code>box</code>, <code>oriented-box</code>, <code>point</code> or <code>polygon</code>), the <code>format</code> of its numbers, <code>pixel</code> or <code>normalized</code> <code>coordinates</code>, the <code>file</code> whose pixel grid they refer to, and the field of their class codes. A column stores one geometry per row as a list of numbers, or several as a list of lists.</p>
-<pre><code class="language-python">from typing import Annotated
-
-import pyarrow as pa
-from pydantic import BaseModel
+      <p>What each metadata column of geometries holds: its <code>format</code> (<code>xyxy</code>, <code>xywh</code>, <code>cxcywh</code>, <code>cxcywha</code>, <code>xyxyxyxy</code>, <code>xy</code> or <code>polygon</code>), <code>pixel</code> or <code>normalized</code> <code>coordinates</code>, the <code>file</code> whose pixel grid they refer to, and the field of their class codes. A column stores one geometry per row as a list of numbers, or several as a list of lists.</p>
+<pre><code class="language-python">from pydantic import BaseModel
 from taco.extensions.collection.annotation import Annotation
 
 
 class Objects(BaseModel):
-    boxes: Annotated[list[list[float]], pa.list_(pa.list_(pa.float32(), 4))]
-    category: Annotated[list[int], pa.list_(pa.uint8())]
+    boxes: list[tuple[float, float, float, float]]
+    category: list[int]
 
 
 contract = taco.Contract(structure=["image.png"], metadata=[taco.Level("samples", objects=Objects)])
-boxes = {"type": "box", "format": "xyxy", "coordinates": "pixel", "file": "image.png", "classes": "objects:category"}
+boxes = {"format": "xyxy", "coordinates": "pixel", "file": "image.png", "classes": "objects:category"}
 objects = Objects(boxes=[[10, 20, 64, 80]], category=[3])
 lima = build(
     "annotation.zip",
@@ -422,8 +419,7 @@ lima = build(
     annotation=Annotation(columns={"objects:boxes": boxes}),
 )
 lima.collection.metadata["annotation"]</code></pre>
-<pre class="output"><code>{'columns': {'objects:boxes': {'type': 'box',
-                               'format': 'xyxy',
+<pre class="output"><code>{'columns': {'objects:boxes': {'format': 'xyxy',
                                'coordinates': 'pixel',
                                'file': 'image.png',
                                'classes': 'objects:category'}}}</code></pre>

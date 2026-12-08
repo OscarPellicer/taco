@@ -351,8 +351,11 @@ INVALID: dict[str, tuple[str, Callable[[dict[str, Any]], Any]]] = {
         lambda d: d["annotation:columns"].update({"boxes": d["annotation:columns"]["objects:boxes"]}),
     ),
     "annotation without a file": ("annotation", lambda d: d["annotation:columns"]["objects:boxes"].pop("file")),
-    "annotation unknown type": ("annotation", lambda d: d["annotation:columns"]["objects:boxes"].update(type="mask")),
-    "annotation box as a point": ("annotation", lambda d: d["annotation:columns"]["objects:boxes"].update(format="xy")),
+    "annotation with a type": ("annotation", lambda d: d["annotation:columns"]["objects:boxes"].update(type="box")),
+    "annotation unknown format": (
+        "annotation",
+        lambda d: d["annotation:columns"]["objects:boxes"].update(format="xy4"),
+    ),
     "annotation oriented box without angle": (
         "annotation",
         lambda d: d["annotation:columns"]["objects:oriented"].pop("angle"),

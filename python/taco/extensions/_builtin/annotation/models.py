@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
-from typing import TYPE_CHECKING, Annotated, Any, ClassVar, Literal
+from typing import TYPE_CHECKING, Annotated, Any, ClassVar, Literal, get_args
 
 import pyarrow as pa
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_serializer, model_validator
@@ -11,15 +11,10 @@ from ....contract.types import parse_type
 if TYPE_CHECKING:  # pragma: no cover - typing only
     from ....contract.contract import Contract
 
-Kind = Literal["box", "oriented-box", "point", "polygon"]
-Format = Literal["xyxy", "xywh", "cxcywh", "cxcywha", "xyxyxyxy", "xy"]
-# The formats each kind of geometry may use.
-FORMATS: dict[str, tuple[str, ...]] = {
-    "box": ("xyxy", "xywh", "cxcywh"),
-    "oriented-box": ("cxcywha", "xyxyxyxy"),
-    "point": ("xy",),
-    "polygon": ("xy",),
-}
+Format = Literal["xyxy", "xywh", "cxcywh", "cxcywha", "xyxyxyxy", "xy", "polygon"]
+FORMATS: tuple[str, ...] = get_args(Format)
+# The numbers of one geometry. A polygon has any number of x, y pairs, at least three.
+SIZES: dict[str, int] = {"xyxy": 4, "xywh": 4, "cxcywh": 4, "cxcywha": 5, "xyxyxyxy": 8, "xy": 2}
 
 _Text = Annotated[str, StringConstraints(pattern=r"\S")]
 _Field = Annotated[str, StringConstraints(pattern=r"^[^:]+:[^:]+$")]
@@ -60,7 +55,6 @@ class Geometry(BaseModel):
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
-    type: Kind
     format: Format
     coordinates: Literal["pixel", "normalized"]
     file: _Text
@@ -69,8 +63,6 @@ class Geometry(BaseModel):
 
     @model_validator(mode="after")
     def _consistent(self) -> Geometry:
-        if self.format not in FORMATS[self.type]:
-            raise ValueError(f"a {self.type} is written as one of {list(FORMATS[self.type])}, not {self.format!r}")
         if (self.format == "cxcywha") != (self.angle is not None):
             raise ValueError("angle is required with cxcywha and only with it")
         return self
@@ -78,7 +70,6 @@ class Geometry(BaseModel):
     @model_serializer(mode="plain")
     def _serialized(self) -> dict[str, Any]:
         values = {
-            "type": self.type,
             "format": self.format,
             "coordinates": self.coordinates,
             "file": self.file,
@@ -88,13 +79,24 @@ class Geometry(BaseModel):
         return {key: value for key, value in values.items() if value is not None}
 
 
-def _shape(dtype: pa.DataType) -> tuple[int, pa.DataType]:
-    """How many list levels wrap a type, and the type they wrap."""
+def _shape(dtype: pa.DataType) -> tuple[int, pa.DataType, int | None]:
+    """How many list levels wrap a type, the type they wrap, and the size of the innermost list when fixed."""
     depth = 0
+    size = None
     while pa.types.is_list(dtype) or pa.types.is_large_list(dtype) or pa.types.is_fixed_size_list(dtype):
+        size = dtype.list_size if pa.types.is_fixed_size_list(dtype) else None
         dtype = dtype.value_type
         depth += 1
-    return depth, dtype
+    return depth, dtype, size
+
+
+def _wrong_size(form: Any, size: int | None) -> str | None:
+    """What a fixed number of values per geometry should be, when it is not."""
+    if size is None or form not in FORMATS:
+        return None
+    if form == "polygon":
+        return None if size >= 6 and size % 2 == 0 else "an even number, at least 6"
+    return None if size == SIZES[form] else str(SIZES[form])
 
 
 def problems(columns: Mapping[str, Any], structure: Any, metadata: Mapping[str, Mapping[str, Any]]) -> list[str]:
@@ -102,24 +104,41 @@ def problems(columns: Mapping[str, Any], structure: Any, metadata: Mapping[str, 
     found = []
     for name, geometry in columns.items():
         file = geometry.get("file")
+        form = geometry.get("format")
         classes = geometry.get("classes")
         if isinstance(file, str) and file not in structure:
             found.append(f"annotation file {file!r} of {name!r} is not in taco:structure")
+        elif isinstance(file, str) and "*" in file:
+            # The files of a sequence need not share one pixel grid.
+            found.append(f"annotation file {file!r} of {name!r} must be a fixed file, not a sequence")
+        # The schema cannot compare the two ends of a range, so validate() checks them here.
+        angle = geometry.get("angle")
+        span = angle.get("range") if isinstance(angle, dict) else None
+        if (
+            isinstance(span, (list, tuple))
+            and len(span) == 2
+            and all(isinstance(end, (int, float)) and not isinstance(end, bool) for end in span)
+            and not span[0] < span[1]
+        ):
+            found.append(f"annotation angle range of {name!r} must go from low to high")
         levels = [level for level, fields in metadata.items() if name in fields]
         if not levels:
             found.append(f"annotation column {name!r} is not a metadata field")
         for level in levels:
-            depth, leaf = _shape(parse_type(metadata[level][name].type))
+            depth, leaf, size = _shape(parse_type(metadata[level][name].type))
             if depth not in (1, 2) or not (pa.types.is_integer(leaf) or pa.types.is_floating(leaf)):
                 found.append(f"annotation column {name!r} must store a list of numbers, or a list of them, at {level}")
                 continue
+            wanted = _wrong_size(form, size)
+            if wanted is not None:
+                found.append(f"annotation column {name!r} holds {size} numbers per geometry, {form} has {wanted}")
             if not isinstance(classes, str):
                 continue
             if classes not in metadata[level]:
                 found.append(f"annotation classes {classes!r} of {name!r} are not a field at {level}")
                 continue
             # One geometry per row has one code; a list of geometries has a list of codes.
-            codes, leaf = _shape(parse_type(metadata[level][classes].type))
+            codes, leaf, _ = _shape(parse_type(metadata[level][classes].type))
             if codes != depth - 1 or not pa.types.is_integer(leaf):
                 wanted = "an integer" if depth == 1 else "a list of integers"
                 found.append(f"annotation classes {classes!r} of {name!r} must store {wanted} at {level}")
@@ -127,7 +146,7 @@ def problems(columns: Mapping[str, Any], structure: Any, metadata: Mapping[str, 
 
 
 class Annotation(BaseModel):
-    """The geometry columns of a dataset: their kind, layout, coordinates, file and class codes."""
+    """The geometry columns of a dataset: their format, coordinates, file and class codes."""
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
@@ -150,4 +169,4 @@ class Annotation(BaseModel):
         return {"columns": {name: geometry.model_dump() for name, geometry in self.columns.items()}}
 
 
-__all__ = ["FORMATS", "Angle", "Annotation", "Format", "Geometry", "Kind", "problems"]
+__all__ = ["FORMATS", "SIZES", "Angle", "Annotation", "Format", "Geometry", "problems"]

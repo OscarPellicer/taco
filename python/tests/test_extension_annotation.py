@@ -15,21 +15,22 @@ from taco.extensions.collection.annotation import Annotation
 
 
 class Objects(BaseModel):
-    boxes: Annotated[list[list[float]], pa.list_(pa.list_(pa.float32(), 4))]
+    # A null box could not be read back from Parquet, so every box is required.
+    boxes: Annotated[list[list[float]], pa.list_(pa.field("item", pa.list_(pa.float32(), 4), nullable=False))]
     category: Annotated[list[int], pa.list_(pa.uint8())]
     center: Annotated[list[float], pa.list_(pa.float32(), 2)]
     kind: Annotated[int, pa.uint8()]
     name: str
 
 
-BOXES = {"type": "box", "format": "xyxy", "coordinates": "pixel", "file": "image.png", "classes": "objects:category"}
-CENTER = {"type": "point", "format": "xy", "coordinates": "normalized", "file": "image.png", "classes": "objects:kind"}
+BOXES = {"format": "xyxy", "coordinates": "pixel", "file": "image.png", "classes": "objects:category"}
+CENTER = {"format": "xy", "coordinates": "normalized", "file": "image.png", "classes": "objects:kind"}
 ROW = Objects(boxes=[[10, 20, 64, 80], [0, 0, 5, 5]], category=[3, 1], center=[0.5, 0.5], kind=2, name="a")
 
 
-def collection(columns: dict[str, Any]) -> taco.Collection:
+def collection(columns: dict[str, Any], structure: tuple[str, ...] = ("image.png",)) -> taco.Collection:
     return taco.Collection(
-        contract=taco.Contract(structure=["image.png"], metadata=[taco.Level("samples", objects=Objects)]),
+        contract=taco.Contract(structure=list(structure), metadata=[taco.Level("samples", objects=Objects)]),
         id="annotation",
         description="Annotation",
         licenses=["MIT"],
@@ -62,7 +63,7 @@ LE90 = {"unit": "degrees", "direction": "clockwise", "range": [-90, 90], "conven
 
 
 def test_an_oriented_box_declares_its_angle() -> None:
-    oriented = {"type": "oriented-box", "format": "cxcywha", "coordinates": "pixel", "file": "image.png"}
+    oriented = {"format": "cxcywha", "coordinates": "pixel", "file": "image.png"}
     with pytest.raises(ValidationError, match="angle is required with cxcywha"):
         Annotation(columns={"objects:boxes": oriented})
     stored = Annotation(columns={"objects:boxes": {**oriented, "angle": LE90}}).model_dump()
@@ -82,7 +83,7 @@ def test_an_oriented_box_declares_its_angle() -> None:
     ],
 )
 def test_invalid_angles_fail_when_described(angle: dict[str, Any], message: str) -> None:
-    oriented = {"type": "oriented-box", "format": "cxcywha", "coordinates": "pixel", "file": "image.png"}
+    oriented = {"format": "cxcywha", "coordinates": "pixel", "file": "image.png"}
     with pytest.raises(ValidationError, match=re.escape(message)):
         Annotation(columns={"objects:boxes": {**oriented, "angle": angle}})
 
@@ -90,9 +91,9 @@ def test_invalid_angles_fail_when_described(angle: dict[str, Any], message: str)
 @pytest.mark.parametrize(
     ("change", "message"),
     [
-        ({"format": "xy"}, "a box is written as one of ['xyxy', 'xywh', 'cxcywh'], not 'xy'"),
+        ({"format": "xyxy4"}, "Input should be"),
         ({"angle": {"unit": "degrees", "direction": "clockwise"}}, "angle is required with cxcywha and only with it"),
-        ({"type": "mask"}, "Input should be"),
+        ({"type": "box"}, "Extra inputs"),
         ({"coordinates": "normalised"}, "Input should be"),
         ({"classes": "category"}, "String should match pattern"),
         ({"file": " "}, "String should match pattern"),
@@ -113,11 +114,24 @@ def test_invalid_geometries_fail_when_described(change: dict[str, Any], message:
         ({"objects:boxes": {**BOXES, "classes": "objects:other"}}, "annotation classes 'objects:other'"),
         ({"objects:boxes": {**BOXES, "classes": "objects:kind"}}, "must store a list of integers"),
         ({"objects:center": {**CENTER, "classes": "objects:category"}}, "must store an integer"),
+        # A fixed-size list holds exactly the numbers of its format.
+        (
+            {"objects:boxes": {**BOXES, "format": "cxcywha", "angle": LE90}},
+            "holds 4 numbers per geometry, cxcywha has 5",
+        ),
+        ({"objects:center": {**CENTER, "format": "xyxy"}}, "holds 2 numbers per geometry, xyxy has 4"),
+        ({"objects:center": {**CENTER, "format": "polygon"}}, "holds 2 numbers per geometry, polygon has an even"),
     ],
 )
 def test_columns_are_checked_against_the_contract(columns: dict[str, Any], message: str) -> None:
     with pytest.raises(CollectionError, match=re.escape(message)):
         collection(columns)
+
+
+def test_file_is_not_a_sequence() -> None:
+    columns = {"objects:boxes": {**BOXES, "file": "frame*[1,3].png"}}
+    with pytest.raises(CollectionError, match=re.escape("'frame*[1,3].png' of 'objects:boxes' must be a fixed file")):
+        collection(columns, ("image.png", "frame*[1,3].png"))
 
 
 def test_validate_checks_the_stored_columns(tmp_path: Path) -> None:
@@ -132,7 +146,29 @@ def test_validate_checks_the_stored_columns(tmp_path: Path) -> None:
     assert any("annotation column 'objects:name' must store a list of numbers" in m for m in messages)
 
 
-@pytest.mark.parametrize("value", ["bad", [], {"type": "box"}, {**BOXES, "format": "xy"}])
+@pytest.mark.parametrize("span", [[90, -90], [90, 90]])
+def test_validate_checks_the_angle_range(tmp_path: Path, span: list[int]) -> None:
+    path = write(tmp_path, collection({"objects:boxes": BOXES}))
+    file = path / "COLLECTION.json"
+    document = json.loads(file.read_text())
+    document["annotation:columns"]["objects:boxes"]["angle"] = {**LE90, "range": span}
+    file.write_text(json.dumps(document))
+    messages = [issue.message for issue in taco.validate(path).errors if issue.code == "extensions"]
+    assert any("annotation angle range of 'objects:boxes' must go from low to high" in m for m in messages)
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        "bad",
+        [],
+        {"format": "xyxy"},
+        {**BOXES, "format": "xyxy4"},
+        {**BOXES, "angle": "le90"},
+        {**BOXES, "angle": {**LE90, "range": ["a", "b"]}},
+        {**BOXES, "angle": {**LE90, "range": [True, False]}},
+    ],
+)
 def test_validate_handles_malformed_geometries(tmp_path: Path, value: Any) -> None:
     path = write(tmp_path, collection({"objects:boxes": BOXES}))
     file = path / "COLLECTION.json"
@@ -140,3 +176,32 @@ def test_validate_handles_malformed_geometries(tmp_path: Path, value: Any) -> No
     document["annotation:columns"]["objects:boxes"] = value
     file.write_text(json.dumps(document))
     assert any(issue.code == "extensions" for issue in taco.validate(path).errors)
+
+
+class Shapes(BaseModel):
+    outline: Annotated[list[float], pa.list_(pa.float32())]
+    triangle: Annotated[list[float], pa.list_(pa.float32(), 6)]
+    pentagon: Annotated[list[float], pa.list_(pa.float32(), 7)]
+    quads: Annotated[list[list[float]], pa.list_(pa.field("item", pa.list_(pa.float32(), 8), nullable=False))]
+
+
+def shapes(columns: dict[str, Any]) -> taco.Collection:
+    return taco.Collection(
+        contract=taco.Contract(structure=["image.png"], metadata=[taco.Level("samples", shapes=Shapes)]),
+        id="annotation",
+        description="Annotation",
+        licenses=["MIT"],
+        providers=["me"],
+        annotation=Annotation(columns=columns),
+    )
+
+
+def test_polygons_and_corners_have_their_own_formats() -> None:
+    polygon = {"format": "polygon", "coordinates": "pixel", "file": "image.png"}
+    corners = {"format": "xyxyxyxy", "coordinates": "normalized", "file": "image.png"}
+    # A polygon of any length, or a fixed one of three vertices.
+    shapes({"shapes:outline": polygon, "shapes:triangle": polygon, "shapes:quads": corners})
+    with pytest.raises(CollectionError, match=re.escape("holds 7 numbers per geometry, polygon has an even number")):
+        shapes({"shapes:pentagon": polygon})
+    with pytest.raises(CollectionError, match=re.escape("holds 8 numbers per geometry, xy has 2")):
+        shapes({"shapes:quads": {**corners, "format": "xy"}})
