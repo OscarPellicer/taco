@@ -105,8 +105,8 @@ def test_long_partition_values_make_names_that_fit(tmp_path: Path, partition_siz
     result = partitioned(tmp_path / "ds.zip", values, partition_size=partition_size)
     names = [part.name for part in result.parts]
     assert len({name.lower() for name in names}) == len(names) == 3
-    # cozip writes each archive under a temporary name up to 41 bytes longer.
-    assert all(len(name.encode()) + 41 <= 255 for name in names)
+    # cozip and libzip write each archive under a temporary name up to 53 bytes longer.
+    assert all(len(name.encode()) + 53 <= 255 for name in names)
     assert names[1].endswith("-2.zip" if partition_size is None else "-2_part0001.zip")
     assert taco.validate(result.path).ok
     assert taco.read(tmp_path).column("region:name").to_pylist() == values

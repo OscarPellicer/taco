@@ -239,8 +239,8 @@ def partition_stem(stem: str) -> str:
 
 def partition_label_limit(stem: str, suffix: str = "") -> int:
     """Return the bytes a label may take so ``<stem>_<label><suffix>.zip`` fits in a file name."""
-    # cozip first writes '<name>.cozip-tmp-<pid>-<hex>-<n>', up to 41 bytes longer.
-    return _MAX_NAME_BYTES - 41 - len(f"{partition_stem(stem)}_{suffix}.zip".encode())
+    # cozip writes '<name>.cozip-tmp-<pid>-<hex>-<n>' and libzip adds '.XXXXXX.part': up to 53 bytes.
+    return _MAX_NAME_BYTES - 53 - len(f"{partition_stem(stem)}_{suffix}.zip".encode())
 
 
 def partition_filename(stem: str, label: str) -> str:
