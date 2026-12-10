@@ -1,0 +1,224 @@
+from __future__ import annotations
+
+import json
+import math
+import re
+from pathlib import Path
+from typing import Any
+
+import pytest
+from pydantic import ValidationError
+
+import taco
+from taco.errors import CollectionError
+from taco.extensions._builtin.values import check_collection
+from taco.extensions.collection.instrument import Instrument
+from taco.extensions.collection.labels import Label, Labels
+from taco.extensions.collection.values import Band, Values
+
+IDENTIFIER = "https://asterisk.coop/taco/spec/extensions/values/v1.0.0/schema.json"
+SR = {"scale": 0.0000275, "offset": -0.2, "nodata": 0}
+LANDSAT = [{"band": f"SR_B{index}", **SR} for index in range(1, 8)] + [
+    {"band": "ST_B10", "scale": 0.00341802, "offset": 149.0, "unit": "K", "nodata": 0}
+]
+DEM = [{"band": "elevation", "unit": "m", "nodata": -32768}]
+S2 = [{"band": "B4", "scale": 0.0001, "offset": -0.1, "nodata": 0}, {"band": "B8", "scale": 0.0001, "offset": -0.1}]
+
+
+def collection(**groups: Any) -> taco.Collection:
+    return taco.Collection(
+        contract=taco.Contract(structure=["landsat.tif", "dem.tif", "s2.tif", "mask.tif"]),
+        id="values",
+        description="Values",
+        licenses=["MIT"],
+        providers=["me"],
+        **groups,
+    )
+
+
+def write(tmp_path: Path, value: taco.Collection) -> Path:
+    path = tmp_path / "dataset"
+    with taco.open_writer(value, path) as writer:
+        writer.add(taco.Sample(id="a", assets=[taco.Asset(b"x", path=name) for name in value.contract.structure]))
+        writer.run()
+    return path
+
+
+def edit(path: Path, change: Any) -> list[str]:
+    """Change a written COLLECTION.json and return the extension errors validate reports."""
+    file = path / "COLLECTION.json"
+    document = json.loads(file.read_text())
+    change(document)
+    file.write_text(json.dumps(document))
+    return [issue.message for issue in taco.validate(path).errors if issue.code == "extensions"]
+
+
+def test_bands_are_stored_in_file_order(tmp_path: Path) -> None:
+    path = write(tmp_path, collection(values=Values(files={"landsat.tif": LANDSAT, "dem.tif": DEM})))
+    document = json.loads((path / "COLLECTION.json").read_text())
+    assert document["values:files"] == {"landsat.tif": LANDSAT, "dem.tif": DEM}
+    assert isinstance(document["values:files"]["dem.tif"][0]["nodata"], int)
+    assert document["taco:extensions"] == [IDENTIFIER]
+    assert taco.validate(path).ok
+    loaded = taco.open_dataset(path).collection
+    assert Values(**loaded.metadata["values"]) == Values(files={"landsat.tif": LANDSAT, "dem.tif": DEM})
+
+
+def test_a_band_may_be_positional_or_a_dictionary() -> None:
+    written = Values(files={"dem.tif": [Band("elevation", unit="m", nodata=-32768)]})
+    assert written == Values(files={"dem.tif": DEM})
+    assert written.model_dump() == {"files": {"dem.tif": DEM}}
+
+
+def test_a_band_may_hold_only_its_name() -> None:
+    assert Values(files={"dem.tif": [Band("elevation")]}).model_dump() == {
+        "files": {"dem.tif": [{"band": "elevation"}]}
+    }
+
+
+def test_a_band_name_may_repeat() -> None:
+    # Position tells the bands apart, as in instrument:files.
+    files = {"s2.tif": [{"band": "B4"}, {"band": "B4", "nodata": 0}]}
+    assert Values(files=files).model_dump() == {"files": files}
+
+
+@pytest.mark.parametrize(
+    ("value", "stored_value"),
+    [(math.nan, "nan"), (math.inf, "inf"), (-math.inf, "-inf"), ("nan", "nan"), (0.5, 0.5), (2**70, 2**70)],
+)
+def test_nodata_keeps_its_value_and_writes_special_floats_as_strings(value: float | str, stored_value: Any) -> None:
+    dumped = Values(files={"dem.tif": [Band("elevation", nodata=value)]}).model_dump()
+    assert dumped["files"]["dem.tif"][0]["nodata"] == stored_value
+
+
+@pytest.mark.parametrize(
+    ("files", "message"),
+    [
+        ({}, "at least 1 item"),
+        ({"dem.tif": []}, "at least 1 item"),
+        ({"dem.tif": [{"unit": "m"}]}, "band"),
+        ({"dem.tif": [{"band": " "}]}, "String should match pattern"),
+        ({"dem.tif": [{"band": "elevation", "unit": ""}]}, "at least 1 character"),
+        ({"dem.tif": [{"band": "elevation", "gsd": 30}]}, "Unexpected keyword argument"),
+        ({"dem.tif": [{"band": "elevation", "scale": math.inf}]}, "finite number"),
+        ({"dem.tif": [{"band": "elevation", "offset": math.nan}]}, "finite number"),
+        ({"dem.tif": [{"band": "elevation", "scale": True}]}, "valid number"),
+        ({"dem.tif": [{"band": "elevation", "offset": "0.1"}]}, "valid number"),
+        ({"dem.tif": [{"band": "elevation", "nodata": True}]}, "nodata"),
+        ({"dem.tif": [{"band": "elevation", "nodata": "NaN"}]}, "nodata"),
+        ({"dem.tif": [{"band": "elevation", "nodata": "-32768"}]}, "nodata"),
+        ({"dem.tif": {"band": "elevation"}}, "valid list"),
+        ({" ": DEM}, "String should match pattern"),
+    ],
+)
+def test_invalid_files_fail_when_described(files: Any, message: str) -> None:
+    with pytest.raises(ValidationError, match=re.escape(message)):
+        Values(files=files)
+
+
+def test_files_must_be_in_the_structure() -> None:
+    with pytest.raises(CollectionError, match=r"values files are not in taco:structure \['gone.tif'\]"):
+        collection(values=Values(files={"gone.tif": DEM}))
+
+
+def test_instrument_names_must_match_in_order() -> None:
+    instrument = Instrument(files={"s2.tif": {"instruments": ["MSI_S2A"], "bands": ["B4", "B8"]}})
+    collection(instrument=instrument, values=Values(files={"s2.tif": S2}))
+    with pytest.raises(CollectionError, match=re.escape("values bands of 's2.tif' are ['B8', 'B4'] but")):
+        collection(instrument=instrument, values=Values(files={"s2.tif": S2[::-1]}))
+    with pytest.raises(CollectionError, match=re.escape("instrument:files lists ['B4', 'B8']")):
+        collection(instrument=instrument, values=Values(files={"s2.tif": S2[:1]}))
+
+
+def test_instrument_band_lists_are_compared_too() -> None:
+    stack = [{"band": "B4", "instruments": ["MSI_S2A"]}, {"band": "VV", "instruments": ["CSAR_S1A"]}]
+    instrument = Instrument(files={"s2.tif": stack})
+    collection(instrument=instrument, values=Values(files={"s2.tif": [Band("B4", nodata=0), Band("VV", unit="dB")]}))
+    with pytest.raises(CollectionError, match=re.escape("are ['B4', 'VH'] but instrument:files lists ['B4', 'VV']")):
+        collection(instrument=instrument, values=Values(files={"s2.tif": [Band("B4"), Band("VH")]}))
+
+
+def test_only_files_both_extensions_list_are_compared() -> None:
+    instrument = Instrument(files={"s2.tif": {"instruments": ["MSI_S2A"], "bands": ["B4", "B8"]}})
+    # dem.tif is not in instrument:files, so its band names are free.
+    collection(instrument=instrument, values=Values(files={"dem.tif": DEM}))
+
+
+def test_a_labels_file_keeps_its_nodata_in_labels() -> None:
+    labels = Labels(files={"mask.tif": {0: Label("clear"), 255: Label("unlabeled", nodata=True)}})
+    collection(labels=labels, values=Values(files={"mask.tif": [Band("class")]}))
+    with pytest.raises(CollectionError, match=re.escape("values sets nodata for 'mask.tif'")):
+        collection(labels=labels, values=Values(files={"mask.tif": [Band("class", nodata=255)]}))
+    # Another file may set nodata beside labels.
+    collection(labels=labels, values=Values(files={"dem.tif": DEM}))
+
+
+def test_replace_checks_the_extensions_against_each_other() -> None:
+    instrument = Instrument(files={"s2.tif": {"instruments": ["MSI_S2A"], "bands": ["B4", "B8"]}})
+    value = collection(instrument=instrument, values=Values(files={"s2.tif": S2}))
+    other = Instrument(files={"s2.tif": {"instruments": ["MSI_S2A"], "bands": ["B8", "B4"]}})
+    with pytest.raises(CollectionError, match=re.escape("values bands of 's2.tif'")):
+        value.replace(instrument=other)
+    replaced = value.replace(values=None, instrument=other)
+    assert replaced.metadata["instrument"]["files"]["s2.tif"]["bands"] == ["B8", "B4"]
+
+
+def test_validate_reports_structure_instrument_and_labels(tmp_path: Path) -> None:
+    instrument = Instrument(files={"s2.tif": {"instruments": ["MSI_S2A"], "bands": ["B4", "B8"]}})
+    labels = Labels(files={"mask.tif": {0: Label("clear")}})
+    path = write(tmp_path, collection(instrument=instrument, labels=labels, values=Values(files={"s2.tif": S2})))
+
+    def change(document: dict[str, Any]) -> None:
+        document["values:files"]["gone.tif"] = DEM
+        document["values:files"]["s2.tif"].reverse()
+        document["values:files"]["mask.tif"] = [{"band": "class", "nodata": 255}]
+
+    messages = edit(path, change)
+    assert "values files are not in taco:structure ['gone.tif']" in messages
+    assert any(
+        "values bands of 's2.tif' are ['B8', 'B4'] but instrument:files lists ['B4', 'B8']" in m for m in messages
+    )
+    assert any("values sets nodata for 'mask.tif'" in message for message in messages)
+    # Reading never compares extensions, so the dataset still opens.
+    assert taco.open_dataset(path).collection.metadata["values"]
+
+
+@pytest.mark.parametrize(
+    "value", ["bad", [], [3], [{"unit": "m"}], [{"band": 3}], [{"band": "B4", "nodata": "none"}, {"band": "B8"}]]
+)
+def test_validate_handles_malformed_files(tmp_path: Path, value: Any) -> None:
+    instrument = Instrument(files={"s2.tif": {"instruments": ["MSI_S2A"], "bands": ["B4", "B8"]}})
+    path = write(tmp_path, collection(instrument=instrument, values=Values(files={"s2.tif": S2})))
+    messages = edit(path, lambda document: document["values:files"].update({"s2.tif": value}))
+    assert messages
+    assert not any("values bands" in message for message in messages)
+
+
+@pytest.mark.parametrize("value", ["bad", [3], [{"instruments": ["MSI_S2A"]}], {"bands": "B4"}])
+def test_validate_skips_a_malformed_instrument_file(tmp_path: Path, value: Any) -> None:
+    instrument = Instrument(files={"s2.tif": {"instruments": ["MSI_S2A"], "bands": ["B4", "B8"]}})
+    path = write(tmp_path, collection(instrument=instrument, values=Values(files={"s2.tif": S2})))
+    messages = edit(path, lambda document: document["instrument:files"].update({"s2.tif": value}))
+    assert messages
+    assert not any("values bands" in message for message in messages)
+
+
+def test_the_group_survives_an_export(tmp_path: Path) -> None:
+    path = write(tmp_path, collection(values=Values(files={"landsat.tif": LANDSAT, "dem.tif": DEM})))
+    exported = tmp_path / "subset"
+    taco.export(path, exported, sql="SELECT * FROM samples")
+    stored = json.loads((exported / "COLLECTION.json").read_text())["values:files"]
+    assert stored == {"landsat.tif": LANDSAT, "dem.tif": DEM}
+    assert taco.validate(exported).ok
+
+
+def test_replacing_the_contract_drops_values() -> None:
+    value = collection(values=Values(files={"dem.tif": DEM}))
+    assert "values" not in value.replace(contract=taco.Contract(structure=["dem.tif"])).metadata
+
+
+def test_validate_handles_a_files_value_that_is_not_an_object(tmp_path: Path) -> None:
+    path = write(tmp_path, collection(values=Values(files={"dem.tif": DEM})))
+    messages = edit(path, lambda document: document.update({"values:files": "bad"}))
+    assert any("values:files" in message for message in messages)
+    assert check_collection({"values:files": "bad"}) == []

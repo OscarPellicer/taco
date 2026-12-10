@@ -1,0 +1,75 @@
+from __future__ import annotations
+
+import math
+from typing import TYPE_CHECKING, Annotated, Any, ClassVar, Literal
+
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    Strict,
+    StrictInt,
+    StringConstraints,
+    field_validator,
+    model_serializer,
+)
+from pydantic.dataclasses import dataclass
+
+if TYPE_CHECKING:  # pragma: no cover - typing only
+    from ....contract.contract import Contract
+
+_Name = Annotated[str, StringConstraints(min_length=1, pattern=r"\S")]
+# Strict keeps booleans and numeric strings out, as JSON Schema does.
+_Finite = Annotated[float, Strict(), Field(allow_inf_nan=False)]
+_FIELDS = ("scale", "offset", "unit", "nodata")
+
+
+@dataclass(frozen=True, config=ConfigDict(extra="forbid"))
+class Band:
+    """Scale, offset, unit and nodata for one stored band.
+
+    Physical values are ``stored * scale + offset``.
+    """
+
+    band: _Name
+    scale: _Finite | None = None
+    offset: _Finite | None = None
+    unit: _Name | None = None
+    nodata: Literal["nan", "inf", "-inf"] | StrictInt | _Finite | None = None
+
+    @field_validator("nodata", mode="before")
+    @classmethod
+    def _special(cls, value: Any) -> Any:
+        # JSON has no NaN or infinity, so they are stored as strings, as in STAC.
+        if isinstance(value, float) and not math.isfinite(value):
+            return "nan" if math.isnan(value) else ("inf" if value > 0 else "-inf")
+        return value
+
+
+def _stored(band: Band) -> dict[str, Any]:
+    stored: dict[str, Any] = {"band": band.band}
+    stored.update({name: getattr(band, name) for name in _FIELDS if getattr(band, name) is not None})
+    return stored
+
+
+class Values(BaseModel):
+    """Scale, offset, unit and nodata of each band of a file, in file order."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    __taco_scopes__: ClassVar[frozenset[str]] = frozenset({"collection"})
+    __taco_namespace__: ClassVar[str | None] = "values"
+
+    files: dict[_Name, Annotated[list[Band], Field(min_length=1)]] = Field(min_length=1)
+
+    def __taco_check_contract__(self, contract: Contract) -> None:
+        unknown = sorted(set(self.files) - set(contract.structure))
+        if unknown:
+            raise ValueError(f"values files are not in taco:structure {unknown}")
+
+    @model_serializer(mode="plain")
+    def _serialized(self) -> dict[str, Any]:
+        return {"files": {path: [_stored(band) for band in bands] for path, bands in self.files.items()}}
+
+
+__all__ = ["Band", "Values"]

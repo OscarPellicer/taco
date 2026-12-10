@@ -1,0 +1,51 @@
+{
+  "taco:version": "4.0.0",
+  "id": "values-example",
+  "description": "Example collection using the values extension",
+  "licenses": [
+    "CC-BY-4.0"
+  ],
+  "providers": [
+    {
+      "name": "Asterisk Labs",
+      "roles": [
+        "producer"
+      ]
+    }
+  ],
+  "taco:structure": [
+    "landsat.tif",
+    "dem.tif"
+  ],
+  "taco:metadata": {
+    "samples": {},
+    "sample": {}
+  },
+  "taco:extensions": [
+    "https://asterisk.coop/taco/spec/extensions/values/v1.0.0/schema.json"
+  ],
+  "values:files": {
+    "landsat.tif": [
+      {
+        "band": "SR_B1",
+        "scale": 2.75e-05,
+        "offset": -0.2,
+        "nodata": 0
+      },
+      {
+        "band": "ST_B10",
+        "scale": 0.00341802,
+        "offset": 149.0,
+        "unit": "K",
+        "nodata": 0
+      }
+    ],
+    "dem.tif": [
+      {
+        "band": "elevation",
+        "unit": "m",
+        "nodata": -32768
+      }
+    ]
+  }
+}

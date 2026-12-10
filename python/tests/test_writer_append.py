@@ -391,6 +391,9 @@ def test_append_needs_a_folder_dataset(tmp_path: Path) -> None:
         ({}, {"labels": "clear-first"}, ["labels:files"]),
         ({"instrument": ["B2", "B4"]}, {"instrument": ["B4", "B2"]}, ["instrument:files"]),
         ({"instrument": ["B2", "B4"]}, {}, ["instrument:files"]),
+        ({"values": 1.0}, {"values": 2.0}, ["values:files"]),
+        ({"values": 1.0}, {}, ["values:files"]),
+        ({}, {"values": 1.0}, ["values:files"]),
     ],
 )
 def test_append_keeps_the_meaning_of_stored_values(
@@ -398,6 +401,7 @@ def test_append_keeps_the_meaning_of_stored_values(
 ) -> None:
     from taco.extensions.collection.instrument import Instrument
     from taco.extensions.collection.labels import Label, Labels
+    from taco.extensions.collection.values import Band, Values
 
     def described(groups: dict[str, object]) -> taco.Collection:
         values: dict[str, object] = {}
@@ -410,6 +414,10 @@ def test_append_keeps_the_meaning_of_stored_values(
             values["instrument"] = Instrument(
                 files={"b.tif": {"instruments": ["MSI_S2A"], "bands": groups["instrument"]}}
             )
+        if "values" in groups:
+            scale = groups["values"]
+            assert isinstance(scale, float)
+            values["values"] = Values(files={"b.tif": [Band("B1", scale=scale, nodata=0)]})
         return collection.replace(**values)
 
     path = tmp_path / "dataset"

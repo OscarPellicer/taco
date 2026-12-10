@@ -26,12 +26,12 @@ class Values(BaseModel):
 def test_model_schema_is_serialized() -> None:
     contract = taco.Contract(
         structure=["a.bin"],
-        metadata=[taco.Level("samples", values=Values)],
+        metadata=[taco.Level("samples", counts=Values)],
     )
     assert contract.levels == ("samples", "sample")
     assert contract.to_dict()["taco:metadata"]["samples"] == {
-        "values:count": {"type": "int32", "nullable": False, "description": "Count"},
-        "values:score": {"type": "double", "nullable": True, "description": ""},
+        "counts:count": {"type": "int32", "nullable": False, "description": "Count"},
+        "counts:score": {"type": "double", "nullable": True, "description": ""},
     }
     assert taco.Contract.from_dict(contract.to_dict()) == contract
 
@@ -42,12 +42,12 @@ def test_metadata_takes_a_list_of_levels() -> None:
     with pytest.raises(ContractError, match="unique"):
         taco.Contract(
             structure=["a.bin"],
-            metadata=[taco.Level("samples", values=Values), taco.Level("samples", other=Values)],
+            metadata=[taco.Level("samples", counts=Values), taco.Level("samples", other=Values)],
         )
     with pytest.raises(ContractError, match=r"list of taco\.Level"):
         taco.Contract(structure=["a.bin"], metadata=[{"samples": {}}])
     with pytest.raises(ContractError, match=r"list of taco\.Level"):
-        taco.Contract(structure=["a.bin"], metadata=taco.Level("samples", values=Values))
+        taco.Contract(structure=["a.bin"], metadata=taco.Level("samples", counts=Values))
 
 
 def test_serialized_schema_uses_the_complete_form() -> None:
@@ -66,7 +66,7 @@ def test_serialized_schema_uses_the_complete_form() -> None:
 def test_optional_group_makes_all_fields_nullable() -> None:
     contract = taco.Contract(
         structure=["a.bin"],
-        metadata=[taco.Level("sample", values=Values | None)],
+        metadata=[taco.Level("sample", counts=Values | None)],
     )
     assert all(field.nullable for field in contract.metadata["sample"].values())
     contract.validate_sample(taco.Sample(id="u0", assets=[taco.Asset(b"x", path="a.bin")]))
@@ -75,14 +75,14 @@ def test_optional_group_makes_all_fields_nullable() -> None:
 def test_required_group_is_checked() -> None:
     contract = taco.Contract(
         structure=["a.bin"],
-        metadata=[taco.Level("samples", values=Values)],
+        metadata=[taco.Level("samples", counts=Values)],
     )
     with pytest.raises(SampleError, match="required"):
         contract.validate_sample(taco.Sample(id="u1", assets=[taco.Asset(b"x", path="a.bin")]))
 
 
 def test_prepare_sample_flattens_metadata_once(monkeypatch: pytest.MonkeyPatch) -> None:
-    contract = taco.Contract(structure=["a.bin", "b.bin"], metadata=[taco.Level("samples", values=Values)])
+    contract = taco.Contract(structure=["a.bin", "b.bin"], metadata=[taco.Level("samples", counts=Values)])
     calls = []
     flatten = taco.Contract.flatten_metadata
 
@@ -94,11 +94,11 @@ def test_prepare_sample_flattens_metadata_once(monkeypatch: pytest.MonkeyPatch) 
     sample = taco.Sample(
         id="once",
         assets=[taco.Asset(b"x", path="a.bin"), taco.Asset(b"y", path="b.bin")],
-        metadata=taco.Metadata(values=Values(count=1)),
+        metadata=taco.Metadata(counts=Values(count=1)),
     )
     prepared = contract.prepare_sample(sample)
     assert calls == ["samples", "sample", "sample"]
-    assert prepared.metadata == {"values:count": 1, "values:score": None}
+    assert prepared.metadata == {"counts:count": 1, "counts:score": None}
 
 
 def test_assets_infer_flat_paths(tmp_path: Path) -> None:
@@ -608,7 +608,7 @@ def test_level_types_read_back_from_the_stored_contract() -> None:
         exact: Annotated[Decimal, pa.decimal256(38, 38)]
         raw: Annotated[bytes, pa.binary(4)]
 
-    contract = taco.Contract(structure=["a.bin"], metadata=[taco.Level("samples", rich=Rich, values=Values)])
+    contract = taco.Contract(structure=["a.bin"], metadata=[taco.Level("samples", rich=Rich, counts=Values)])
     loaded = taco.Contract.from_dict(contract.to_dict())
     assert loaded == contract
     assert loaded.arrow_types("samples") == contract.arrow_types("samples")

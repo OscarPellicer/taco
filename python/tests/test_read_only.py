@@ -36,6 +36,8 @@ SCRIPT = textwrap.dedent(
         providers=["me"],
     )
     assert collection.extensions == ()
+    described = collection.replace(scientific={"doi": "10.1234/plain"})
+    assert described.extensions == ("https://asterisk.coop/taco/spec/extensions/scientific/v1.0.0/schema.json",)
     dataset = taco.open_dataset(sys.argv[1])
     assert dataset.read().num_rows == 4
     assert dataset.sql("SELECT count(*) AS n FROM sample").column("n").to_pylist()[0] > 0

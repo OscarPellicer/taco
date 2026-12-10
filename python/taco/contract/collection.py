@@ -17,6 +17,7 @@ from .extension_registry import (
     LEGACY,
     OWNERS,
     SUPPORTED_OWNERS,
+    check_collection,
     declared,
     unbundled,
     upgraded,
@@ -430,6 +431,13 @@ def _json_copy(value: Any, what: str) -> Any:
         raise CollectionError(f"{what} cannot be stored: {exc}") from exc
 
 
+def _reject_conflicts(document: Mapping[str, Any]) -> None:
+    # Readers defer cross-extension checks to validate().
+    found = check_collection(document)
+    if found:
+        raise CollectionError("; ".join(found))
+
+
 def _reject_unbundled(extensions: Sequence[str]) -> None:
     missing = unbundled(extensions)
     if missing:
@@ -504,6 +512,7 @@ class Collection:
         self._initialize(parameters, groups)
         _reject_unbundled(self.extensions)
         object.__setattr__(self, "extensions", tuple(declared(self.to_dict())))
+        _reject_conflicts(self.to_dict())
 
     @classmethod
     def _from_parts(cls, parameters: Mapping[str, Any], groups: Mapping[str, Any]) -> Collection:
@@ -623,6 +632,7 @@ class Collection:
         result = type(self)._from_parts(parameters, groups)
         _reject_unbundled(result.extensions)
         object.__setattr__(result, "extensions", tuple(declared(result.to_dict())))
+        _reject_conflicts(result.to_dict())
         return result
 
     def to_dict(self) -> dict[str, Any]:

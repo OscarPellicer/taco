@@ -23,6 +23,7 @@ class Builtin:
     # Previous versions that only a TACO 3.0.0 dataset may declare, because
     # they name its levels. Rewriting the collection moves them to the current one.
     legacy_versions: tuple[str, ...] = ()
+    collection_check: bool = False
 
     def identifier_for(self, version: str) -> str:
         return f"{BASE}/{self.name}/v{version}/schema.json"
@@ -53,6 +54,7 @@ BUILTINS = {
         Builtin("ml", "1.1.0", ("ml",)),
         Builtin("scientific", "1.0.0", ("scientific",)),
         Builtin("annotation", "1.0.0", ("annotation",)),
+        Builtin("values", "1.0.0", ("values",), collection_check=True),
     )
 }
 OWNERS = {namespace: builtin.identifier for builtin in BUILTINS.values() for namespace in builtin.namespaces}
@@ -145,6 +147,18 @@ def namespace_summaries() -> dict[str, list[Any]]:
         for namespace, value in _namespace_classes(builtin, load(builtin)):
             summaries = found.setdefault(namespace, [])
             summaries += [summary for summary in getattr(value, "__taco_summaries__", ()) if summary not in summaries]
+    return found
+
+
+def check_collection(document: Mapping[str, Any]) -> list[str]:
+    """Run the built-in checks that compare one extension's fields with another's."""
+    found: list[str] = []
+    for builtin in used_builtins(document):
+        if not builtin.collection_check:
+            continue
+        check: Callable[[Mapping[str, Any]], list[str]] | None = getattr(load(builtin), "check_collection", None)
+        if check is not None:
+            found += check(document)
     return found
 
 

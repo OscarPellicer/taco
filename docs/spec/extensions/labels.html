@@ -64,6 +64,7 @@
         <li><a href="../../spec/extensions/ml.html">ML</a></li>
         <li><a href="../../spec/extensions/scientific.html">Scientific</a></li>
         <li><a href="../../spec/extensions/annotation.html">Annotation</a></li>
+        <li><a href="../../spec/extensions/values.html">Values</a></li>
       </ol>
     </nav>
 
@@ -132,7 +133,12 @@ without ground truth with <code>nodata</code>, and identifies their source legen
 </code></pre>
 <p>A dataset MUST store <code>labels:files</code>, <code>labels:columns</code>, or both, and neither may be empty.</p>
 <p>Codes are non-negative integers written as JSON keys and need not be contiguous. Each code maps to a class with a non-empty <code>name</code> and, optionally, a non-empty <code>description</code> and a boolean <code>nodata</code>; no other keys are allowed. A class SHOULD have a description when the source defines the class, and a writer SHOULD NOT invent one when it does not. Names MUST NOT repeat within a file or column.</p>
-<p>A code that carries no ground truth, such as unlabelled pixels, areas outside the survey or padding, still gets a class like any other. That class SHOULD set <code>nodata</code> to <code>true</code>, so a reader can leave the code out of a loss or a metric without guessing from its name, as <code>ignore_index</code> does in PyTorch. A missing <code>nodata</code> means <code>false</code>. Several codes MAY be <code>nodata</code>. It marks codes of the labelled file or column, not nodata in the input imagery.</p>
+<p>A code without ground truth, such as unlabelled pixels, areas outside the survey
+or padding, still needs a class. That class SHOULD set <code>nodata</code> to <code>true</code> so
+readers can exclude it from losses and metrics without guessing from its name,
+as PyTorch's <code>ignore_index</code> does. An omitted <code>nodata</code> means <code>false</code>; several
+codes MAY set it. This marks codes in the labelled file or column. Use
+<a href="values.html">Values</a> for nodata in other files, such as input imagery.</p>
 <p>Every key of <code>labels:files</code> MUST be a declaration in <code>taco:structure</code>. The file contents are not checked.</p>
 <p>Every key of <code>labels:columns</code> MUST be a field in <code>taco:metadata</code>. It may occur at more than one level; its codes have the same meaning at each. Each column MUST store integers or lists of integers, such as <code>list&lt;uint8&gt;</code>. Every non-null code MUST have a class. <code>taco.validate()</code> checks the stored rows.</p>
 <p>Each key in <code>labels:legends</code> MUST also occur in <code>labels:files</code> or

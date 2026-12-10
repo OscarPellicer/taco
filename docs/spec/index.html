@@ -64,6 +64,7 @@
         <li><a href="../spec/extensions/ml.html">ML</a></li>
         <li><a href="../spec/extensions/scientific.html">Scientific</a></li>
         <li><a href="../spec/extensions/annotation.html">Annotation</a></li>
+        <li><a href="../spec/extensions/values.html">Values</a></li>
       </ol>
     </nav>
 
@@ -258,11 +259,12 @@
 </tbody>
 </table>
 <p>Folder and file names MUST NOT contain <code>&lt;</code>, <code>&gt;</code>, <code>:</code>, <code>&quot;</code>, <code>\</code>, <code>|</code>, or <code>?</code>, and MUST NOT end with a space or period. The characters <code>*</code>, <code>[</code>, and <code>]</code> are reserved for variable sequence declarations.</p>
+<p>A folder or file name MUST NOT be a Windows device name: <code>CON</code>, <code>PRN</code>, <code>AUX</code>, <code>NUL</code>, <code>COM0</code> to <code>COM9</code>, or <code>LPT0</code> to <code>LPT9</code>, in any letter case, with or without an extension. <code>con.tif</code> and <code>aux</code> are invalid; <code>icon.tif</code> and <code>con_mask.tif</code> are valid.</p>
 <p>A folder name MUST NOT end with <code>.parquet</code>, ignoring letter case. The table of a folder named <code>x</code> is the file <code>x.parquet</code> (Section 7.1), which would otherwise collide with the directory of a sibling folder named <code>x.parquet</code>. A folder name MUST NOT exceed 247 bytes, so that its Parquet filename stays within the 255-byte limit of common file systems.</p>
 <h3 id="54-metadata">5.4. Metadata</h3>
 <p>Tabular metadata describes the sample and the nodes inside it. A node is either a folder or a file. Collection metadata is global to the dataset and is defined separately in Section 5.5.</p>
 <p>The tabular metadata schema is written to <code>taco:metadata</code>. Each level maps qualified field names to their declarations.</p>
-<p>Every field MUST declare the following properties. Its type MUST be representable in Apache Parquet: a <code>struct</code> has at least one field, a decimal scale lies between 0 and its precision, and a <code>fixed_size_binary</code> size is at least 1. Sizes, precisions, and scales are decimal integers. A struct field name MUST be non-empty, MUST NOT start or end with whitespace, and MUST NOT contain <code>:</code>, <code>,</code>, <code>&lt;</code>, <code>&gt;</code>, <code>[</code>, <code>]</code>, <code>(</code>, or <code>)</code>.</p>
+<p>Every field MUST declare the following properties. Its type MUST be representable in Apache Parquet: a <code>struct</code> has at least one field, a decimal scale lies between 0 and its precision, and a <code>fixed_size_binary</code> size is at least 1. A decimal precision MUST NOT exceed 38, the largest that DuckDB reads as a decimal. Sizes, precisions, and scales are decimal integers. A struct field name MUST be non-empty, MUST NOT start or end with whitespace, and MUST NOT contain <code>:</code>, <code>,</code>, <code>&lt;</code>, <code>&gt;</code>, <code>[</code>, <code>]</code>, <code>(</code>, or <code>)</code>.</p>
 <table class="spec">
 <thead>
 <tr>
@@ -300,7 +302,7 @@
 <tbody>
 <tr>
 <td>Scalar</td>
-<td><code>bool</code>, signed and unsigned integers from 8 to 64 bits, <code>float16</code>, <code>float</code>, <code>double</code>, <code>string</code>, <code>large_string</code>, <code>binary</code>, <code>large_binary</code>, <code>date32</code>, <code>date64</code></td>
+<td><code>bool</code>, signed and unsigned integers from 8 to 64 bits, <code>float16</code>, <code>float</code>, <code>double</code>, <code>string</code>, <code>large_string</code>, <code>binary</code>, <code>large_binary</code>, <code>date32</code></td>
 </tr>
 <tr>
 <td>Temporal</td>
@@ -312,7 +314,7 @@
 </tr>
 </tbody>
 </table>
-<p>Integer names are <code>int8</code>, <code>int16</code>, <code>int32</code>, <code>int64</code>, <code>uint8</code>, <code>uint16</code>, <code>uint32</code>, and <code>uint64</code>. Time units are <code>s</code>, <code>ms</code>, <code>us</code>, and <code>ns</code>.</p>
+<p>Integer names are <code>int8</code>, <code>int16</code>, <code>int32</code>, <code>int64</code>, <code>uint8</code>, <code>uint16</code>, <code>uint32</code>, and <code>uint64</code>. Time units are <code>s</code>, <code>ms</code>, <code>us</code>, and <code>ns</code>, except that <code>timestamp</code> and <code>time32</code> do not take <code>s</code>: Parquet stores <code>timestamp[s]</code> as <code>timestamp[ms]</code> and <code>time32[s]</code> as <code>time32[ms]</code>, so the column would not match its declaration. For the same reason the date type is <code>date32</code>, not <code>date64</code>.</p>
 <p>Nested values are non-nullable by default. A <code>?</code> suffix makes a nested value nullable. The top-level type MUST NOT use <code>?</code> because top-level nullability is declared by the field's <code>nullable</code> property. Map keys MUST NOT be nullable.</p>
 <p>For example, <code>list&lt;int64&gt;</code> does not allow null list items, while <code>list&lt;int64?&gt;</code> does. The following type allows null values for <code>minimum</code> but not for <code>valid_count</code>.</p>
 <pre><code>struct&lt;minimum: double?, valid_count: uint64&gt;
@@ -587,6 +589,11 @@
 <tr>
 <td><a href="extensions/annotation.html">Annotation</a></td>
 <td><code>annotation</code></td>
+<td>Collection</td>
+</tr>
+<tr>
+<td><a href="extensions/values.html">Values</a></td>
+<td><code>values</code></td>
 <td>Collection</td>
 </tr>
 </tbody>

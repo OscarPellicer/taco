@@ -386,6 +386,28 @@ INVALID: dict[str, tuple[str, Callable[[dict[str, Any]], Any]]] = {
         "annotation",
         lambda d: sample(d).update({"annotation:box": {"type": "string", "nullable": True, "description": ""}}),
     ),
+    # Values
+    "values not listed": ("values", without_extension("values")),
+    "values files missing": ("values", drop("values:files")),
+    "values files empty": ("values", lambda d: d.update({"values:files": {}})),
+    "values file without bands": ("values", lambda d: d["values:files"].update({"dem.tif": []})),
+    "values file as an object": (
+        "values",
+        lambda d: d["values:files"].update({"dem.tif": d["values:files"]["dem.tif"][0]}),
+    ),
+    "values band without a name": ("values", lambda d: d["values:files"]["dem.tif"][0].pop("band")),
+    "values blank band name": ("values", lambda d: d["values:files"]["dem.tif"][0].update(band=" ")),
+    "values string scale": ("values", lambda d: d["values:files"]["dem.tif"][0].update(scale="0.0001")),
+    "values boolean offset": ("values", lambda d: d["values:files"]["dem.tif"][0].update(offset=True)),
+    "values empty unit": ("values", lambda d: d["values:files"]["dem.tif"][0].update(unit="")),
+    "values nodata word": ("values", lambda d: d["values:files"]["dem.tif"][0].update(nodata="none")),
+    "values boolean nodata": ("values", lambda d: d["values:files"]["dem.tif"][0].update(nodata=False)),
+    "values extra key": ("values", lambda d: d["values:files"]["dem.tif"][0].update(gsd=30)),
+    "unknown values field": ("values", lambda d: d.update({"values:bands": []})),
+    "values level field": (
+        "values",
+        lambda d: sample(d).update({"values:scale": {"type": "double", "nullable": True, "description": ""}}),
+    ),
     # Instrument
     "instrument not listed": ("instrument", without_extension("instrument")),
     "instrument files missing": ("instrument", drop("instrument:files")),

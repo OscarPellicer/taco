@@ -242,10 +242,11 @@
         <tr><td><a href="spec/extensions/geoenrich.html">GeoEnrich</a></td><td><code>geoenrich</code></td><td>Values at each sample's position from global layers: elevation, climate, soil, population, country.</td></tr>
         <tr><td><a href="spec/extensions/split.html">Split</a></td><td><code>split</code></td><td><code>train</code>, <code>validation</code>, <code>test</code> or <code>excluded</code> per sample, counted in <code>split:counts</code>.</td></tr>
         <tr><td><a href="spec/extensions/instrument.html">Instrument</a></td><td><code>instrument</code></td><td>The bands of each file and the instruments that took them.</td></tr>
-        <tr><td><a href="spec/extensions/labels.html">Labels</a></td><td><code>labels</code></td><td>Class names, with optional descriptions, for codes in a file or metadata column.</td></tr>
+        <tr><td><a href="spec/extensions/labels.html">Labels</a></td><td><code>labels</code></td><td>Class names and nodata for codes in files or metadata columns; optional source legends.</td></tr>
         <tr><td><a href="spec/extensions/ml.html">ML</a></td><td><code>ml</code></td><td>Which files or fields are model inputs and which are targets.</td></tr>
         <tr><td><a href="spec/extensions/scientific.html">Scientific</a></td><td><code>scientific</code></td><td>A dataset DOI, its citation, and publication citations.</td></tr>
         <tr><td><a href="spec/extensions/annotation.html">Annotation</a></td><td><code>annotation</code></td><td>What a column of boxes, points or polygons holds and the file it refers to.</td></tr>
+        <tr><td><a href="spec/extensions/values.html">Values</a></td><td><code>values</code></td><td>Scale, offset, unit and nodata of each band of a file.</td></tr>
       </table>
       <p><a href="api-extensions.html">Extensions</a> shows how to bind each one, its parameters and an example. A namespace that no listed extension owns is yours: its fields are valid and carry the meaning you give them in their descriptions.</p>
 

@@ -39,7 +39,7 @@ def _looks_like_taco_folder(path: Path) -> bool:
 
 
 def _interprets_values(name: str) -> bool:
-    return name.startswith("labels:") or name == "instrument:files"
+    return name.startswith("labels:") or name in {"instrument:files", "values:files"}
 
 
 def _is_sample_directory(name: str) -> bool:

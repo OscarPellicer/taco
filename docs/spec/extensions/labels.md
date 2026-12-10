@@ -49,7 +49,12 @@ A dataset MUST store `labels:files`, `labels:columns`, or both, and neither may 
 
 Codes are non-negative integers written as JSON keys and need not be contiguous. Each code maps to a class with a non-empty `name` and, optionally, a non-empty `description` and a boolean `nodata`; no other keys are allowed. A class SHOULD have a description when the source defines the class, and a writer SHOULD NOT invent one when it does not. Names MUST NOT repeat within a file or column.
 
-A code that carries no ground truth, such as unlabelled pixels, areas outside the survey or padding, still gets a class like any other. That class SHOULD set `nodata` to `true`, so a reader can leave the code out of a loss or a metric without guessing from its name, as `ignore_index` does in PyTorch. A missing `nodata` means `false`. Several codes MAY be `nodata`. It marks codes of the labelled file or column, not nodata in the input imagery.
+A code without ground truth, such as unlabelled pixels, areas outside the survey
+or padding, still needs a class. That class SHOULD set `nodata` to `true` so
+readers can exclude it from losses and metrics without guessing from its name,
+as PyTorch's `ignore_index` does. An omitted `nodata` means `false`; several
+codes MAY set it. This marks codes in the labelled file or column. Use
+[Values](values.md) for nodata in other files, such as input imagery.
 
 Every key of `labels:files` MUST be a declaration in `taco:structure`. The file contents are not checked.
 

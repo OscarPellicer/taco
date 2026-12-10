@@ -150,6 +150,7 @@
         <tr><td><a href="#ml">ML</a></td><td><a href="#ml"><code>ml=ML(...)</code></a></td><td>collection</td><td>no</td></tr>
         <tr><td><a href="#scientific">Scientific</a></td><td><a href="#scientific"><code>scientific=Scientific(...)</code></a></td><td>collection</td><td>based on the <a href="https://github.com/stac-extensions/scientific" rel="noopener noreferrer"><code>sci</code> extension</a></td></tr>
         <tr><td><a href="#annotation">Annotation</a></td><td><a href="#annotation"><code>annotation=Annotation(...)</code></a></td><td>collection</td><td>no</td></tr>
+        <tr><td><a href="#values">Values</a></td><td><a href="#values"><code>values=Values(...)</code></a></td><td>collection</td><td>similar to STAC <a href="https://github.com/stac-extensions/raster" rel="noopener noreferrer"><code>raster:bands</code></a></td></tr>
       </table>
       <p>The examples below share this setup and run in order:</p>
 <pre><code class="language-python">from datetime import datetime, timezone
@@ -399,7 +400,7 @@ lima.collection.metadata["scientific"]</code></pre>
 
       <h3 id="annotation">Annotation</h3>
 <pre><code class="sig language-python">Annotation(*, columns)</code></pre>
-      <p>What each metadata column of geometries holds: its <code>format</code> (<code>xyxy</code>, <code>xywh</code>, <code>cxcywh</code>, <code>cxcywha</code>, <code>xyxyxyxy</code>, <code>xy</code> or <code>polygon</code>), <code>pixel</code> or <code>normalized</code> <code>coordinates</code>, the <code>file</code> whose pixel grid they refer to, and the field of their class codes. A column stores one geometry per row as a list of numbers, or several as a list of lists.</p>
+      <p>Describes geometry columns: their format, pixel or normalized coordinates, reference file and optional class field. Each row holds one geometry as a list of numbers, or several as a list of lists. Rotated boxes also declare an angle convention.</p>
 <pre><code class="language-python">from pydantic import BaseModel
 from taco.extensions.collection.annotation import Annotation
 
@@ -424,6 +425,32 @@ lima.collection.metadata["annotation"]</code></pre>
                                'file': 'image.png',
                                'classes': 'objects:category'}}}</code></pre>
       <p>Fields and rules: <a href="spec/extensions/annotation.html">Annotation extension</a>.</p>
+
+      <h3 id="values">Values</h3>
+<pre><code class="sig language-python">Values(*, files)
+Band(band, scale=None, offset=None, unit=None, nodata=None)</code></pre>
+      <p>Lists every band of each described file in file order, with optional scale, offset, unit and nodata. Check nodata before applying <code>physical = stored * scale + offset</code>. Band names must match Instrument when both list a file. Set nodata codes in Labels for files it describes.</p>
+<pre><code class="language-python">from taco.extensions.collection.values import Band, Values
+
+contract = taco.Contract(structure=["landsat.tif"])
+lima = build(
+    "values.zip",
+    contract,
+    [taco.Sample(id="lima-a", assets=[taco.Asset(b"l", path="landsat.tif")])],
+    values=Values(files={"landsat.tif": [
+        Band("SR_B1", scale=0.0000275, offset=-0.2, nodata=0),
+        Band("ST_B10", scale=0.00341802, offset=149.0, unit="K", nodata=0),
+    ]}),
+)
+lima.collection.metadata["values"]["files"]["landsat.tif"]</code></pre>
+<pre class="output"><code>[{'band': 'SR_B1', 'scale': 2.75e-05, 'offset': -0.2, 'nodata': 0},
+ {'band': 'ST_B10',
+  'scale': 0.00341802,
+  'offset': 149.0,
+  'unit': 'K',
+  'nodata': 0}]</code></pre>
+      <p class="stac">Similar to STAC's <a href="https://github.com/stac-extensions/raster" rel="noopener noreferrer">raster extension</a>: <code>scale</code>, <code>offset</code>, <code>unit</code> and <code>nodata</code> of each band.</p>
+      <p>Fields and rules: <a href="spec/extensions/values.html">Values extension</a>.</p>
 
       <h2 class="part" id="custom">Writing an extension</h2>
       <p>Subclass <code>taco.Extension</code>, a frozen dataclass, and bind an instance in a <code>Level</code>. The writer calls <code>run</code> once per batch, after the files are local.</p>

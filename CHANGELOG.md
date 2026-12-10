@@ -14,6 +14,8 @@ JavaScript reader are documented here. The format follows
   rotated boxes, points or polygons, their layout, pixel or normalized
   coordinates, the file whose grid they use and the field with their class
   codes. A rotated box declares its angle convention as released.
+- Values 1.0.0, a proposal, records each band's scale, offset, unit and nodata.
+  It checks band order against Instrument and leaves labeled nodata codes to Labels.
 
 ### Changed
 
@@ -27,7 +29,7 @@ JavaScript reader are documented here. The format follows
   Sentinel-1A through 1D, EnMAP and PRISMA identifiers; entries without bands
   require a supplied instrument record.
 - The core builds with Karu 0.6.2.
-- The `annotation` namespace belongs to the annotation extension.
+- The `annotation` and `values` namespaces belong to their extensions.
 
 ### Fixed
 
@@ -56,8 +58,8 @@ JavaScript reader are documented here. The format follows
   that leave too little room fail early.
 - `consolidate(overwrite=True)` refuses a target that holds a partition or is
   not a TACOCAT catalog.
-- FOLDER append rejects changes to `labels:*` and `instrument:files` that
-  would reinterpret stored codes or bands.
+- FOLDER append rejects changes to `labels:*`, `instrument:files` and
+  `values:files` that would reinterpret stored data.
 - New structure names reject Windows device names. Stored contracts still
   open, and `validate` reports such names.
 - The core rejects structure entries that differ only in case or whose
