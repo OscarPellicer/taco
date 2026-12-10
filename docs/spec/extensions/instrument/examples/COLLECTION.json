@@ -24,7 +24,7 @@
     "sample": {}
   },
   "taco:extensions": [
-    "https://asterisk.coop/taco/spec/extensions/instrument/v1.2.0/schema.json"
+    "https://asterisk.coop/taco/spec/extensions/instrument/v1.1.0/schema.json"
   ],
   "instrument:files": {
     "s2.tif": {
@@ -51,25 +51,45 @@
     },
     "stack.tif": [
       {
+        "band": "B2",
         "instruments": [
           "MSI_S2A",
           "MSI_S2B"
-        ],
-        "bands": [
-          "B2",
-          "B3",
-          "B4",
-          "B8"
         ]
       },
       {
+        "band": "B3",
+        "instruments": [
+          "MSI_S2A",
+          "MSI_S2B"
+        ]
+      },
+      {
+        "band": "B4",
+        "instruments": [
+          "MSI_S2A",
+          "MSI_S2B"
+        ]
+      },
+      {
+        "band": "B8",
+        "instruments": [
+          "MSI_S2A",
+          "MSI_S2B"
+        ]
+      },
+      {
+        "band": "VV",
         "instruments": [
           "CSAR_S1A",
           "CSAR_S1C"
-        ],
-        "bands": [
-          "VV",
-          "VH"
+        ]
+      },
+      {
+        "band": "VH",
+        "instruments": [
+          "CSAR_S1A",
+          "CSAR_S1C"
         ]
       }
     ]

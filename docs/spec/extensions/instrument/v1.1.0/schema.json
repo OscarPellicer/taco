@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://asterisk.coop/taco/spec/extensions/instrument/v1.1.0/schema.json",
   "title": "Instrument",
-  "description": "Instruments and their spectral or radar bands for each file.",
+  "description": "Instruments and their spectral or radar bands for each file, which may stack bands from different instruments.",
   "type": "object",
   "required": [
     "taco:extensions",
@@ -35,34 +35,18 @@
         "pattern": "\\S"
       },
       "additionalProperties": {
-        "type": "object",
-        "required": [
-          "instruments",
-          "bands"
-        ],
-        "properties": {
-          "instruments": {
-            "type": "array",
-            "minItems": 1,
-            "uniqueItems": true,
-            "items": {
-              "type": "string",
-              "minLength": 1,
-              "pattern": "\\S"
-            }
+        "oneOf": [
+          {
+            "$ref": "#/$defs/file"
           },
-          "bands": {
+          {
             "type": "array",
             "minItems": 1,
-            "uniqueItems": true,
             "items": {
-              "type": "string",
-              "minLength": 1,
-              "pattern": "\\S"
+              "$ref": "#/$defs/band"
             }
           }
-        },
-        "additionalProperties": false
+        ]
       }
     },
     "instrument:instruments": {
@@ -187,6 +171,61 @@
     ]
   },
   "$defs": {
+    "file": {
+      "type": "object",
+      "required": [
+        "instruments",
+        "bands"
+      ],
+      "properties": {
+        "instruments": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\S"
+          }
+        },
+        "bands": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\S"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "band": {
+      "type": "object",
+      "required": [
+        "band",
+        "instruments"
+      ],
+      "properties": {
+        "band": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S"
+        },
+        "instruments": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\S"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
     "level": {
       "type": "object",
       "propertyNames": {
