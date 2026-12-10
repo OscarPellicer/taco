@@ -282,7 +282,8 @@ handle the antimeridian without loading the table.
 For each declared file, `Instrument(files=...)` lists compatible instruments
 and bands in file order. Each instrument must define every band listed for that file.
 Sentinel-1 (`CSAR_S1A` through `CSAR_S1D`) uses polarization names such as `VV`
-and `VH`. Known IDs resolve against the bundled AEOI catalogue. Use
+and `VH`. A mixed stack uses `[{"band": ..., "instruments": [...]}]` in file order
+(Instrument 1.1.0). Known IDs resolve against the bundled AEOI catalogue. Use
 `instruments=...` for new IDs or AEOI entries without bands. Pass an `Instrument`
 model so the writer resolves known records. Refresh the catalogue with
 `python tools/update_aeoi.py`.

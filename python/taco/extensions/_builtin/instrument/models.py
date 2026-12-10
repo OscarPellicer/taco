@@ -102,6 +102,8 @@ class _InstrumentRecord(BaseModel):
 
 
 class _FileRecord(BaseModel):
+    """Bands that each of the listed instruments can provide, in file order."""
+
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     instruments: list[_Name] = Field(min_length=1)
@@ -115,15 +117,44 @@ class _FileRecord(BaseModel):
         return values
 
 
+class _BandEntry(BaseModel):
+    """One band of a file and the instruments that can provide it."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    band: _Name
+    instruments: list[_Name] = Field(min_length=1)
+
+    @field_validator("instruments")
+    @classmethod
+    def _distinct(cls, values: list[str]) -> list[str]:
+        if len(set(values)) != len(values):
+            raise ValueError("must not repeat a name")
+        return values
+
+
+_File = _FileRecord | Annotated[list[_BandEntry], Field(min_length=1)]
+
+
+def _bands(file: _File) -> list[tuple[str, list[str]]]:
+    """Each band of a file, in order, with the instruments that can provide it."""
+    if isinstance(file, list):
+        return [(entry.band, entry.instruments) for entry in file]
+    return [(band, file.instruments) for band in file.bands]
+
+
 class Instrument(BaseModel):
-    """Instruments and bands used by each structure entry."""
+    """Instruments and ordered bands for each file.
+
+    A mixed stack lists each band with its compatible instruments.
+    """
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     __taco_scopes__: ClassVar[frozenset[str]] = frozenset({"collection"})
     __taco_namespace__: ClassVar[str | None] = "instrument"
 
-    files: dict[_Name, _FileRecord] = Field(min_length=1)
+    files: dict[_Name, _File] = Field(min_length=1)
     instruments: dict[_Name, _InstrumentRecord] = Field(default_factory=dict)
 
     @model_validator(mode="after")
@@ -137,18 +168,20 @@ class Instrument(BaseModel):
         if clashes:
             raise ValueError(f"AEOI {version} already defines bands for {clashes}; remove them from instruments")
         for path, file in self.files.items():
-            for identifier in file.instruments:
+            pairs = _bands(file)
+            for identifier in dict.fromkeys(name for _, names in pairs for name in names):
                 if identifier in self.instruments:
                     bands = set(self.instruments[identifier].bands)
                 elif identifier in known:
                     bands = set(_aeoi_record(identifier)["bands"])
                     if not bands:
                         raise ValueError(
-                            f"AEOI {version} has no bands for {identifier!r} used by {path!r}; supply its record in instruments"
+                            f"AEOI {version} has no bands for {identifier!r} used by {path!r}; "
+                            "supply its record in instruments"
                         )
                 else:
                     raise ValueError(f"{identifier!r} used by {path!r} is not in AEOI {version}. Add it to instruments")
-                missing = [band for band in file.bands if band not in bands]
+                missing = [band for band, names in pairs if identifier in names and band not in bands]
                 if missing:
                     raise ValueError(f"{path!r} lists bands {missing} that {identifier!r} does not have")
         return self
@@ -162,8 +195,9 @@ class Instrument(BaseModel):
     def _resolved(self) -> dict[str, Any]:
         used: dict[str, set[str]] = {}
         for file in self.files.values():
-            for identifier in file.instruments:
-                used.setdefault(identifier, set()).update(file.bands)
+            for band, identifiers in _bands(file):
+                for identifier in identifiers:
+                    used.setdefault(identifier, set()).add(band)
         records = {}
         for identifier in sorted(used):
             if identifier in self.instruments:
@@ -173,7 +207,12 @@ class Instrument(BaseModel):
             record["bands"] = {name: value for name, value in record["bands"].items() if name in used[identifier]}
             records[identifier] = record
         return {
-            "files": {path: file.model_dump(mode="json") for path, file in self.files.items()},
+            "files": {
+                path: [entry.model_dump(mode="json") for entry in file]
+                if isinstance(file, list)
+                else file.model_dump(mode="json")
+                for path, file in self.files.items()
+            },
             "instruments": records,
             "catalogue": _catalogue_pointer(),
         }

@@ -158,8 +158,18 @@ instrument with several frequencies, the band name combines the frequency key
 and polarization, as in <code>L_HH</code>.</p>
 <p>A file can list interchangeable instruments: the same band stack might come from
 Sentinel-2A or Sentinel-2B. Each listed instrument MUST define every band in the
-file. The list cannot describe a stack assembled from bands supplied by different
-instruments.</p>
+file.</p>
+<p>For a file assembled from different instruments, list each band and its
+compatible instruments in file order. Each instrument MUST define the band.
+For example, Sentinel-2 bands and Sentinel-1 polarizations can share a file:</p>
+<pre><code class="language-json">&quot;instrument:files&quot;: {
+  &quot;stack.tif&quot;: [
+    {&quot;band&quot;: &quot;B4&quot;, &quot;instruments&quot;: [&quot;MSI_S2A&quot;, &quot;MSI_S2B&quot;]},
+    {&quot;band&quot;: &quot;VV&quot;, &quot;instruments&quot;: [&quot;CSAR_S1A&quot;, &quot;CSAR_S1C&quot;]}
+  ]
+}
+</code></pre>
+<p>Two entries may share a band name; their positions distinguish them.</p>
 <p>Every key of <code>instrument:files</code> MUST be a declaration in <code>taco:structure</code>. The writer
 resolves known identifiers from AEOI, copies only the bands in use, and records the
 catalogue version and commit. A custom record needs a non-empty <code>name</code>, <code>type</code> and
@@ -180,6 +190,10 @@ taco.Collection(
             &quot;s2.tif&quot;: {&quot;instruments&quot;: [&quot;MSI_S2A&quot;, &quot;MSI_S2B&quot;], &quot;bands&quot;: [&quot;B2&quot;, &quot;B3&quot;, &quot;B4&quot;, &quot;B8&quot;]},
             &quot;s1.tif&quot;: {&quot;instruments&quot;: [&quot;CSAR_S1A&quot;, &quot;CSAR_S1C&quot;], &quot;bands&quot;: [&quot;VV&quot;, &quot;VH&quot;]},
             &quot;cam.tif&quot;: {&quot;instruments&quot;: [&quot;MY_CAMERA&quot;], &quot;bands&quot;: [&quot;B1&quot;]},
+            &quot;stack.tif&quot;: [
+                {&quot;band&quot;: &quot;B4&quot;, &quot;instruments&quot;: [&quot;MSI_S2A&quot;, &quot;MSI_S2B&quot;]},
+                {&quot;band&quot;: &quot;VV&quot;, &quot;instruments&quot;: [&quot;CSAR_S1A&quot;, &quot;CSAR_S1C&quot;]},
+            ],
         },
         instruments={
             &quot;MY_CAMERA&quot;: {

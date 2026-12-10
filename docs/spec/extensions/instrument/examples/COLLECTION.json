@@ -16,6 +16,7 @@
   "taco:structure": [
     "s2.tif",
     "s1.tif",
+    "stack.tif",
     "mask.tif"
   ],
   "taco:metadata": {
@@ -47,7 +48,51 @@
         "VV",
         "VH"
       ]
-    }
+    },
+    "stack.tif": [
+      {
+        "band": "B2",
+        "instruments": [
+          "MSI_S2A",
+          "MSI_S2B"
+        ]
+      },
+      {
+        "band": "B3",
+        "instruments": [
+          "MSI_S2A",
+          "MSI_S2B"
+        ]
+      },
+      {
+        "band": "B4",
+        "instruments": [
+          "MSI_S2A",
+          "MSI_S2B"
+        ]
+      },
+      {
+        "band": "B8",
+        "instruments": [
+          "MSI_S2A",
+          "MSI_S2B"
+        ]
+      },
+      {
+        "band": "VV",
+        "instruments": [
+          "CSAR_S1A",
+          "CSAR_S1C"
+        ]
+      },
+      {
+        "band": "VH",
+        "instruments": [
+          "CSAR_S1A",
+          "CSAR_S1C"
+        ]
+      }
+    ]
   },
   "instrument:instruments": {
     "CSAR_S1A": {

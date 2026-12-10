@@ -77,8 +77,22 @@ and polarization, as in `L_HH`.
 
 A file can list interchangeable instruments: the same band stack might come from
 Sentinel-2A or Sentinel-2B. Each listed instrument MUST define every band in the
-file. The list cannot describe a stack assembled from bands supplied by different
-instruments.
+file.
+
+For a file assembled from different instruments, list each band and its
+compatible instruments in file order. Each instrument MUST define the band.
+For example, Sentinel-2 bands and Sentinel-1 polarizations can share a file:
+
+```json
+"instrument:files": {
+  "stack.tif": [
+    {"band": "B4", "instruments": ["MSI_S2A", "MSI_S2B"]},
+    {"band": "VV", "instruments": ["CSAR_S1A", "CSAR_S1C"]}
+  ]
+}
+```
+
+Two entries may share a band name; their positions distinguish them.
 
 Every key of `instrument:files` MUST be a declaration in `taco:structure`. The writer
 resolves known identifiers from AEOI, copies only the bands in use, and records the
@@ -106,6 +120,10 @@ taco.Collection(
             "s2.tif": {"instruments": ["MSI_S2A", "MSI_S2B"], "bands": ["B2", "B3", "B4", "B8"]},
             "s1.tif": {"instruments": ["CSAR_S1A", "CSAR_S1C"], "bands": ["VV", "VH"]},
             "cam.tif": {"instruments": ["MY_CAMERA"], "bands": ["B1"]},
+            "stack.tif": [
+                {"band": "B4", "instruments": ["MSI_S2A", "MSI_S2B"]},
+                {"band": "VV", "instruments": ["CSAR_S1A", "CSAR_S1C"]},
+            ],
         },
         instruments={
             "MY_CAMERA": {

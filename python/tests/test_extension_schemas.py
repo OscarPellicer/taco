@@ -393,6 +393,17 @@ INVALID: dict[str, tuple[str, Callable[[dict[str, Any]], Any]]] = {
     "instrument catalogue missing": ("instrument", drop("instrument:catalogue")),
     "unknown instrument field": ("instrument", lambda d: d.update({"instrument:sensor": "MSI"})),
     "instrument file option": ("instrument", lambda d: d["instrument:files"]["s2.tif"].update(nodata=0)),
+    "instrument empty band list": ("instrument", lambda d: d["instrument:files"].update({"stack.tif": []})),
+    "instrument band list of entries": (
+        "instrument",
+        lambda d: d["instrument:files"].update({"stack.tif": [d["instrument:files"]["s2.tif"]]}),
+    ),
+    "instrument band option": ("instrument", lambda d: d["instrument:files"]["stack.tif"][1].update(nodata=0)),
+    "instrument band without name": ("instrument", lambda d: d["instrument:files"]["stack.tif"][1].pop("band")),
+    "instrument band repeats an instrument": (
+        "instrument",
+        lambda d: d["instrument:files"]["stack.tif"][1].update(instruments=["MSI_S2A", "MSI_S2A"]),
+    ),
     "instrument band without bandwidth": (
         "instrument",
         lambda d: d["instrument:instruments"]["MSI_S2A"]["bands"]["B2"].pop("bandwidth"),
