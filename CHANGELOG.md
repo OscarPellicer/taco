@@ -20,8 +20,9 @@ JavaScript reader are documented here. The format follows
 - Instrument 1.1.0 supports radar bands alongside spectral bands, and lists
   each band with its compatible instruments in a file assembled from several
   instruments.
-- Each built-in extension accepts only its current version. Instrument 1.0.0,
-  Labels 1.0.0 to 1.2.0 and ML 1.0.0 are no longer bundled.
+- Instrument, Labels and ML bundle only their current extension versions.
+  Older schema URLs remain published; readers open those datasets, but writers
+  and `validate()` reject them.
 - The bundled AEOI catalogue is pinned to commit 320cc510d696. It adds
   Sentinel-1A through 1D, EnMAP and PRISMA identifiers; entries without bands
   require a supplied instrument record.
