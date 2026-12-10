@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import struct
 from dataclasses import dataclass
-from datetime import date, datetime, timezone
+from datetime import UTC, date, datetime
 from decimal import Decimal
 from typing import Annotated
 
@@ -90,7 +90,7 @@ def stac(
     **values: object,
 ) -> taco.extensions.sample.stac.STAC:
     x = -76.0 + index
-    moment = datetime(2024, 1, index + 1, tzinfo=timezone.utc)
+    moment = datetime(2024, 1, index + 1, tzinfo=UTC)
     if footprint:
         bounds = (x - 0.125, -12.125, x + 0.125, -11.875)
         derived = {"bbox": bounds, "centroid": (x, -12.0)} if with_bbox else {}
@@ -117,8 +117,8 @@ def spatial_profile(
             proj_transform=(0.25 / 16, 0, x - 0.125, 0, -0.25 / 16, -11.875),
         )
     return model(
-        start_datetime=datetime(2024, 1, index + 1, tzinfo=timezone.utc),
-        end_datetime=datetime(2024, 1, index + 2, tzinfo=timezone.utc),
+        start_datetime=datetime(2024, 1, index + 1, tzinfo=UTC),
+        end_datetime=datetime(2024, 1, index + 2, tzinfo=UTC),
     )
 
 
@@ -394,7 +394,7 @@ def rich_metadata() -> DatasetCase:
                 rich=RichMetadata(
                     flag=index == 0,
                     payload=f"payload-{index}".encode(),
-                    timestamp=datetime(2024, 2, index + 1, tzinfo=timezone.utc),
+                    timestamp=datetime(2024, 2, index + 1, tzinfo=UTC),
                     day=date(2024, 2, index + 1),
                     amount=Decimal(f"{index + 1}.25"),
                     tags=["one", str(index)],

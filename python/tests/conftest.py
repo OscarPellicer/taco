@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Annotated
 
@@ -96,7 +96,7 @@ def make_sample(tmp_path: Path):
                     proj_code="EPSG:4326",
                     proj_shape=(256, 256),
                     proj_transform=(0.25 / 256, 0, longitude - 0.125, 0, -0.25 / 256, latitude + 0.125),
-                    datetime=datetime(2024, 1, index + 1, tzinfo=timezone.utc),
+                    datetime=datetime(2024, 1, index + 1, tzinfo=UTC),
                 ),
                 info=Info(split="train" if index % 2 == 0 else "val", cloud_cover=index * 10.5, tags=["a"]),
             ),

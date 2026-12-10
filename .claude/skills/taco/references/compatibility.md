@@ -110,7 +110,7 @@ make clean
 ```
 
 `make python` installs `duckdb==1.5.5`, the local cozip checkout (`COZIP_PYTHON`,
-default `../cozip/python`) and `python[dev,test-eo]`. Ruff targets py310 at line
+default `../cozip/python`) and `python[dev,test-eo]`. Ruff targets py311 at line
 length 120 and mypy runs strict. Pytest runs with `filterwarnings = ["error"]` and
 `xfail_strict`, so a new warning fails the suite.
 

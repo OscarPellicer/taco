@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from decimal import Decimal
 from pathlib import Path
 from typing import Annotated, ClassVar
@@ -193,7 +193,7 @@ def test_a_profile_without_centroid_gets_one_computed() -> None:
             proj_code="EPSG:4326",
             proj_shape=(16, 16),
             proj_transform=(1, 0, 0, 0, -1, 0),
-            datetime=datetime(2025, 1, 1, tzinfo=timezone.utc),
+            datetime=datetime(2025, 1, 1, tzinfo=UTC),
         )
     )
     contract.validate_sample(taco.Sample(id="missing-centroid", assets=b"x", metadata=metadata))

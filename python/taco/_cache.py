@@ -11,7 +11,7 @@ import urllib.error
 import urllib.request
 import uuid
 from collections.abc import Callable
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path, PurePosixPath
 from typing import Any, TypeVar
 from urllib.parse import urlparse
@@ -120,7 +120,12 @@ def _download(url: str, target: Path) -> None:
 def _open(url: str, method: str) -> Any:
     # Source Cooperative rejects requests without a User-Agent.
     request = urllib.request.Request(url, method=method, headers={"User-Agent": "taco-eo"})
-    return urllib.request.urlopen(request, timeout=60)
+    try:
+        return urllib.request.urlopen(request, timeout=60)
+    except urllib.error.HTTPError as exc:
+        # Python 3.15 warns when an unread error body is collected unclosed.
+        exc.close()
+        raise
 
 
 def _retrying(action: Callable[[], T]) -> T:
@@ -176,7 +181,7 @@ def _write_atomically(target: Path, text: str) -> None:
 
 
 def _now() -> str:
-    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    return datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 __all__ = ["cache_root", "cached_download"]

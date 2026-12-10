@@ -1,5 +1,5 @@
 import io
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from typing import Annotated
 
 import numpy as np
@@ -40,7 +40,7 @@ collection = taco.Collection(
     tasks=["classification"],
 )
 
-start = datetime(2024, 1, 1, tzinfo=timezone.utc)
+start = datetime(2024, 1, 1, tzinfo=UTC)
 with taco.open_writer(collection, "time-series.zip", overwrite=True) as writer:
     for site_index, length in enumerate((3, 5)):
         assets = []

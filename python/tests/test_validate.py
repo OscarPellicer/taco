@@ -6,7 +6,7 @@ import shutil
 import struct
 import zipfile
 from collections.abc import Callable
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -483,7 +483,7 @@ def test_extent_comparison_allows_for_proj_digits(folder_dataset: Path) -> None:
 
 
 STAC = taco.extensions.sample.stac.STAC
-NOON = datetime(2024, 1, 1, 12, tzinfo=timezone.utc)
+NOON = datetime(2024, 1, 1, 12, tzinfo=UTC)
 
 
 def write_boxes(path: Path, *boxes: tuple[float, float, float, float]) -> Path:

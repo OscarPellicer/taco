@@ -6,7 +6,7 @@ import math
 import sys
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from numbers import Real
 from typing import Any
 
@@ -119,15 +119,15 @@ def _parse_iso(value: object, *, name: str) -> datetime:
     else:
         raise CollectionError(f"{name} must be an ISO 8601 datetime")
     if parsed.tzinfo is None:
-        parsed = parsed.replace(tzinfo=timezone.utc)
+        parsed = parsed.replace(tzinfo=UTC)
     try:
-        return parsed.astimezone(timezone.utc)
+        return parsed.astimezone(UTC)
     except OverflowError as exc:
         raise CollectionError(f"{name} is outside the supported datetime range") from exc
 
 
 def format_iso(value: datetime) -> str:
-    return value.astimezone(timezone.utc).isoformat().replace("+00:00", "Z")
+    return value.astimezone(UTC).isoformat().replace("+00:00", "Z")
 
 
 # Match the native reader's nesting limit.
