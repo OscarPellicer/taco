@@ -6,6 +6,8 @@ JavaScript reader are documented here. The format follows
 
 ## Unreleased
 
+## 0.18.0 - 2026-12-10
+
 ### Added
 
 - Labels 1.3.0 adds `nodata` for codes without ground truth and
