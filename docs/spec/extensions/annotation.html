@@ -79,7 +79,8 @@
 <li><strong>Owner:</strong> Asterisk Labs</li>
 </ul>
 <p><a href="annotation/v1.0.0/schema.json">JSON Schema</a> · <a href="annotation/examples/COLLECTION.json">Example</a></p>
-<p>This extension says what a metadata column of geometries holds: boxes, rotated boxes, points or polygons, how their numbers are laid out, and the file whose pixels they refer to.</p>
+<p>Annotation describes boxes, rotated boxes, points and polygons in metadata
+columns: their number layout, pixel or normalized coordinates, and reference file.</p>
 <h2 class="part" id="collection-fields">Collection fields</h2>
 <table class="spec">
 <thead>
@@ -189,9 +190,18 @@
 </tr>
 </tbody>
 </table>
-<p>Every key of <code>annotation:columns</code> MUST be a field in <code>taco:metadata</code>, and <code>file</code> MUST be a fixed file in <code>taco:structure</code>, not a variable sequence, whose files need not share one grid.</p>
-<p>x grows to the right and y downwards from the top-left corner of the top-left pixel of <code>file</code>, so coordinates fall on pixel edges, not centres. A box over the first ten pixels of a row has left 0 and right 10, and width 10. Clockwise is as seen on screen. A dataset released with inclusive or one-based corners, as Pascal VOC is, MUST be converted before it is written; taco does not convert it. A polygon is one ring without holes; a shape with holes or several parts is not described by this version.</p>
-<p>Rotated boxes come in several conventions, so <code>angle</code> declares the one the dataset was released with instead of imposing one. The angle is that of the box's width side from the x axis.</p>
+<p>Every key of <code>annotation:columns</code> MUST name a field in <code>taco:metadata</code>. <code>file</code>
+MUST name a fixed file in <code>taco:structure</code>; a variable sequence may contain
+different grids.</p>
+<p>Pixel coordinates start at the top-left corner of the top-left pixel of <code>file</code>.
+x increases to the right and y downwards. Coordinates fall on pixel edges: a
+box over ten pixels has left 0, right 10 and width 10. Clockwise is as seen on
+screen.</p>
+<p>Producers MUST convert inclusive or one-based corners, such as Pascal VOC's,
+before writing; TACO does not convert them. <code>polygon</code> describes one ring
+without holes. This version does not describe holes or multipart shapes.</p>
+<p><code>angle</code> records the dataset's convention for rotated boxes. It measures the
+box's width side from the x axis.</p>
 <table class="spec">
 <thead>
 <tr>
@@ -218,7 +228,12 @@
 </tr>
 </tbody>
 </table>
-<p>A column MUST store a list of numbers, one geometry per row, or a list of such lists, several geometries per row. When that list has a fixed size, it MUST be the number of values of its format, and an even number of at least 6 for a polygon. <code>classes</code>, when given, MUST be a field at the same levels that stores an integer for one geometry per row, or a list of integers matched by position for several. Its codes SHOULD be named in <code>labels:columns</code>. <code>taco.validate()</code> checks the fields and their types, not the stored numbers.</p>
+<p>A column MUST store a numeric list for one geometry per row, or a list of
+numeric lists for several. A fixed-size list MUST have the length required by
+its format; polygons need an even length of at least 6. When given, <code>classes</code>
+MUST be a field at the same levels, with one integer per geometry or a list of
+integers matched by position. Its codes SHOULD be named in <code>labels:columns</code>.
+<code>taco.validate()</code> checks field types, not the stored numbers.</p>
 <h2 class="part" id="level-fields">Level fields</h2>
 <p>None.</p>
 <h2 class="part" id="writer">Writer</h2>

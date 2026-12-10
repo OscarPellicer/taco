@@ -10,10 +10,9 @@ JavaScript reader are documented here. The format follows
 
 - Labels 1.3.0 adds `nodata` for codes without ground truth and
   `labels:legends` for their source legend.
-- Annotation 1.0.0, a proposal, says what a geometry column holds: boxes,
-  rotated boxes, points or polygons, their layout, pixel or normalized
-  coordinates, the file whose grid they use and the field with their class
-  codes. A rotated box declares its angle convention as released.
+- Annotation 1.0.0 (proposal) describes boxes, points and polygons in metadata
+  columns: their layout, pixel or normalized coordinates, reference file and
+  class codes. Rotated boxes also declare their angle convention.
 - Values 1.0.0, a proposal, records each band's scale, offset, unit and nodata.
   It checks band order against Instrument and leaves labeled nodata codes to Labels.
 
