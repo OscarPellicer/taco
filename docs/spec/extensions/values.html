@@ -139,7 +139,7 @@
 <tr>
 <td><code>nodata</code></td>
 <td>number or string</td>
-<td>Stored value that marks missing data, or <code>&quot;nan&quot;</code>, <code>&quot;inf&quot;</code> or <code>&quot;-inf&quot;</code></td>
+<td>Stored value that marks missing data; a decimal string for an integer beyond 2^53 − 1; or <code>&quot;nan&quot;</code>, <code>&quot;inf&quot;</code> or <code>&quot;-inf&quot;</code></td>
 </tr>
 </tbody>
 </table>
@@ -149,6 +149,10 @@ MUST NOT have keys beyond those listed above.
 Check for <code>nodata</code> before applying <code>scale</code> and <code>offset</code>. A numeric <code>nodata</code>
 matches by equality. <code>&quot;nan&quot;</code> matches NaN; <code>&quot;inf&quot;</code> and <code>&quot;-inf&quot;</code> match positive
 and negative infinity, respectively.</p>
+<p>An integer <code>nodata</code> whose absolute value exceeds 2^53 − 1, such as the uint64
+maximum, MUST be a decimal string like <code>&quot;18446744073709551615&quot;</code>, because
+JavaScript, R and Julia read JSON numbers as doubles and would round it. Any
+other integer MUST be a number.</p>
 <p>If <code>values:files</code> and <code>instrument:files</code> both list a file, their band names and
 order MUST match.</p>
 <p>If <code>labels:files</code> lists a file, <code>values:files</code> MUST NOT set <code>nodata</code> for it.
@@ -172,7 +176,7 @@ taco.Collection(
     ),
 )
 </code></pre>
-<p>A band may also be a dictionary with the same keys. <code>nodata=float(&quot;nan&quot;)</code> is stored as <code>&quot;nan&quot;</code>.</p>
+<p>A band may also be a dictionary with the same keys. <code>nodata=float(&quot;nan&quot;)</code> is stored as <code>&quot;nan&quot;</code>, and <code>nodata=2**64 - 1</code> as <code>&quot;18446744073709551615&quot;</code>.</p>
 
     </article>
 

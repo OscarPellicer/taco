@@ -84,7 +84,20 @@ def test_a_band_name_may_repeat() -> None:
 
 @pytest.mark.parametrize(
     ("value", "stored_value"),
-    [(math.nan, "nan"), (math.inf, "inf"), (-math.inf, "-inf"), ("nan", "nan"), (0.5, 0.5), (2**70, 2**70)],
+    [
+        (math.nan, "nan"),
+        (math.inf, "inf"),
+        (-math.inf, "-inf"),
+        ("nan", "nan"),
+        (0.5, 0.5),
+        (2**53 - 1, 2**53 - 1),
+        (-(2**53 - 1), -(2**53 - 1)),
+        (2**53, "9007199254740992"),
+        (2**64 - 1, "18446744073709551615"),
+        (-(2**63), "-9223372036854775808"),
+        ("18446744073709551615", "18446744073709551615"),
+        (-3.4028234663852886e38, -3.4028234663852886e38),
+    ],
 )
 def test_nodata_keeps_its_value_and_writes_special_floats_as_strings(value: float | str, stored_value: Any) -> None:
     dumped = Values(files={"dem.tif": [Band("elevation", nodata=value)]}).model_dump()
@@ -106,7 +119,10 @@ def test_nodata_keeps_its_value_and_writes_special_floats_as_strings(value: floa
         ({"dem.tif": [{"band": "elevation", "offset": "0.1"}]}, "valid number"),
         ({"dem.tif": [{"band": "elevation", "nodata": True}]}, "nodata"),
         ({"dem.tif": [{"band": "elevation", "nodata": "NaN"}]}, "nodata"),
-        ({"dem.tif": [{"band": "elevation", "nodata": "-32768"}]}, "nodata"),
+        ({"dem.tif": [{"band": "elevation", "nodata": "-32768"}]}, "give it as -32768"),
+        ({"dem.tif": [{"band": "elevation", "nodata": "9007199254740991"}]}, "give it as 9007199254740991"),
+        ({"dem.tif": [{"band": "elevation", "nodata": "018446744073709551615"}]}, "nodata"),
+        ({"dem.tif": [{"band": "elevation", "nodata": "+18446744073709551615"}]}, "nodata"),
         ({"dem.tif": {"band": "elevation"}}, "valid list"),
         ({" ": DEM}, "String should match pattern"),
     ],
@@ -222,3 +238,28 @@ def test_validate_handles_a_files_value_that_is_not_an_object(tmp_path: Path) ->
     messages = edit(path, lambda document: document.update({"values:files": "bad"}))
     assert any("values:files" in message for message in messages)
     assert check_collection({"values:files": "bad"}) == []
+
+
+def test_a_big_integer_nodata_round_trips_as_text(tmp_path: Path) -> None:
+    files = {"dem.tif": [Band("count", nodata=2**64 - 1)]}
+    path = write(tmp_path, collection(values=Values(files=files)))
+    stored = json.loads((path / "COLLECTION.json").read_text())["values:files"]["dem.tif"][0]["nodata"]
+    assert stored == "18446744073709551615"
+    assert taco.validate(path).ok
+    loaded = taco.open_dataset(path).collection.metadata["values"]
+    assert Values(**loaded) == Values(files=files)
+    assert Values(**loaded).files["dem.tif"][0].nodata == 2**64 - 1
+
+
+@pytest.mark.parametrize(
+    ("nodata", "message"),
+    [
+        (2**64 - 1, "must be the decimal string '18446744073709551615'"),
+        (-(2**53), "must be the decimal string '-9007199254740992'"),
+        ("-32768", "must be the number -32768"),
+    ],
+)
+def test_validate_reports_an_integer_nodata_in_the_wrong_form(tmp_path: Path, nodata: Any, message: str) -> None:
+    path = write(tmp_path, collection(values=Values(files={"dem.tif": DEM})))
+    messages = edit(path, lambda document: document["values:files"]["dem.tif"][0].update(nodata=nodata))
+    assert any(message in found for found in messages)

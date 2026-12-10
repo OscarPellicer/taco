@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import math
+import re
 from typing import TYPE_CHECKING, Annotated, Any, ClassVar, Literal
 
 from pydantic import (
@@ -22,6 +23,9 @@ _Name = Annotated[str, StringConstraints(min_length=1, pattern=r"\S")]
 # Strict keeps booleans and numeric strings out, as JSON Schema does.
 _Finite = Annotated[float, Strict(), Field(allow_inf_nan=False)]
 _FIELDS = ("scale", "offset", "unit", "nodata")
+# JavaScript, R and Julia read JSON numbers as doubles, exact for integers only up to here.
+SAFE_INTEGER = 2**53 - 1
+_DECIMAL = re.compile(r"-?[1-9][0-9]*")
 
 
 @dataclass(frozen=True, config=ConfigDict(extra="forbid"))
@@ -43,12 +47,21 @@ class Band:
         # JSON has no NaN or infinity, so they are stored as strings, as in STAC.
         if isinstance(value, float) and not math.isfinite(value):
             return "nan" if math.isnan(value) else ("inf" if value > 0 else "-inf")
+        # An integer beyond SAFE_INTEGER is stored as a decimal string, so every reader keeps it exact.
+        if isinstance(value, str) and _DECIMAL.fullmatch(value):
+            number = int(value)
+            if abs(number) <= SAFE_INTEGER:
+                raise ValueError(f"nodata {value!r} fits a JSON number; give it as {number}")
+            return number
         return value
 
 
 def _stored(band: Band) -> dict[str, Any]:
     stored: dict[str, Any] = {"band": band.band}
     stored.update({name: getattr(band, name) for name in _FIELDS if getattr(band, name) is not None})
+    nodata = stored.get("nodata")
+    if isinstance(nodata, int) and abs(nodata) > SAFE_INTEGER:
+        stored["nodata"] = str(nodata)
     return stored
 
 

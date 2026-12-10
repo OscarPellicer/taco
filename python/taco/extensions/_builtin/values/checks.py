@@ -5,6 +5,8 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import TYPE_CHECKING, Any
 
+from .models import _DECIMAL, SAFE_INTEGER
+
 if TYPE_CHECKING:  # pragma: no cover - typing only
     from ....container.view import DatasetView
 
@@ -46,6 +48,16 @@ def check_collection(document: Mapping[str, Any]) -> list[str]:
     return found
 
 
+def _nodata(path: str, band: Any) -> str | None:
+    """Report an integer nodata stored in the form the other one should take."""
+    value = band.get("nodata") if isinstance(band, dict) else None
+    if isinstance(value, int) and not isinstance(value, bool) and abs(value) > SAFE_INTEGER:
+        return f"values nodata {value} of {path!r} must be the decimal string {str(value)!r}, beyond 2**53 - 1"
+    if isinstance(value, str) and _DECIMAL.fullmatch(value) and abs(int(value)) <= SAFE_INTEGER:
+        return f"values nodata {value!r} of {path!r} must be the number {int(value)}"
+    return None
+
+
 def check_dataset(dataset: DatasetView) -> list[tuple[str, str]]:
     """Check that values files are declared and agree with instrument and labels."""
     document = dataset.collection_json
@@ -56,5 +68,10 @@ def check_dataset(dataset: DatasetView) -> list[tuple[str, str]]:
     unknown = sorted(set(files) - set(dataset.contract.structure))
     if unknown:
         issues.append(("extensions", f"values files are not in taco:structure {unknown}"))
+    for path, bands in files.items():
+        for band in bands if isinstance(bands, list) else []:
+            message = _nodata(path, band)
+            if message is not None:
+                issues.append(("extensions", message))
     issues += [("extensions", message) for message in check_collection(document)]
     return issues

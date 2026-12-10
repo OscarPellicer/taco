@@ -35,7 +35,7 @@ Values records each band's scale, offset, unit and nodata. Apply
 | `scale` | number | Multiplier from stored to physical values; 1 when left out |
 | `offset` | number | Added after scaling; 0 when left out |
 | `unit` | string | Unit of the physical values, such as `m`, `K` or `dB`; omit for unitless bands |
-| `nodata` | number or string | Stored value that marks missing data, or `"nan"`, `"inf"` or `"-inf"` |
+| `nodata` | number or string | Stored value that marks missing data; a decimal string for an integer beyond 2^53 − 1; or `"nan"`, `"inf"` or `"-inf"` |
 
 Each key in `values:files` MUST be in `taco:structure`. The list MUST have one
 entry per band of the file, in file order. Each entry MUST have a `band` and
@@ -43,6 +43,11 @@ MUST NOT have keys beyond those listed above.
 Check for `nodata` before applying `scale` and `offset`. A numeric `nodata`
 matches by equality. `"nan"` matches NaN; `"inf"` and `"-inf"` match positive
 and negative infinity, respectively.
+
+An integer `nodata` whose absolute value exceeds 2^53 − 1, such as the uint64
+maximum, MUST be a decimal string like `"18446744073709551615"`, because
+JavaScript, R and Julia read JSON numbers as doubles and would round it. Any
+other integer MUST be a number.
 
 If `values:files` and `instrument:files` both list a file, their band names and
 order MUST match.
@@ -75,4 +80,4 @@ taco.Collection(
 )
 ```
 
-A band may also be a dictionary with the same keys. `nodata=float("nan")` is stored as `"nan"`.
+A band may also be a dictionary with the same keys. `nodata=float("nan")` is stored as `"nan"`, and `nodata=2**64 - 1` as `"18446744073709551615"`.

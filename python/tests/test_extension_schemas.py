@@ -402,6 +402,10 @@ INVALID: dict[str, tuple[str, Callable[[dict[str, Any]], Any]]] = {
     "values empty unit": ("values", lambda d: d["values:files"]["dem.tif"][0].update(unit="")),
     "values nodata word": ("values", lambda d: d["values:files"]["dem.tif"][0].update(nodata="none")),
     "values boolean nodata": ("values", lambda d: d["values:files"]["dem.tif"][0].update(nodata=False)),
+    "values decimal nodata with a plus": (
+        "values",
+        lambda d: d["values:files"]["dem.tif"][0].update(nodata="+18446744073709551615"),
+    ),
     "values extra key": ("values", lambda d: d["values:files"]["dem.tif"][0].update(gsd=30)),
     "unknown values field": ("values", lambda d: d.update({"values:bands": []})),
     "values level field": (
@@ -510,4 +514,11 @@ def test_user_namespaces_pass() -> None:
     doc = copy.deepcopy(example("stac"))
     sample(doc)["info:split"] = {"type": "string", "nullable": False, "description": "Dataset split"}
     doc["poi:category"] = "volcano"
+    assert errors(doc) == []
+
+
+@pytest.mark.parametrize("nodata", ["18446744073709551615", "-9223372036854775808", "nan", -3.4028234663852886e38])
+def test_values_nodata_may_be_a_decimal_string(nodata: object) -> None:
+    doc = copy.deepcopy(example("values"))
+    doc["values:files"]["dem.tif"][0]["nodata"] = nodata
     assert errors(doc) == []
