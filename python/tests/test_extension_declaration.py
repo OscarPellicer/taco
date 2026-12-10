@@ -104,7 +104,19 @@ def test_a_builtin_version_that_is_not_bundled_is_rejected(folder_dataset: Path)
     assert any(message.startswith("stac fields need") for message in errors)
 
 
-@pytest.mark.parametrize("identifier", [f"{BASE}/stac/v1.1.0/schema.json", f"{BASE}/myorg/v1.0.0/schema.json"])
+@pytest.mark.parametrize(
+    "identifier",
+    [
+        f"{BASE}/stac/v1.1.0/schema.json",
+        f"{BASE}/myorg/v1.0.0/schema.json",
+        # Each built-in keeps only its current version.
+        f"{BASE}/labels/v1.2.0/schema.json",
+        f"{BASE}/labels/v1.1.0/schema.json",
+        f"{BASE}/labels/v1.0.0/schema.json",
+        f"{BASE}/ml/v1.0.0/schema.json",
+        f"{BASE}/instrument/v1.0.0/schema.json",
+    ],
+)
 def test_the_writer_rejects_a_taco_extension_that_is_not_bundled(identifier: str) -> None:
     with pytest.raises(CollectionError, match="not bundled") as error:
         taco.Collection(

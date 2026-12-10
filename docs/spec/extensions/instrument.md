@@ -9,10 +9,6 @@
 
 [JSON Schema](instrument/v1.1.0/schema.json) · [Example](instrument/examples/COLLECTION.json)
 
-Instrument 1.1.0 is available from source on `main`. The `taco-eo` 0.17.0 release
-writes [Instrument 1.0.0](instrument/v1.0.0/schema.json), which supports only
-spectral bands.
-
 This extension records which instruments can produce each declared file and lists
 its bands in file order. TACO bundles the
 [Awesome Earth Observation Instruments](https://github.com/awesome-spectral-indices/awesome-earth-observation-instruments)
@@ -93,8 +89,6 @@ both in nm. Radar bands require a positive `center_frequency` in GHz and a
 
 AEOI has no band definitions for some instruments, including `HYC_PRISMA`. To use
 one, supply its record in `instruments` under the existing AEOI ID.
-
-A dataset declaring Instrument 1.0.0 still validates and exports as 1.0.0.
 
 ## Level fields
 

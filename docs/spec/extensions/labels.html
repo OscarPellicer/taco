@@ -77,10 +77,10 @@
 <li><strong>Maturity:</strong> Pilot</li>
 <li><strong>Owner:</strong> Asterisk Labs</li>
 </ul>
-<p><a href="labels/v1.3.0/schema.json">JSON Schema</a> · <a href="labels/examples/COLLECTION.json">Example</a> · <a href="labels/v1.2.0/schema.json">Version 1.2.0</a> · <a href="labels/v1.1.0/schema.json">Version 1.1.0</a> · <a href="labels/v1.0.0/schema.json">Version 1.0.0</a></p>
-<p>This extension names integer codes in files and metadata columns. Version 1.3.0
-adds <code>nodata</code> for codes without ground truth and <code>labels:legends</code> to identify
-their source legend. Earlier schemas remain available below.</p>
+<p><a href="labels/v1.3.0/schema.json">JSON Schema</a> · <a href="labels/examples/COLLECTION.json">Example</a></p>
+<p>This extension names integer codes in files and metadata columns, marks codes
+without ground truth with <code>nodata</code>, and identifies their source legend in
+<code>labels:legends</code>.</p>
 <h2 class="part" id="collection-fields">Collection fields</h2>
 <table class="spec">
 <thead>
@@ -173,7 +173,7 @@ taco.Collection(
     ),
 )
 </code></pre>
-<p>The writer requires a <code>Label</code> for each code; its description may be left out, and it stores <code>nodata</code> only when it is true. Existing 1.2.0, 1.1.0 and 1.0.0 datasets remain valid under the version they declare.</p>
+<p>The writer requires a <code>Label</code> for each code; its description may be left out, and it stores <code>nodata</code> only when it is true.</p>
 
     </article>
 

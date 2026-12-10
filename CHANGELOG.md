@@ -9,7 +9,7 @@ JavaScript reader are documented here. The format follows
 ### Added
 
 - Labels 1.3.0 adds `nodata` for codes without ground truth and
-  `labels:legends` for their source legend. Older declarations remain valid.
+  `labels:legends` for their source legend.
 - Annotation 1.0.0, a proposal, says what a geometry column holds: boxes,
   rotated boxes, points or polygons, their layout, pixel or normalized
   coordinates, the file whose grid they use and the field with their class
@@ -17,8 +17,9 @@ JavaScript reader are documented here. The format follows
 
 ### Changed
 
-- Instrument 1.1.0 supports radar bands alongside spectral bands. Datasets
-  declaring 1.0.0 still validate and export under that version.
+- Instrument 1.1.0 supports radar bands alongside spectral bands.
+- Each built-in extension accepts only its current version. Instrument 1.0.0,
+  Labels 1.0.0 to 1.2.0 and ML 1.0.0 are no longer bundled.
 - The bundled AEOI catalogue is pinned to commit 320cc510d696. It adds
   Sentinel-1A through 1D, EnMAP and PRISMA identifiers; entries without bands
   require a supplied instrument record.

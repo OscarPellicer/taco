@@ -13,9 +13,7 @@ Built-ins are inferred from their namespaces (`stac`, `spatial`, `temporal`, `ru
 `annotation`). Pass
 `extensions=[schema_url, ...]` for another published extension. Under
 `https://asterisk.coop/taco/spec/extensions/`, only bundled identifiers are
-accepted. Labels accepts versions 1.0.0 to 1.3.0 and ML accepts 1.0.0 and
-1.1.0; new datasets use Labels 1.3.0 and ML 1.1.0, while existing datasets keep
-their identifier and schema. Split is 2.0.0
+accepted, each at its current version only. Split is 2.0.0
 (`.../split/v2.0.0/schema.json`), keyed on the `samples` level; split 1.0.0 is valid
 only in a TACO 3.0.0 dataset, and `collection.replace()` upgrades it to 2.0.0.
 

@@ -7,11 +7,11 @@
 - **Maturity:** Pilot
 - **Owner:** Asterisk Labs
 
-[JSON Schema](labels/v1.3.0/schema.json) · [Example](labels/examples/COLLECTION.json) · [Version 1.2.0](labels/v1.2.0/schema.json) · [Version 1.1.0](labels/v1.1.0/schema.json) · [Version 1.0.0](labels/v1.0.0/schema.json)
+[JSON Schema](labels/v1.3.0/schema.json) · [Example](labels/examples/COLLECTION.json)
 
-This extension names integer codes in files and metadata columns. Version 1.3.0
-adds `nodata` for codes without ground truth and `labels:legends` to identify
-their source legend. Earlier schemas remain available below.
+This extension names integer codes in files and metadata columns, marks codes
+without ground truth with `nodata`, and identifies their source legend in
+`labels:legends`.
 
 ## Collection fields
 
@@ -100,4 +100,4 @@ taco.Collection(
 )
 ```
 
-The writer requires a `Label` for each code; its description may be left out, and it stores `nodata` only when it is true. Existing 1.2.0, 1.1.0 and 1.0.0 datasets remain valid under the version they declare.
+The writer requires a `Label` for each code; its description may be left out, and it stores `nodata` only when it is true.

@@ -78,9 +78,6 @@
 <li><strong>Owner:</strong> Asterisk Labs</li>
 </ul>
 <p><a href="instrument/v1.1.0/schema.json">JSON Schema</a> · <a href="instrument/examples/COLLECTION.json">Example</a></p>
-<p>Instrument 1.1.0 is available from source on <code>main</code>. The <code>taco-eo</code> 0.17.0 release
-writes <a href="instrument/v1.0.0/schema.json">Instrument 1.0.0</a>, which supports only
-spectral bands.</p>
 <p>This extension records which instruments can produce each declared file and lists
 its bands in file order. TACO bundles the
 <a href="https://github.com/awesome-spectral-indices/awesome-earth-observation-instruments" rel="noopener noreferrer">Awesome Earth Observation Instruments</a>
@@ -171,7 +168,6 @@ both in nm. Radar bands require a positive <code>center_frequency</code> in GHz 
 <code>polarization</code>: <code>HH</code>, <code>HV</code>, <code>VH</code>, <code>VV</code>, <code>RH</code>, <code>RV</code>, <code>LH</code> or <code>LV</code>.</p>
 <p>AEOI has no band definitions for some instruments, including <code>HYC_PRISMA</code>. To use
 one, supply its record in <code>instruments</code> under the existing AEOI ID.</p>
-<p>A dataset declaring Instrument 1.0.0 still validates and exports as 1.0.0.</p>
 <h2 class="part" id="level-fields">Level fields</h2>
 <p>None.</p>
 <h2 class="part" id="writer">Writer</h2>

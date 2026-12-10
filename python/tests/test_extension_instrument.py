@@ -17,7 +17,6 @@ S2 = {"instruments": ["MSI_S2A", "MSI_S2B"], "bands": ["B2", "B4"]}
 S1 = {"instruments": ["CSAR_S1A", "CSAR_S1C"], "bands": ["VV", "VH"]}
 CAMERA = {"name": "My camera", "type": "multispectral", "bands": {"B1": {"center_wavelength": 560, "bandwidth": 40}}}
 RADAR = {"name": "My radar", "type": "radar", "bands": {"VV": {"center_frequency": 9.65, "polarization": "VV"}}}
-V1_0_0 = "https://asterisk.coop/taco/spec/extensions/instrument/v1.0.0/schema.json"
 
 
 def collection(structure: list[str] | None = None, **instrument: Any) -> taco.Collection:
@@ -256,21 +255,6 @@ def test_a_plain_mapping_is_not_resolved(tmp_path: Path) -> None:
     )
     path = write(tmp_path, value)
     assert any("instrument:instruments" in issue.message for issue in taco.validate(path).errors)
-
-
-def test_old_instrument_still_validates_and_exports(tmp_path: Path) -> None:
-    path = write(tmp_path, collection(files={"s2.tif": S2}))
-    file = path / "COLLECTION.json"
-    old = json.loads(file.read_text())
-    old["taco:extensions"] = [V1_0_0]
-    # Instrument 1.0.0 did not record the AEOI commit.
-    old["instrument:catalogue"].pop("commit")
-    file.write_text(json.dumps(old))
-    assert taco.validate(path).ok
-    exported = tmp_path / "subset"
-    taco.export(path, exported, sql="SELECT * FROM samples")
-    assert json.loads((exported / "COLLECTION.json").read_text())["taco:extensions"] == [V1_0_0]
-    assert taco.validate(exported).ok
 
 
 def test_a_bandless_aeoi_instrument_takes_custom_bands(tmp_path: Path) -> None:

@@ -7,7 +7,7 @@
 - **Maturity:** Pilot
 - **Owner:** Asterisk Labs
 
-[JSON Schema](ml/v1.1.0/schema.json) · [Example](ml/examples/COLLECTION.json) · [Version 1.0.0](ml/v1.0.0/schema.json)
+[JSON Schema](ml/v1.1.0/schema.json) · [Example](ml/examples/COLLECTION.json)
 
 This extension says what a model reads and what it predicts. The core `tasks` field names the task, and the [Labels](labels.md) and [Instrument](instrument.md) extensions describe the classes and bands of the files. Version 1.1.0 makes `ml:targets` optional, so an unlabelled dataset, such as a pretraining set or a test companion without labels, can still name its inputs. Version 1.0.0 required at least one target.
 
@@ -40,4 +40,4 @@ taco.Collection(..., tasks=["segmentation"], ml=ML(inputs=["s2.tif"], targets=["
 taco.Collection(..., ml=ML(inputs=["s2.tif"]))  # unlabelled, nothing to predict
 ```
 
-The writer leaves out a list with no entries. Existing 1.0.0 datasets remain valid under the version they declare.
+The writer leaves out a list with no entries.

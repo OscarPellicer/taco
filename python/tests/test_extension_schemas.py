@@ -444,50 +444,10 @@ def test_invalid_collection_is_rejected(case: str) -> None:
     assert errors(doc)
 
 
-def declaring(doc: dict[str, Any], name: str, version: str) -> dict[str, Any]:
-    """Return a copy of a document that declares another version of a built-in."""
-    doc = copy.deepcopy(doc)
-    doc["taco:extensions"] = [
-        BUILTINS[name].identifier_for(version) if url == identifier(name) else url for url in doc["taco:extensions"]
-    ]
-    return doc
-
-
 def test_a_label_needs_only_a_name() -> None:
     doc = copy.deepcopy(example("labels"))
     doc["labels:files"]["mask.tif"]["0"].pop("description")
     doc["labels:columns"]["scene:category"]["0"].pop("description")
-    assert errors(doc) == []
-
-
-@pytest.mark.parametrize("version", ["1.1.0", "1.0.0"])
-def test_older_labels_still_need_what_they_needed(version: str) -> None:
-    # The example has a class without a description, which neither older version allows.
-    assert errors(declaring(example("labels"), "labels", version))
-
-
-def test_a_labels_1_1_0_document_still_validates() -> None:
-    doc = declaring(example("labels"), "labels", "1.1.0")
-    doc["labels:files"]["mask.tif"]["255"] = {"name": "unlabeled", "description": "Pixels the annotators did not label"}
-    # 1.1.0 requires descriptions and has no legends.
-    doc.pop("labels:legends")
-    doc["labels:files"].pop("landcover.tif")
-    assert errors(doc) == []
-
-
-def test_only_labels_1_3_0_knows_nodata() -> None:
-    doc = declaring(example("labels"), "labels", "1.2.0")
-    doc.pop("labels:legends")
-    assert errors(doc)
-    doc["labels:files"]["mask.tif"]["255"].pop("nodata")
-    assert errors(doc) == []
-
-
-def test_only_labels_1_3_0_knows_legends() -> None:
-    doc = declaring(example("labels"), "labels", "1.2.0")
-    doc["labels:files"]["mask.tif"]["255"].pop("nodata")
-    assert errors(doc)
-    doc.pop("labels:legends")
     assert errors(doc) == []
 
 
@@ -496,26 +456,6 @@ def test_ml_needs_inputs_or_targets(missing: str) -> None:
     doc = copy.deepcopy(example("ml"))
     doc.pop(missing)
     assert errors(doc) == []
-
-
-def test_instrument_1_0_0_has_no_radar_bands() -> None:
-    doc = declaring(example("instrument"), "instrument", "1.0.0")
-    doc["instrument:catalogue"].pop("commit")
-    assert errors(doc)
-    doc["taco:structure"].remove("s1.tif")
-    doc["instrument:files"].pop("s1.tif")
-    for identifier in ("CSAR_S1A", "CSAR_S1C"):
-        doc["instrument:instruments"].pop(identifier)
-    assert errors(doc) == []
-
-
-def test_an_ml_1_0_0_document_still_validates() -> None:
-    doc = declaring(example("ml"), "ml", "1.0.0")
-    assert errors(doc) == []
-    doc["ml:inputs"] = []
-    assert errors(doc) == []
-    doc.pop("ml:targets")
-    assert errors(doc)
 
 
 @pytest.mark.parametrize("strategy", [None, "random", "stratified", "manual", "other", "none", "unknown"])
