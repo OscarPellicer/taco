@@ -12,6 +12,15 @@ def copy_tree(source: Path, destination: Path) -> None:
 
 
 def main() -> None:
+    karu = ROOT / "extern" / "karu"
+    sources = [ROOT / "core" / "include", ROOT / "core" / "src", karu / "include", karu / "src"]
+    missing = [path for path in sources if not path.is_dir()]
+    missing += [path for path in (karu / "VERSION", karu / "LICENSE") if not path.is_file()]
+    if missing:
+        names = ", ".join(str(path.relative_to(ROOT)) for path in missing)
+        raise SystemExit(
+            f"missing {names}; run git submodule update --init --recursive before syncing {VENDOR.relative_to(ROOT)}"
+        )
     shutil.rmtree(VENDOR, ignore_errors=True)
     copy_tree(ROOT / "core" / "include", VENDOR / "taco" / "include")
     copy_tree(ROOT / "core" / "src", VENDOR / "taco" / "src")

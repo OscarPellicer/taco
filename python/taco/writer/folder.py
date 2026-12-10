@@ -38,6 +38,10 @@ def _looks_like_taco_folder(path: Path) -> bool:
     return (path / COLLECTION_FILENAME).is_file() and (path / DATA_DIR).is_dir() and (path / METADATA_DIR).is_dir()
 
 
+def _interprets_values(name: str) -> bool:
+    return name.startswith("labels:") or name == "instrument:files"
+
+
 def _is_sample_directory(name: str) -> bool:
     return name.isascii() and name.isdigit() and str(int(name)) == name
 
@@ -305,6 +309,13 @@ class FolderWriter(Writer):
         incompatible = [
             name for name, value in self.contract.extension_metadata().items() if existing_collection.get(name) != value
         ]
+        # These groups give stored codes and bands their meaning, so they must not change or disappear.
+        new_collection = self.collection.to_dict()
+        incompatible += sorted(
+            name
+            for name in {*existing_collection, *new_collection}
+            if _interprets_values(name) and existing_collection.get(name) != new_collection.get(name)
+        )
         if incompatible:
             raise WriterError(f"append uses different extension metadata: {incompatible}")
         sample_table = existing.level(SAMPLES_LEVEL)

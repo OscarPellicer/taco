@@ -1,4 +1,5 @@
 #include "cache.hpp"
+#include "contract.hpp"
 #include "cozip_index.hpp"
 #include "dataset.hpp"
 #include "error.hpp"
@@ -22,6 +23,7 @@
 #include <functional>
 #include <optional>
 #include <sstream>
+#include <stdexcept>
 #include <string>
 #include <thread>
 #include <vector>
@@ -77,23 +79,40 @@ bool remote_tests() {
     return value && std::string(value) == "1";
 }
 
+// Use the extended-length prefix for fixture paths beyond MAX_PATH on Windows.
+fs::path native(const fs::path& path) {
+#ifdef _WIN32
+    const std::wstring absolute = fs::absolute(path).make_preferred().native();
+    if (absolute.size() >= 260 && !absolute.starts_with(L"\\\\?\\"))
+        return fs::path(L"\\\\?\\" + absolute);
+    return absolute;
+#else
+    return path;
+#endif
+}
+
 fs::path scratch(const std::string& name) {
     const fs::path path = fs::temp_directory_path() / ("taco-core-tests-" + name);
-    fs::remove_all(path);
+    // A previous run may have left a long level file under this directory.
+    fs::remove_all(native(path));
     fs::create_directories(path);
     return path;
 }
 
 std::string read_file(const fs::path& path) {
-    std::ifstream stream(path, std::ios::binary);
+    std::ifstream stream(native(path), std::ios::binary);
     std::ostringstream out;
     out << stream.rdbuf();
     return out.str();
 }
 
 void write_file(const fs::path& path, const std::string& text) {
-    fs::create_directories(path.parent_path());
-    std::ofstream(path, std::ios::binary) << text;
+    const fs::path target = native(path);
+    fs::create_directories(target.parent_path());
+    std::ofstream stream(target, std::ios::binary);
+    stream << text;
+    if (!stream.flush())
+        throw std::runtime_error("could not write " + path.generic_string());
 }
 
 bool contains(const std::string& text, const std::string& fragment) {
@@ -166,6 +185,18 @@ void test_paths() {
     CHECK(!taco::has_uri_scheme("C:/data/x.zip"));
     CHECK(!taco::has_uri_scheme("/tmp/x.zip"));
     CHECK(!taco::has_uri_scheme("1ab://x"));
+
+#if defined(_WIN32) && !defined(__GLIBCXX__)
+    CHECK(taco::long_path(taco::local_path("C:/a/../b/c.parquet")).native() == L"\\\\?\\C:\\b\\c.parquet");
+    CHECK(taco::long_path(taco::local_path("//server/share/a")).native() == L"\\\\?\\UNC\\server\\share\\a");
+    CHECK(taco::long_path(L"\\\\.\\pipe\\x").native() == L"\\\\.\\pipe\\x");
+    CHECK(taco::long_path(L"\\\\?\\C:\\b").native() == L"\\\\?\\C:\\b");
+    CHECK(taco::utf8_path(taco::long_path(taco::local_path("C:/b/c.parquet"))) == "C:/b/c.parquet");
+    CHECK(taco::utf8_path(taco::long_path(taco::local_path("//server/share/a"))) == "//server/share/a");
+#else
+    CHECK(taco::long_path("relative/a").native() == "relative/a");
+#endif
+    CHECK(taco::long_path(fs::path()).empty());
 
     CHECK(taco::is_zip_name("https://host/a.ZIP?download=1"));
     CHECK(taco::is_zip_name("a.zip"));
@@ -530,6 +561,11 @@ void test_sql() {
                      o.has_files = true;
                  }),
                  "files does not apply when level is set");
+    CHECK_THROWS(error([](auto& o) {
+                     o.level = "samples";
+                     o.idx = "1";
+                 }),
+                 "idx does not apply when level is set");
 
     const auto folder = taco::open_dataset(data("taco_folder"), cache);
     CHECK(contains(taco::build_sql(folder, taco::ReadOptions{}), taco::sql_literal(data("taco_folder") + "/DATA/")));
@@ -883,12 +919,47 @@ void test_level_names() {
     const fs::path cased = root / "cased";
     write_folder(cased, dataset_files({"A/x.tif", "a/y.tif"}, {"samples", "sample", "sample/A", "sample/a"}));
     CHECK_THROWS(taco::open_dataset(cased.generic_string(), cache),
-                 "levels 'sample/A' and 'sample/a' would share the Parquet file sample/a.parquet");
+                 "entries 'A' and 'a' under the sample root differ only in case");
     const fs::path shared_archive = root / "shared.zip";
     Files colliding = dataset_files({"A/x.tif"}, {"samples", "sample", "sample/A"});
     colliding[0].second = collection_json({"A/x.tif", "a/y.tif"}, {"samples", "sample", "sample/A", "sample/a"});
     std::ofstream(shared_archive, std::ios::binary) << cozip_archive(colliding);
-    CHECK_THROWS(taco::open_dataset(shared_archive.generic_string(), cache), "would share the Parquet file");
+    CHECK_THROWS(taco::open_dataset(shared_archive.generic_string(), cache), "differ only in case");
+
+    // Entries of a folder have distinct identifiers ignoring case, and no
+    // sequence produces another entry's name (SPEC 5.2).
+    const std::vector<std::pair<Strings, std::string>> ambiguous = {
+        {{"a*[0,2].tif", "a*[0,2].png"}, "two entries named 'a' under the sample root"},
+        {{"A.tif", "a.tif"}, "entries 'A.tif' and 'a.tif' under the sample root differ only in case"},
+        {{"d/img*[0,3].tif", "d/img1.tif"}, "sequence 'd/img*[0,3].tif' produces 'img1.tif', another entry under d"},
+        {{"IMG1.TIF", "img*[0,3].tif"}, "produces 'IMG1.TIF'"},
+        {{"img0/x.tif", "img*[1,3]"}, "produces 'img0'"},
+        {{"a*[1,3]1.tif", "a1*[1,3].tif"}, "sequences 'a*[1,3]1.tif' and 'a1*[1,3].tif' produce the same name"},
+        {{"x*[1,20].tif", "x1*[1,10].TIF"}, "produce the same name"},
+        {{"x.tif", "x.tif"}, "declares 'x.tif' twice"},
+    };
+    for (std::size_t i = 0; i < ambiguous.size(); ++i) {
+        const auto& [structure, reason] = ambiguous[i];
+        const fs::path folder = root / ("ambiguous" + std::to_string(i));
+        Strings levels = {"samples", "sample"};
+        for (const auto& leaf : structure) {
+            if (const auto slash = leaf.find('/'); slash != std::string::npos)
+                levels.push_back("sample/" + leaf.substr(0, slash));
+        }
+        levels.erase(std::unique(levels.begin(), levels.end()), levels.end());
+        write_folder(folder, dataset_files(structure, levels));
+        CHECK_THROWS(taco::open_dataset(folder.generic_string(), cache), reason);
+    }
+    // img10.tif is above img*[1,3].tif, and only a*[1,10]5.tif ends in 5.
+    for (const Strings& structure : {Strings{"img*[1,3].tif", "img10.tif"}, Strings{"a*[1,10]5.tif", "a1*[1,3].tif"},
+                                     Strings{"img*[1,3].tif", "mask*[1,3].tif", "imgs/x.tif"}}) {
+        const fs::path folder = root / ("distinct" + std::to_string(fs::hash_value(structure[1])));
+        Strings levels = {"samples", "sample"};
+        if (structure.size() > 2)
+            levels.push_back("sample/imgs");
+        write_folder(folder, dataset_files(structure, levels));
+        CHECK(taco::open_dataset(folder.generic_string(), cache).contract.structure == structure);
+    }
 
     // The table of folder x is x.parquet, so no folder may end in .parquet.
     for (const char* leaf : {"x.parquet/y.tif", "a/X.PARQUET/y.tif", "a/.parquet/y.tif"}) {
@@ -901,8 +972,20 @@ void test_level_names() {
     const std::string longest(247, 'x');
     const fs::path longest_folder = root / "longest-folder";
     write_folder(longest_folder, dataset_files({longest + "/y.tif"}, {"samples", "sample", "sample/" + longest}));
-    // On Windows METADATA/sample/ with this level file alone takes 271 characters.
-    CHECK(taco::open_dataset("file://" + longest_folder.generic_string(), cache).level_names.size() == 3);
+    // This 255-character filename puts the full Windows path past 260 characters,
+    // in the cache, in a local ZIP's extraction and in a cached ZIP.
+    const fs::path longest_archive = root / "longest.zip";
+    std::ofstream(native(longest_archive), std::ios::binary)
+        << cozip_archive(dataset_files({longest + "/y.tif"}, {"samples", "sample", "sample/" + longest}));
+    for (const auto& source : {"file://" + longest_folder.generic_string(), longest_archive.generic_string(),
+                               "file://" + longest_archive.generic_string()}) {
+        const auto dataset = taco::open_dataset(source, cache);
+        CHECK(dataset.level_names.size() == 3);
+        // Paths come back without the \\?\ prefix.
+        CHECK(dataset.level_paths[2].ends_with("/sample/" + longest + ".parquet"));
+        CHECK(!dataset.level_paths[2].starts_with("//?/"));
+        CHECK(fs::is_regular_file(native(taco::local_path(dataset.level_paths[2]))));
+    }
     const std::string too_long(248, 'x');
     const fs::path long_folder = root / "long-folder";
     write_folder(long_folder, dataset_files({"a/" + too_long + "/y.tif"}, {"samples", "sample"}));
@@ -1417,6 +1500,38 @@ void test_sequence_bounds() {
     CHECK_THROWS(open("img*[4,3].tif"), "has min > max");
 }
 
+// The structure cases that the JavaScript reader and the Python writer also run.
+// Messages differ between them, so only validity is compared.
+void test_structure_conformance() {
+    std::ifstream input(TACO_CONFORMANCE "/structure.json", std::ios::binary);
+    const std::string text((std::istreambuf_iterator<char>(input)), std::istreambuf_iterator<char>());
+    const auto root = taco::json::parse(text);
+    const auto* cases = root.find("cases");
+    CHECK(cases && cases->is_array() && !cases->items.empty());
+    for (const auto& item : cases ? cases->items : std::vector<taco::json::Value>{}) {
+        const auto* version = item.find("version");
+        const std::string collection = "{\"taco:version\": " +
+                                       (version ? std::string(version->raw) : std::string("\"4.0.0\"")) +
+                                       ", \"taco:structure\": " + std::string(item.find("structure")->raw) +
+                                       ", \"taco:metadata\": {}}";
+        bool valid = true;
+        std::string reason;
+        try {
+            taco::read_contract(collection, "conformance");
+        } catch (const std::exception& error) {
+            valid = false;
+            reason = error.what();
+        }
+        ++checks;
+        if (valid != item.find("valid")->boolean) {
+            ++failures;
+            std::fprintf(stderr, "structure conformance: %s %s should be %s%s%s\n",
+                         std::string(item.find("structure")->raw).c_str(), item.find("rule")->string.c_str(),
+                         valid ? "invalid" : "valid", reason.empty() ? "" : ", got ", reason.c_str());
+        }
+    }
+}
+
 // A COLLECTION.json that repeats a key or holds a number beyond a double is
 // not read, as JSON readers disagree on it.
 void test_collection_json() {
@@ -1434,6 +1549,21 @@ void test_collection_json() {
         write_file(folder / "COLLECTION.json", invalid[i].first);
         for (const auto& source : {folder.generic_string(), "file://" + folder.generic_string()})
             CHECK_THROWS(taco::open_dataset(source, cache), "COLLECTION.json is not valid JSON " + invalid[i].second);
+    }
+
+    // A field name becomes a quoted SQL identifier, and :: marks generated columns.
+    const std::vector<std::pair<std::string, std::string>> fields = {
+        {R"("a:b\u0000c")", "a field of metadata level 'samples' contains NUL"},
+        {R"("x.tif::location")", "field 'x.tif::location' contains '::'"},
+    };
+    for (std::size_t i = 0; i < fields.size(); ++i) {
+        const fs::path folder = root / ("field" + std::to_string(i));
+        write_folder(folder, dataset_files({"x.tif"}, {"samples", "sample"}));
+        std::string text = valid;
+        const std::string level = "\"samples\": {";
+        text.replace(text.find(level + "}"), level.size() + 1, level + fields[i].first + ": {\"type\": \"string\"}}");
+        write_file(folder / "COLLECTION.json", text);
+        CHECK_THROWS(taco::open_dataset(folder.generic_string(), cache), fields[i].second);
     }
 }
 
@@ -1804,6 +1934,10 @@ void test_fetch() {
     CHECK(read_file(out / "piece.bin") == "PK\x03\x04");
 
     CHECK_THROWS(taco::fetch_files({taco::Fetch{archive, index.file_size + 1, 0, target("x")}}), "past the end");
+    // Two lengths of 2^63 would wrap a plain sum to 0.
+    const std::uint64_t half = std::uint64_t{1} << 63;
+    CHECK_THROWS(taco::fetch_files({taco::Fetch{archive, 0, half, target("w1")}, taco::Fetch{archive, 0, half, target("w2")}}),
+                 "more than 2^64 bytes");
     CHECK_THROWS(taco::fetch_files({taco::Fetch{data("does_not_exist.zip"), 0, 4, target("y")}}), "could not");
     CHECK_THROWS(taco::fetch_files({taco::Fetch{archive, 0, 4, target("")}}), "could not write");
 
@@ -1979,6 +2113,7 @@ int main() {
     RUN(test_partitions);
     RUN(test_file_uris);
     RUN(test_sequence_bounds);
+    RUN(test_structure_conformance);
     RUN(test_collection_json);
     RUN(test_progress);
     RUN(test_fork_while_opening);

@@ -9,12 +9,11 @@ store dataset-level metadata in `COLLECTION.json`.
 
 `Collection.extensions` stores the JSON Schema URL of every extension in use.
 Built-ins are inferred from their namespaces (`stac`, `spatial`, `temporal`, `rumi`,
-`majortom`, `geoenrich`, `split`, `instrument`, `labels`, `ml`, `scientific`). Pass
+`majortom`, `geoenrich`, `split`, `instrument`, `labels`, `ml`, `scientific`,
+`annotation`). Pass
 `extensions=[schema_url, ...]` for another published extension. Under
 `https://asterisk.coop/taco/spec/extensions/`, only bundled identifiers are
-accepted. Labels accepts versions 1.0.0, 1.1.0 and 1.2.0 and ML accepts 1.0.0 and
-1.1.0; new datasets use Labels 1.2.0 and ML 1.1.0, while existing datasets keep
-their identifier and schema. Split is 2.0.0
+accepted, each at its current version only. Split is 2.0.0
 (`.../split/v2.0.0/schema.json`), keyed on the `samples` level; split 1.0.0 is valid
 only in a TACO 3.0.0 dataset, and `collection.replace()` upgrades it to 2.0.0.
 
@@ -43,9 +42,10 @@ publish the matching schema and example under `docs/spec/extensions/`.
 | `split.Split` (the class) | nothing | `split:split`: `train`, `validation`, `test` or `excluded`, at the `samples` level only; summarized as `split:counts` with all four keys | sample |
 | `split.Strategy(strategy=...)` | `split=Split` at the `samples` level | `split:strategy`: `random`, `stratified`, `manual`, `other`, `none` or `unknown`; optional, how the partitions were made | collection |
 | `collection.instrument.Instrument(files=..., instruments=...)` | nothing | `instrument:files` from the producer; `instrument:instruments` (AEOI records with only the used bands) and `instrument:catalogue` from the writer | collection |
-| `collection.labels.Labels(files=..., columns=...)` | nothing | Maps file or integer metadata codes to `Label(name, description=None)`; at least one map is required, and `validate()` checks stored column codes | collection |
+| `collection.labels.Labels(files=..., columns=..., legends=...)` | nothing | Maps file or integer column codes to `Label`; `nodata` marks codes without ground truth. `legends` identifies their published source with `Legend(name, version=None, url=None)`. Requires files or columns; `validate()` checks stored column codes | collection |
 | `collection.ml.ML(inputs=..., targets=...)` | nothing | `ml:inputs` and `ml:targets`: structure declarations or metadata fields; inputs, targets or both (an unlabelled set gives inputs only), with no entry in both lists | collection |
 | `collection.scientific.Scientific(doi=..., citation=..., publications=...)` | nothing | Stores a dataset DOI, a dataset citation, and publication citations with optional DOIs and BibTeX entries; at least one is required | collection |
+| `collection.annotation.Annotation(columns=...)` | nothing | `annotation:columns`: per geometry field, `format` (`xyxy`, `xywh`, `cxcywh`, `cxcywha`, `xyxyxyxy`, `xy`, `polygon`), `coordinates` (`pixel` or `normalized`), the `file` whose grid it refers to, for `cxcywha` an `angle` declaring unit, direction and optional range and convention, and an optional `classes` field | collection |
 
 An extension or Pydantic model may declare `__taco_levels__` to restrict its levels
 (empty means any level), and `__taco_nullable__ = False` to require a value in
@@ -279,13 +279,14 @@ handle the antimeridian without loading the table.
 
 ## Instrument
 
-`Instrument(files=...)` maps structure declarations to compatible instrument ids and
-ordered bands. Every named instrument must provide every listed band. A radar band
-is a polarization, so Sentinel-1 (`CSAR_S1A` to `CSAR_S1D`) lists `["VV", "VH"]`. A file
-stacked from instruments with different band sets maps to a list of at least two such
-parts, read in order (instrument 1.2.0). Known ids come
-from the bundled AEOI catalogue. Use `instruments=...` for custom records and pass the
-model rather than a plain mapping. Refresh the catalogue with `python tools/update_aeoi.py`.
+For each declared file, `Instrument(files=...)` lists compatible instruments
+and bands in file order. Each instrument must define every band listed for that file.
+Sentinel-1 (`CSAR_S1A` through `CSAR_S1D`) uses polarization names such as `VV`
+and `VH`. A mixed stack uses `[{"band": ..., "instruments": [...]}]` in file order
+(Instrument 1.1.0). Known IDs resolve against the bundled AEOI catalogue. Use
+`instruments=...` for new IDs or AEOI entries without bands. Pass an `Instrument`
+model so the writer resolves known records. Refresh the catalogue with
+`python tools/update_aeoi.py`.
 
 ## ML
 

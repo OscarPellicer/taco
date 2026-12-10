@@ -155,30 +155,6 @@ def test_validate_needs_a_non_empty_list(tmp_path: Path, change: dict[str, Any],
     assert any(message in issue.message for issue in errors)
 
 
-def test_old_ml_still_validates_and_exports(tmp_path: Path) -> None:
-    path = write(tmp_path, collection(inputs=["s2.tif"], targets=["mask.tif"]))
-    file = path / "COLLECTION.json"
-    old = json.loads(file.read_text())
-    old_id = "https://asterisk.coop/taco/spec/extensions/ml/v1.0.0/schema.json"
-    old["taco:extensions"] = [old_id]
-    # The 1.0.0 writer stored an empty ml:inputs.
-    old["ml:inputs"] = []
-    file.write_text(json.dumps(old))
-
-    assert taco.validate(path).ok
-    exported = tmp_path / "subset"
-    taco.export(path, exported, sql="SELECT * FROM samples")
-    copy = json.loads((exported / "COLLECTION.json").read_text())
-    assert copy["taco:extensions"] == [old_id]
-    assert stored(exported) == {"ml:inputs": [], "ml:targets": ["mask.tif"]}
-    assert taco.validate(exported).ok
-
-    # 1.0.0 still requires a target.
-    old.pop("ml:targets")
-    file.write_text(json.dumps(old))
-    assert not taco.validate(path).ok
-
-
 @pytest.mark.parametrize("value", ["s2.tif", [1], {"a": "b"}])
 def test_validate_handles_malformed_entries(tmp_path: Path, value: Any) -> None:
     path = write(tmp_path, collection(inputs=["s2.tif"], targets=["mask.tif"]))

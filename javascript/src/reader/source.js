@@ -2,7 +2,7 @@ import { openTacoArchive } from "../container/cozip.js";
 import { directoryUrl, httpUrl, openHttpObject } from "../container/http.js";
 import { encodeRelativePath, levelFilename, relativePath } from "../container/paths.js";
 import { fail, TacoError } from "../errors.js";
-import { loadCollection, parseCollectionJson } from "./collection.js";
+import { checkCollectionSize, loadCollection, parseCollectionJson } from "./collection.js";
 
 const COLLECTION = "COLLECTION.json";
 const METADATA = "METADATA";
@@ -210,7 +210,11 @@ function isMissing(error) {
  */
 async function openZip(url, client, embedded) {
   const archive = await openTacoArchive(url, client);
-  const parsed = embedded ?? parseCollectionJson(await archive.read(COLLECTION), `${url}#${COLLECTION}`);
+  let parsed = embedded;
+  if (!parsed) {
+    checkCollectionSize(archive.entry(COLLECTION).size, `${url}#${COLLECTION}`);
+    parsed = parseCollectionJson(await archive.read(COLLECTION), `${url}#${COLLECTION}`);
+  }
   if (parsed.sources) {
     fail("INVALID_COLLECTION", "taco:sources must not appear inside a ZIP partition");
   }

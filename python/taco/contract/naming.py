@@ -34,6 +34,10 @@ TACOCAT_DIR = ".tacocat"
 # Windows forbids these in file names; TACO reserves ':' for namespaces on
 # top of that. '/' is the path separator.
 _FORBIDDEN_IN_COMPONENT = frozenset('<>:"\\|?*[]')
+_WINDOWS_DEVICES = frozenset(
+    {"CON", "PRN", "AUX", "NUL", *(f"{port}{digit}" for port in ("COM", "LPT") for digit in range(10))}
+)
+_MAX_NAME_BYTES = 255
 # Partition labels also replace apostrophes and non-ASCII characters.
 _UNSAFE_IN_STEM = re.compile(r'[<>:"\\|?*\[\]/]|[^\x20-\x7e]')
 _UNSAFE_IN_LABEL = re.compile(r'[<>:"\\|?*\[\]/\']|[^\x20-\x7e]')
@@ -60,7 +64,11 @@ def is_ascii(text: str) -> bool:
     return all(0x20 <= ord(char) < 0x7F for char in text)
 
 
-def validate_component(component: str, *, context: str, allow_glob: bool = False) -> None:
+def is_windows_device(component: str) -> bool:
+    return component.partition(".")[0].rstrip(" ").upper() in _WINDOWS_DEVICES
+
+
+def validate_component(component: str, *, context: str, allow_glob: bool = False, devices: bool = True) -> None:
     """Check one folder or file name against TACO 5.3 and cozip 5.3."""
     if not component or component in {".", ".."}:
         raise ContractError(f"invalid {context} component {component!r}")
@@ -74,9 +82,11 @@ def validate_component(component: str, *, context: str, allow_glob: bool = False
         raise ContractError(f"{context} component {component!r} contains forbidden characters {bad}")
     if component.endswith((" ", ".")):
         raise ContractError(f"{context} component {component!r} must not end with a space or dot")
+    if devices and is_windows_device(component):
+        raise ContractError(f"{context} component {component!r} is a reserved Windows device name")
 
 
-def normalize_relative_path(value: str, *, context: str, allow_glob: bool = False) -> str:
+def normalize_relative_path(value: str, *, context: str, allow_glob: bool = False, devices: bool = True) -> str:
     """Return ``value`` if it is a normalized, relative, portable POSIX path."""
     if not isinstance(value, str) or not value:
         raise ContractError(f"{context} must be a non-empty string")
@@ -88,7 +98,8 @@ def normalize_relative_path(value: str, *, context: str, allow_glob: bool = Fals
     # PurePosixPath('.') has no parts, so split the text itself.
     parts = value.split("/")
     for index, part in enumerate(parts):
-        validate_component(part, context=context, allow_glob=allow_glob and index == len(parts) - 1)
+        glob = allow_glob and index == len(parts) - 1
+        validate_component(part, context=context, allow_glob=glob, devices=devices)
     return value
 
 
@@ -207,17 +218,34 @@ def _without_accents(text: str) -> str:
     return "".join(char for char in unicodedata.normalize("NFKD", text) if not unicodedata.combining(char))
 
 
-def sanitize_filename(value: str) -> str:
-    """Turn a partition value into a safe filename label."""
+def truncate_utf8(text: str, limit: int) -> str:
+    """Return the longest prefix of ``text`` whose UTF-8 encoding fits ``limit`` bytes."""
+    return text.encode()[: max(limit, 0)].decode(errors="ignore")
+
+
+def sanitize_filename(value: str, limit: int | None = None) -> str:
+    """Turn a partition value into a safe filename label of at most ``limit`` bytes."""
     sanitized = _UNSAFE_IN_LABEL.sub("_", _without_accents(str(value)))
     sanitized = re.sub(r"[_\s]+", "_", sanitized).strip("_")
+    if limit is not None:
+        sanitized = truncate_utf8(sanitized, limit).rstrip("_")
     return sanitized or "group"
+
+
+def partition_stem(stem: str) -> str:
+    # Preserve the stem except where it would make the name invalid.
+    return re.sub(r"_{2,}", "_", _UNSAFE_IN_STEM.sub("_", _without_accents(stem))).rstrip("_")
+
+
+def partition_label_limit(stem: str, suffix: str = "") -> int:
+    """Return the bytes a label may take so ``<stem>_<label><suffix>.zip`` fits in a file name."""
+    # cozip writes '<name>.cozip-tmp-<pid>-<hex>-<n>' and libzip adds '.XXXXXX.part': up to 53 bytes.
+    return _MAX_NAME_BYTES - 53 - len(f"{partition_stem(stem)}_{suffix}.zip".encode())
 
 
 def partition_filename(stem: str, label: str) -> str:
     """Make a single-component partition filename (SPEC 7.5)."""
-    # Preserve the stem except where it would make the name invalid.
-    stem = re.sub(r"_{2,}", "_", _UNSAFE_IN_STEM.sub("_", _without_accents(stem))).rstrip("_")
+    stem = partition_stem(stem)
     name = f"{stem}_{label}.zip" if stem else f"{label}.zip"
     validate_component(name, context="partition file name")
     return name

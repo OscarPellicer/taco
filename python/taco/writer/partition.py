@@ -9,8 +9,16 @@ from pathlib import Path
 from typing import TYPE_CHECKING, cast
 
 from ..container.publish import publish_many
+from ..contract.collection import parse_collection_json
 from ..contract.contract import SAMPLES_LEVEL
-from ..contract.naming import partition_filename, sanitize_filename
+from ..contract.naming import (
+    COLLECTION_FILENAME,
+    partition_filename,
+    partition_label_limit,
+    partition_stem,
+    sanitize_filename,
+    truncate_utf8,
+)
 from ..contract.sample import _PreparedSample
 from ..errors import WriterError
 from .base import BuildResult
@@ -23,17 +31,26 @@ if TYPE_CHECKING:
 logger = logging.getLogger("taco")
 
 
-def _unique_label(label: str, taken: set[str]) -> str:
+# Room for a short label and a '-N' tiebreak.
+_MIN_LABEL_BYTES = 16
+
+
+def _unique_label(label: str, taken: set[str], limit: int) -> str:
     # Avoid collisions on case-insensitive file systems.
     unique, number = label, 1
     while unique.lower() in taken:
         number += 1
-        unique = f"{label}-{number}"
+        suffix = f"-{number}"
+        unique = truncate_utf8(label, limit - len(suffix)) + suffix
     taken.add(unique.lower())
     return unique
 
 
 def _stage_partitions(writer: ArchiveWriter) -> list[tuple[str, StagedSamples[tuple[_PreparedSample, int]]]]:
+    part_suffix = f"_part{'0' * max(4, len(str(writer.sample_count)))}" if writer.partition_size is not None else ""
+    limit = partition_label_limit(writer.output.stem, part_suffix)
+    if limit < _MIN_LABEL_BYTES:
+        raise WriterError(f"output name {writer.output.name!r} is too long to name its partitions; shorten it")
     directory = writer._stage / "partitions"
     directory.mkdir()
     partitions: list[tuple[str, StagedSamples[tuple[_PreparedSample, int]]]] = []
@@ -52,7 +69,7 @@ def _stage_partitions(writer: ArchiveWriter) -> list[tuple[str, StagedSamples[tu
                 key = (type(value).__name__, str(value))
                 label = labels.get(key)
                 if label is None:
-                    label = labels[key] = _unique_label(sanitize_filename(str(value)), taken)
+                    label = labels[key] = _unique_label(sanitize_filename(str(value), limit), taken, limit)
 
                 stream = streams.get(label)
                 if stream is None or (
@@ -202,10 +219,61 @@ def _build_partition(payload: bytes, output: Path, staged: Path, count: int) -> 
     return build.write(output, records, count, show_progress=False)
 
 
+def _check_catalog_owner(writer: ArchiveWriter, tacocat_dir: Path) -> list[str]:
+    # Replacing another dataset's catalog would orphan its partitions beside this one.
+    try:
+        collection = parse_collection_json((tacocat_dir / COLLECTION_FILENAME).read_bytes())
+        owner = collection["id"]
+        files = [partition["file"] for partition in collection["taco:sources"]["partitions"]]
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        raise WriterError(f"refusing to overwrite {tacocat_dir}: cannot tell which dataset owns it ({exc})") from exc
+    if owner != writer.collection.id:
+        raise WriterError(
+            f"refusing to overwrite {tacocat_dir}: it is the catalog of dataset {owner!r}, "
+            f"not {writer.collection.id!r}; write to another directory or remove it first"
+        )
+    prefix = partition_stem(writer.output.stem)
+    foreign = sorted(str(name) for name in files if not str(name).startswith(f"{prefix}_" if prefix else ""))
+    if foreign:
+        raise WriterError(
+            f"refusing to overwrite {tacocat_dir}: it is the catalog of dataset {owner!r}, whose partitions "
+            f"{foreign} were not written as {writer.output.name}; write to another directory or remove it first"
+        )
+    return [str(name) for name in files]
+
+
+def _check_no_stale_parts(writer: ArchiveWriter, tacocat_dir: Path, outputs: list[Path]) -> None:
+    # A name cannot prove which output wrote a part, so an overwrite never removes one.
+    stale = sorted(
+        name for name in _check_catalog_owner(writer, tacocat_dir) if tacocat_dir.parent / name not in outputs
+    )
+    if stale:
+        raise WriterError(
+            f"refusing to overwrite {tacocat_dir}: it lists {stale}, which this write would not replace; "
+            "remove them and the catalog first, or write to another directory"
+        )
+
+
+def _write_single_partition(writer: ArchiveWriter) -> BuildResult:
+    # The parent directory opens its catalog first, so this catalog would keep listing the old parts.
+    tacocat_dir = writer.output.parent / ".tacocat"
+    if writer.overwrite and tacocat_dir.is_dir() and not tacocat_dir.is_symlink():
+        try:
+            listed = _check_catalog_owner(writer, tacocat_dir)
+        except WriterError:
+            listed = []
+        if listed:
+            raise WriterError(
+                f"refusing to write {writer.output.name} as one archive beside {tacocat_dir}, which lists {listed}; "
+                "remove them and the catalog first, or write to another directory"
+            )
+    return writer._write_single_archive()
+
+
 def write_partitioned(writer: ArchiveWriter) -> BuildResult:
     partitions = _stage_partitions(writer)
     if len(partitions) == 1:
-        return writer._write_single_archive()
+        return _write_single_partition(writer)
 
     stem = writer.output.stem
     parent = writer.output.parent
@@ -217,6 +285,8 @@ def write_partitioned(writer: ArchiveWriter) -> BuildResult:
         raise FileExistsError(f"{tacocat_dir} already exists (set overwrite=True)")
     if tacocat_dir.exists() and not tacocat_dir.is_dir():
         raise WriterError(f"TACOCAT output exists and is not a directory: {tacocat_dir}")
+    if tacocat_dir.exists():
+        _check_no_stale_parts(writer, tacocat_dir, outputs)
 
     parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix=f".{stem}.release-", dir=parent) as name:

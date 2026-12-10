@@ -15,21 +15,36 @@ _Name = Annotated[str, StringConstraints(min_length=1, pattern=r"\S")]
 _Polarization = Literal["HH", "HV", "VH", "VV", "RH", "RV", "LH", "LV"]
 
 
-@cache
-def _catalogue() -> dict[str, Any]:
-    """Load the vendored AEOI catalogue."""
-    text = files("taco.extensions._builtin.instrument").joinpath("aeoi", "catalogue.json").read_text(encoding="utf-8")
+_REPOSITORY = "https://github.com/awesome-spectral-indices/awesome-earth-observation-instruments"
+
+
+def _aeoi_file(name: str) -> dict[str, Any]:
+    text = files("taco.extensions._builtin.instrument").joinpath("aeoi", name).read_text(encoding="utf-8")
     loaded: dict[str, Any] = json.loads(text)
     return loaded
 
 
+@cache
+def _catalogue() -> dict[str, Any]:
+    """Load the vendored AEOI catalogue."""
+    return _aeoi_file("catalogue.json")
+
+
+@cache
+def _source() -> dict[str, Any]:
+    """Read the commit used for the bundled AEOI catalogue."""
+    return _aeoi_file("source.json")
+
+
 def _catalogue_pointer() -> dict[str, str]:
-    data = _catalogue()
-    return {"name": data["name"], "version": data["version"], "link": data["link"]}
+    # AEOI can change without a version bump; link to the exact source commit.
+    data, commit = _catalogue(), _source()["commit"]
+    link = f"{_REPOSITORY}/raw/{commit}/catalogue/catalogue.json"
+    return {"name": data["name"], "version": data["version"], "commit": commit, "link": link}
 
 
 def _radar_bands(radar: dict[str, Any]) -> dict[str, Any]:
-    """One band per polarization, named after the frequency when there are several."""
+    """Create a band for each frequency and polarization pair."""
     frequencies = radar.get("frequencies") or {}
     bands = {}
     for key, frequency in frequencies.items():
@@ -51,12 +66,14 @@ def _aeoi_record(identifier: str) -> dict[str, Any]:
 
 
 class _BandRecord(BaseModel):
-    """A spectral band, or a radar channel at one polarization."""
+    """Metadata for one spectral or radar band."""
 
     model_config = ConfigDict(extra="allow", frozen=True)
 
     center_wavelength: float | None = Field(default=None, gt=0, description="Center wavelength in nm")
-    bandwidth: float | None = Field(default=None, gt=0, description="Bandwidth: nm for a spectral band, MHz for radar")
+    bandwidth: float | None = Field(
+        default=None, gt=0, description="Bandwidth in nm for spectral bands or MHz for radar bands"
+    )
     center_frequency: float | None = Field(default=None, gt=0, description="Center frequency in GHz")
     polarization: _Polarization | None = None
 
@@ -65,7 +82,7 @@ class _BandRecord(BaseModel):
         spectral = self.center_wavelength is not None and self.bandwidth is not None
         radar = self.center_frequency is not None and self.polarization is not None
         if not spectral and not radar:
-            raise ValueError("a band needs center_wavelength and bandwidth, or center_frequency and polarization")
+            raise ValueError("a band needs either center_wavelength and bandwidth or center_frequency and polarization")
         return self
 
     @model_serializer(mode="wrap")
@@ -75,7 +92,7 @@ class _BandRecord(BaseModel):
 
 
 class _InstrumentRecord(BaseModel):
-    """An instrument missing from AEOI."""
+    """Caller-provided metadata for a new instrument or a bandless AEOI entry."""
 
     model_config = ConfigDict(extra="allow", frozen=True)
 
@@ -85,7 +102,7 @@ class _InstrumentRecord(BaseModel):
 
 
 class _FileRecord(BaseModel):
-    """Bands that any of the listed instruments can provide, in file order."""
+    """Bands that each of the listed instruments can provide, in file order."""
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
@@ -100,15 +117,36 @@ class _FileRecord(BaseModel):
         return values
 
 
-def _parts(file: _FileRecord | list[_FileRecord]) -> list[_FileRecord]:
-    return file if isinstance(file, list) else [file]
+class _BandEntry(BaseModel):
+    """One band of a file and the instruments that can provide it."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    band: _Name
+    instruments: list[_Name] = Field(min_length=1)
+
+    @field_validator("instruments")
+    @classmethod
+    def _distinct(cls, values: list[str]) -> list[str]:
+        if len(set(values)) != len(values):
+            raise ValueError("must not repeat a name")
+        return values
+
+
+_File = _FileRecord | Annotated[list[_BandEntry], Field(min_length=1)]
+
+
+def _bands(file: _File) -> list[tuple[str, list[str]]]:
+    """Each band of a file, in order, with the instruments that can provide it."""
+    if isinstance(file, list):
+        return [(entry.band, entry.instruments) for entry in file]
+    return [(band, file.instruments) for band in file.bands]
 
 
 class Instrument(BaseModel):
-    """Instruments and bands used by each structure entry.
+    """Instruments and ordered bands for each file.
 
-    An entry is one record, or a list of records read in order for a file that
-    stacks bands from instruments with different band sets.
+    A mixed stack lists each band with its compatible instruments.
     """
 
     model_config = ConfigDict(extra="forbid", frozen=True)
@@ -116,32 +154,36 @@ class Instrument(BaseModel):
     __taco_scopes__: ClassVar[frozenset[str]] = frozenset({"collection"})
     __taco_namespace__: ClassVar[str | None] = "instrument"
 
-    files: dict[_Name, _FileRecord | Annotated[list[_FileRecord], Field(min_length=2)]] = Field(min_length=1)
+    files: dict[_Name, _File] = Field(min_length=1)
     instruments: dict[_Name, _InstrumentRecord] = Field(default_factory=dict)
 
     @model_validator(mode="after")
     def _known(self) -> Instrument:
         known = _catalogue()["instruments"]
         version = _catalogue()["version"]
-        clashes = sorted(set(self.instruments) & set(known))
+        # Caller-provided records may fill in AEOI entries that have no bands.
+        clashes = sorted(
+            identifier for identifier in self.instruments if identifier in known and _aeoi_record(identifier)["bands"]
+        )
         if clashes:
-            raise ValueError(f"AEOI {version} already includes {clashes}")
+            raise ValueError(f"AEOI {version} already defines bands for {clashes}; remove them from instruments")
         for path, file in self.files.items():
-            for part in _parts(file):
-                for identifier in part.instruments:
-                    if identifier in self.instruments:
-                        bands = set(self.instruments[identifier].bands)
-                    elif identifier in known:
-                        bands = set(_aeoi_record(identifier)["bands"])
-                        if not bands:
-                            raise ValueError(f"{identifier!r} used by {path!r} has no bands in AEOI {version}")
-                    else:
+            pairs = _bands(file)
+            for identifier in dict.fromkeys(name for _, names in pairs for name in names):
+                if identifier in self.instruments:
+                    bands = set(self.instruments[identifier].bands)
+                elif identifier in known:
+                    bands = set(_aeoi_record(identifier)["bands"])
+                    if not bands:
                         raise ValueError(
-                            f"{identifier!r} used by {path!r} is not in AEOI {version}. Add it to instruments"
+                            f"AEOI {version} has no bands for {identifier!r} used by {path!r}; "
+                            "supply its record in instruments"
                         )
-                    missing = [band for band in part.bands if band not in bands]
-                    if missing:
-                        raise ValueError(f"{path!r} lists bands {missing} that {identifier!r} does not have")
+                else:
+                    raise ValueError(f"{identifier!r} used by {path!r} is not in AEOI {version}. Add it to instruments")
+                missing = [band for band, names in pairs if identifier in names and band not in bands]
+                if missing:
+                    raise ValueError(f"{path!r} lists bands {missing} that {identifier!r} does not have")
         return self
 
     def __taco_check_contract__(self, contract: Contract) -> None:
@@ -153,9 +195,9 @@ class Instrument(BaseModel):
     def _resolved(self) -> dict[str, Any]:
         used: dict[str, set[str]] = {}
         for file in self.files.values():
-            for part in _parts(file):
-                for identifier in part.instruments:
-                    used.setdefault(identifier, set()).update(part.bands)
+            for band, identifiers in _bands(file):
+                for identifier in identifiers:
+                    used.setdefault(identifier, set()).add(band)
         records = {}
         for identifier in sorted(used):
             if identifier in self.instruments:
@@ -166,7 +208,7 @@ class Instrument(BaseModel):
             records[identifier] = record
         return {
             "files": {
-                path: [part.model_dump(mode="json") for part in file]
+                path: [entry.model_dump(mode="json") for entry in file]
                 if isinstance(file, list)
                 else file.model_dump(mode="json")
                 for path, file in self.files.items()

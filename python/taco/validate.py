@@ -37,6 +37,7 @@ from .contract.naming import (
     RELATIVE_PATH,
     SIZE,
     SOURCE_FILE,
+    is_windows_device,
     level_folder,
     level_to_filename,
     normalize_relative_path,
@@ -191,6 +192,11 @@ def _check_collection(dataset: DatasetView, collector: _Collector) -> None:
     unknown = [task for task in collection.tasks or () if task not in KNOWN_TASKS]
     if unknown:
         collector.warning("tasks", f"unrecognized task types {unknown}")
+    for leaf in collection.contract.leaves:
+        names = leaf.folder if leaf.variable else (*leaf.folder, leaf.name)
+        devices = [name for name in names if is_windows_device(name)]
+        if devices:
+            collector.error("structure", f"{leaf.declaration!r} uses reserved Windows device names {devices}")
 
 
 # JSON Schema violations reported for each extension.
@@ -937,12 +943,13 @@ def _check_tacocat(dataset: DatasetView, collector: _Collector, *, check_data: b
             if len(set(listed)) != len(listed):
                 collector.error("sources", "taco:sources contains duplicate files")
             counts = [item.get("samples") for item in partitions]
-            if not all(isinstance(value, int) and value >= 0 for value in counts):
+            counted = all(isinstance(value, int) and value >= 0 for value in counts)
+            if not counted:
                 collector.error("sources", "every partition needs a non-negative sample count")
             elif sources.get("samples") != sum(counts):
                 collector.error("sources", "taco:sources.samples does not match its partitions")
             sample_table = dataset.tables.get(SAMPLES_LEVEL)
-            if sample_table is not None and SOURCE_FILE in sample_table.column_names:
+            if counted and sample_table is not None and SOURCE_FILE in sample_table.column_names:
                 actual = Counter(sample_table.column(SOURCE_FILE).to_pylist())
                 expected = {item["file"]: item["samples"] for item in partitions if "file" in item}
                 if actual != expected:

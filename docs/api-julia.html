@@ -227,7 +227,7 @@ Taco.inspect(url, "profile")</code></pre>
         <tr><th>float, double</th><td><code>Float32</code>, <code>Float64</code>.</td></tr>
         <tr><th>string</th><td><code>String</code>. Each <code>::location</code> of a fixed file is one string.</td></tr>
         <tr><th>timestamp[us, UTC]</th><td><code>DateTime</code>, holding the UTC time to the millisecond; <code>epoch_us(column)</code> in <code>Taco.sql</code> returns the stored microseconds.</td></tr>
-        <tr><th>binary</th><td><code>Base.CodeUnits{UInt8, String}</code>, a read-only byte vector: a WKB geometry, a Rumi header. <code>Vector{UInt8}(x)</code> copies it.</td></tr>
+        <tr><th>binary</th><td><code>Vector{UInt8}</code>: a WKB geometry, a Rumi header.</td></tr>
         <tr><th>list&lt;T&gt;</th><td><code>Vector{Union{Missing, T}}</code>. A sequence such as <code>extra*[1,3].png</code> gives <code>extra::location</code>, a <code>Vector{Union{Missing, String}}</code> of one to three paths.</td></tr>
         <tr><th>struct</th><td><code>NamedTuple</code>, such as <code>(lon = -75.98052f0, lat = -12.260741f0)</code>.</td></tr>
       </table>
@@ -238,7 +238,7 @@ end</code></pre>
 <pre class="output"><code>taco:sample_index    UInt64
 spatial:centroid     Union{Missing, NamedTuple{(:lon, :lat)}}
 spatial:proj_shape   Vector{Union{Missing, Int64}}
-dem.rumi::header     Base.CodeUnits{UInt8, String}
+dem.rumi::header     Vector{UInt8}
 geoenrich:elevation  Float32</code></pre>
       <p>A column is <code>Union{Missing, T}</code> when its result holds a null, so one field can come back with two element types. <code>geoenrich:elevation</code> is <code>Float32</code> in this one-row result and <code>Union{Missing, Float32}</code> in <code>Taco.read(dataset)</code>, where some samples have no value.</p>
 

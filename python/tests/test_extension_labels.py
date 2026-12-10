@@ -11,7 +11,7 @@ from pydantic import BaseModel, ValidationError
 
 import taco
 from taco.errors import CollectionError
-from taco.extensions.collection.labels import Label, Labels
+from taco.extensions.collection.labels import Label, Labels, Legend
 
 
 def label(name: str) -> Label:
@@ -88,6 +88,9 @@ def test_labels_read_back_into_the_model(tmp_path: Path) -> None:
         ({"mask.tif": {0: {"name": "clear", "description": ""}}}, "String should match pattern"),
         ({"mask.tif": {0: {"name": "clear", "description": " "}}}, "String should match pattern"),
         ({"mask.tif": {0: {"name": "clear", "description": "Clear", "color": "#fff"}}}, "Unexpected keyword argument"),
+        ({"mask.tif": {255: {"name": "unlabeled", "nodata": "yes"}}}, "Input should be a valid boolean"),
+        ({"mask.tif": {255: {"name": "unlabeled", "nodata": "no"}}}, "Input should be a valid boolean"),
+        ({"mask.tif": {255: {"name": "unlabeled", "nodata": 1}}}, "Input should be a valid boolean"),
     ],
 )
 def test_invalid_labels_fail_when_described(files: dict[Any, Any], message: str) -> None:
@@ -115,31 +118,13 @@ def test_export_keeps_labels(tmp_path: Path) -> None:
     assert taco.validate(exported).ok
 
 
-def test_old_file_labels_still_validate_and_export(tmp_path: Path) -> None:
-    path = write(tmp_path, collection(files={"mask.tif": MASK}))
-    file = path / "COLLECTION.json"
-    old = json.loads(file.read_text())
-    old["labels:files"] = {"mask.tif": {"0": "clear", "1": "cloud"}}
-    old_id = "https://asterisk.coop/taco/spec/extensions/labels/v1.0.0/schema.json"
-    old["taco:extensions"] = [old_id]
-    file.write_text(json.dumps(old))
-
-    assert taco.validate(path).ok
-    exported = tmp_path / "subset"
-    taco.export(path, exported, sql="SELECT * FROM samples")
-    copy = json.loads((exported / "COLLECTION.json").read_text())
-    assert copy["taco:extensions"] == [old_id]
-    assert copy["labels:files"] == old["labels:files"]
-    assert taco.validate(exported).ok
-
-
 def test_a_label_may_leave_out_its_description(tmp_path: Path) -> None:
     files = {"mask.tif": {0: Label("clear"), 1: label("cloud")}}
     path = write(tmp_path, collection(files=files))
     assert stored(path)["mask.tif"] == {"0": {"name": "clear"}, "1": entry("cloud")}
     assert taco.validate(path).ok
     loaded = taco.open_dataset(path).collection
-    assert loaded.extensions == ("https://asterisk.coop/taco/spec/extensions/labels/v1.2.0/schema.json",)
+    assert loaded.extensions == ("https://asterisk.coop/taco/spec/extensions/labels/v1.3.0/schema.json",)
     assert Labels(**loaded.metadata["labels"]).files == files
 
 
@@ -152,24 +137,92 @@ def test_validate_rejects_an_empty_stored_description(tmp_path: Path) -> None:
     assert not taco.validate(path).ok
 
 
-def test_old_labels_with_descriptions_still_validate_and_export(tmp_path: Path) -> None:
+def test_nodata_marks_a_code_without_ground_truth(tmp_path: Path) -> None:
+    files = {"mask.tif": {0: label("clear"), 255: Label("unlabeled", nodata=True)}}
+    path = write(tmp_path, collection(files=files))
+    assert stored(path)["mask.tif"] == {"0": entry("clear"), "255": {"name": "unlabeled", "nodata": True}}
+    assert taco.validate(path).ok
+    assert Labels(**taco.open_dataset(path).collection.metadata["labels"]).files == files
+
+
+def test_validate_rejects_a_nodata_that_is_not_a_boolean(tmp_path: Path) -> None:
     path = write(tmp_path, collection(files={"mask.tif": MASK}))
     file = path / "COLLECTION.json"
-    old = json.loads(file.read_text())
-    old_id = "https://asterisk.coop/taco/spec/extensions/labels/v1.1.0/schema.json"
-    old["taco:extensions"] = [old_id]
-    file.write_text(json.dumps(old))
-
-    assert taco.validate(path).ok
-    exported = tmp_path / "subset"
-    taco.export(path, exported, sql="SELECT * FROM samples")
-    assert json.loads((exported / "COLLECTION.json").read_text())["taco:extensions"] == [old_id]
-    assert taco.validate(exported).ok
-
-    # 1.1.0 still requires the description.
-    old["labels:files"]["mask.tif"]["0"].pop("description")
-    file.write_text(json.dumps(old))
+    document = json.loads(file.read_text())
+    document["labels:files"]["mask.tif"]["255"]["nodata"] = "yes"
+    file.write_text(json.dumps(document))
     assert not taco.validate(path).ok
+
+
+WORLDCOVER_URL = "https://esa-worldcover.s3.eu-central-1.amazonaws.com/v200/2021/docs/WorldCover_PUM_V2.0.pdf"
+WORLDCOVER = Legend("ESA WorldCover", "v200", WORLDCOVER_URL)
+
+
+def test_a_legend_names_the_legend_of_a_file(tmp_path: Path) -> None:
+    path = write(tmp_path, collection(files={"mask.tif": MASK}, legends={"mask.tif": WORLDCOVER}))
+    document = json.loads((path / "COLLECTION.json").read_text())
+    assert document["labels:legends"] == {
+        "mask.tif": {"name": "ESA WorldCover", "version": "v200", "url": WORLDCOVER_URL}
+    }
+    assert taco.validate(path).ok
+    assert Labels(**taco.open_dataset(path).collection.metadata["labels"]).legends == {"mask.tif": WORLDCOVER}
+
+
+def test_a_legend_may_give_only_a_name(tmp_path: Path) -> None:
+    path = write(tmp_path, collection(files={"mask.tif": MASK}, legends={"mask.tif": Legend("CORINE Land Cover")}))
+    assert json.loads((path / "COLLECTION.json").read_text())["labels:legends"] == {
+        "mask.tif": {"name": "CORINE Land Cover"}
+    }
+
+
+@pytest.mark.parametrize(
+    ("legends", "message"),
+    [
+        ({}, "labels legends must not be empty"),
+        ({"image.tif": WORLDCOVER}, "labels legends must refer to a labelled file or column: ['image.tif']"),
+        ({"mask.tif": {"name": " "}}, "String should match pattern"),
+        ({"mask.tif": {"name": "ESA WorldCover", "url": "esa-worldcover.org"}}, "String should match pattern"),
+        ({"mask.tif": {"name": "ESA WorldCover", "codes": "all"}}, "Unexpected keyword argument"),
+        ({"mask.tif": {"name": "ESA WorldCover", "version": " "}}, "String should match pattern"),
+        ({"mask.tif": {"name": "ESA WorldCover", "url": WORLDCOVER_URL + "\n"}}, "String should match pattern"),
+        ({"mask.tif": {"name": "ESA WorldCover", "url": "https://esa worldcover.org"}}, "String should match pattern"),
+    ],
+)
+def test_bad_legends_are_rejected(legends: Any, message: str) -> None:
+    with pytest.raises(ValidationError, match=re.escape(message)):
+        Labels(files={"mask.tif": MASK}, legends=legends)
+
+
+def test_validate_rejects_a_legend_for_an_unlabelled_key(tmp_path: Path) -> None:
+    path = write(tmp_path, collection(files={"mask.tif": MASK}, legends={"mask.tif": WORLDCOVER}))
+    file = path / "COLLECTION.json"
+    document = json.loads(file.read_text())
+    document["labels:legends"]["image.tif"] = {"name": "ESA WorldCover"}
+    file.write_text(json.dumps(document))
+    report = taco.validate(path)
+    assert not report.ok
+    assert "labels legends must refer to a labelled file or column: ['image.tif']" in str(report)
+
+
+def test_validate_rejects_a_stored_url_with_a_trailing_newline(tmp_path: Path) -> None:
+    # JSON Schema's $ accepts a final newline unless the pattern forbids it.
+    path = write(tmp_path, collection(files={"mask.tif": MASK}, legends={"mask.tif": WORLDCOVER}))
+    file = path / "COLLECTION.json"
+    document = json.loads(file.read_text())
+    document["labels:legends"]["mask.tif"]["url"] = WORLDCOVER_URL + "\n"
+    file.write_text(json.dumps(document))
+    assert not taco.validate(path).ok
+
+
+def test_malformed_files_are_not_also_reported_as_unlabelled_legends(tmp_path: Path) -> None:
+    path = write(tmp_path, collection(files={"mask.tif": MASK}, legends={"mask.tif": WORLDCOVER}))
+    file = path / "COLLECTION.json"
+    document = json.loads(file.read_text())
+    document["labels:files"] = ["mask.tif"]
+    file.write_text(json.dumps(document))
+    report = taco.validate(path)
+    assert not report.ok
+    assert "must refer to a labelled file or column" not in str(report)
 
 
 def test_validate_checks_files_and_names(tmp_path: Path) -> None:
@@ -232,6 +285,17 @@ def labelled(tmp_path: Path, rows: list[BaseModel], group: str = "scene", **labe
 
 def document(path: Path) -> Any:
     return json.loads((path / "COLLECTION.json").read_text())
+
+
+def test_a_column_code_may_be_nodata(tmp_path: Path) -> None:
+    columns = {"scene:category": {0: label("urban"), 9: Label("unsurveyed", "Outside the survey", nodata=True)}}
+    path = labelled(tmp_path, [Scene(category=9)], columns=columns)
+    assert document(path)["labels:columns"]["scene:category"] == {
+        "0": entry("urban"),
+        "9": {"name": "unsurveyed", "description": "Outside the survey", "nodata": True},
+    }
+    assert taco.validate(path).ok
+    assert Labels(**taco.open_dataset(path).collection.metadata["labels"]).columns == columns
 
 
 def test_columns_keep_their_codes_in_numeric_order(tmp_path: Path) -> None:
@@ -433,3 +497,25 @@ def test_validate_reports_codes_it_cannot_read(tmp_path: Path, code: str, report
     (path / "COLLECTION.json").write_text(json.dumps(edited))
     messages = [issue.message for issue in taco.validate(path).errors if issue.code == "extensions"]
     assert any(reported in message for message in messages)
+
+
+def test_a_legend_may_name_the_legend_of_a_column(tmp_path: Path) -> None:
+    columns = {"scene:category": {1: label("evergreen_needleleaf_forest"), 13: label("urban_and_built_up")}}
+    legends = {"scene:category": Legend("IGBP")}
+    path = labelled(tmp_path, [Scene(category=13)], columns=columns, legends=legends)
+    assert document(path)["labels:legends"] == {"scene:category": {"name": "IGBP"}}
+    assert taco.validate(path).ok
+    assert Labels(**taco.open_dataset(path).collection.metadata["labels"]).legends == legends
+
+
+def test_an_old_labels_version_opens_but_is_not_bundled(tmp_path: Path) -> None:
+    path = write(tmp_path, collection(files={"mask.tif": MASK}))
+    file = path / "COLLECTION.json"
+    document = json.loads(file.read_text())
+    document["taco:extensions"] = ["https://asterisk.coop/taco/spec/extensions/labels/v1.2.0/schema.json"]
+    file.write_text(json.dumps(document))
+    # Only the current version is bundled; reading never checks the list.
+    assert taco.open_dataset(path).collection.metadata["labels"]
+    assert any("not bundled" in issue.message for issue in taco.validate(path).errors)
+    with pytest.raises(CollectionError, match="not bundled"):
+        taco.export(path, tmp_path / "subset", sql="SELECT * FROM samples")

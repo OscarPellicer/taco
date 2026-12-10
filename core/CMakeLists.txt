@@ -45,6 +45,7 @@ add_subdirectory(${TACO_KARU_DIR} ${CMAKE_CURRENT_BINARY_DIR}/karu EXCLUDE_FROM_
 set(TACO_SOURCES
     src/cache.cpp
     src/capi.cpp
+    src/contract.cpp
     src/cozip_index.cpp
     src/dataset.cpp
     src/json.cpp
@@ -112,6 +113,7 @@ if(TACO_BUILD_TESTS)
     target_link_libraries(taco_tests PRIVATE taco_objects)
     target_include_directories(taco_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
     target_compile_definitions(taco_tests PRIVATE
-        TACO_TEST_DATA="${CMAKE_CURRENT_SOURCE_DIR}/tests/data")
+        TACO_TEST_DATA="${CMAKE_CURRENT_SOURCE_DIR}/tests/data"
+        TACO_CONFORMANCE="${CMAKE_CURRENT_SOURCE_DIR}/../tests/conformance")
     add_test(NAME core COMMAND taco_tests)
 endif()

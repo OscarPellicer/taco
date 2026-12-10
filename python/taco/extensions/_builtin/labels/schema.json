@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://asterisk.coop/taco/spec/extensions/labels/v1.2.0/schema.json",
+  "$id": "https://asterisk.coop/taco/spec/extensions/labels/v1.3.0/schema.json",
   "title": "Labels",
   "description": "The class of each value in a file or a metadata column.",
   "type": "object",
@@ -27,7 +27,7 @@
         "type": "string"
       },
       "contains": {
-        "const": "https://asterisk.coop/taco/spec/extensions/labels/v1.2.0/schema.json"
+        "const": "https://asterisk.coop/taco/spec/extensions/labels/v1.3.0/schema.json"
       }
     },
     "taco:metadata": {
@@ -66,6 +66,13 @@
           "$ref": "#/$defs/label"
         }
       }
+    },
+    "labels:legends": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": {
+        "$ref": "#/$defs/legend"
+      }
     }
   },
   "propertyNames": {
@@ -78,7 +85,8 @@
       {
         "enum": [
           "labels:files",
-          "labels:columns"
+          "labels:columns",
+          "labels:legends"
         ]
       }
     ]
@@ -106,6 +114,33 @@
         "description": {
           "type": "string",
           "pattern": "\\S"
+        },
+        "nodata": {
+          "type": "boolean"
+        }
+      }
+    },
+    "legend": {
+      "type": "object",
+      "required": [
+        "name"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "version": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "url": {
+          "type": "string",
+          "pattern": "^https?://\\S+$",
+          "not": {
+            "pattern": "\\s"
+          }
         }
       }
     }

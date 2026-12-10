@@ -1,4 +1,4 @@
-"""Update the vendored AEOI catalogue and the commit its README names."""
+"""Fetch the latest AEOI catalogue and record its source commit."""
 
 from __future__ import annotations
 
@@ -9,7 +9,10 @@ from pathlib import Path
 
 REPOSITORY = "awesome-spectral-indices/awesome-earth-observation-instruments"
 CATALOGUE = "catalogue/catalogue.json"
-FOLDER = Path(__file__).resolve().parents[1] / "python/taco/extensions/_builtin/instrument/aeoi"
+FOLDER = (
+    Path(__file__).resolve().parents[1]
+    / "python/taco/extensions/_builtin/instrument/aeoi"
+)
 
 
 def fetch(url: str) -> bytes:
@@ -19,8 +22,12 @@ def fetch(url: str) -> bytes:
 
 
 def main() -> None:
-    # AEOI adds instruments without raising its version, so the README names the commit.
-    commits = json.loads(fetch(f"https://api.github.com/repos/{REPOSITORY}/commits?path={CATALOGUE}&per_page=1"))
+    # Fetch the catalogue by commit so its contents match the recorded source.
+    commits = json.loads(
+        fetch(
+            f"https://api.github.com/repos/{REPOSITORY}/commits?path={CATALOGUE}&per_page=1"
+        )
+    )
     sha, date = commits[0]["sha"], commits[0]["commit"]["committer"]["date"][:10]
     content = fetch(f"https://github.com/{REPOSITORY}/raw/{sha}/{CATALOGUE}")
     data = json.loads(content)
@@ -28,14 +35,27 @@ def main() -> None:
         raise SystemExit("unexpected catalogue layout; nothing was replaced")
     readme = FOLDER / "README.md"
     text = readme.read_text(encoding="utf-8")
-    text, versions = re.subn(r"^- Version: .*$", f"- Version: {data['version']}", text, flags=re.M)
-    text, commits_named = re.subn(r"^- Commit: .*$", f"- Commit: {sha[:12]} ({date})", text, flags=re.M)
+    text, versions = re.subn(
+        r"^- Version: .*$", f"- Version: {data['version']}", text, flags=re.MULTILINE
+    )
+    text, commits_named = re.subn(
+        r"^- Commit: .*$", f"- Commit: {sha[:12]} ({date})", text, flags=re.MULTILINE
+    )
     if versions != 1 or commits_named != 1:
-        raise SystemExit("README.md has no Version or Commit line; nothing was replaced")
+        raise SystemExit(
+            "README.md needs one Version and one Commit line; no files were updated"
+        )
     (FOLDER / "catalogue.json").write_bytes(content)
+    (FOLDER / "source.json").write_text(
+        json.dumps({"commit": sha, "date": date}, indent=2) + "\n", encoding="utf-8"
+    )
     readme.write_text(text, encoding="utf-8")
-    print(f"Updated {data['name']} {data['version']} at {sha[:12]} with {len(data['instruments'])} instruments")
-    print("Run the instrument tests")
+    print(
+        f"Updated {data['name']} {data['version']} at {sha[:12]} with {len(data['instruments'])} instruments"
+    )
+    print(
+        "Run python -m pytest python/tests/test_extension_instrument.py python/tests/test_extension_schemas.py"
+    )
 
 
 if __name__ == "__main__":

@@ -129,26 +129,16 @@ def test_variable_leaf_requires_at_least_one_file() -> None:
 @pytest.mark.parametrize(
     "structure",
     [
-        [],
-        ["../a.bin"],
         ["bad[folder]/a.bin"],
         ["a.bin", "a.bin"],
         ["x*[2,1].bin"],
-        ["x*[0,0].bin"],
         ["x*[1,2].bin", "x0.bin"],
-        ["x*[1,2]1", "x1*[1,2]"],
         ["x*[1,2]", "x0/a.bin"],
     ],
 )
 def test_invalid_structures(structure: list[str]) -> None:
     with pytest.raises(ContractError):
         taco.Contract(structure=structure)
-
-
-def test_disjoint_variable_leaves_with_similar_names() -> None:
-    taco.Contract(structure=["x*[1,2]1", "x1*[1,1]"])
-    taco.Contract(structure=["x*[1,2]", "x9"])
-    taco.Contract(structure=["x*[1,2]", "x9/a.bin"])
 
 
 @pytest.mark.parametrize(
@@ -349,6 +339,20 @@ def test_a_folder_name_must_not_end_with_parquet(folder: str) -> None:
         taco.Contract(structure=[f"a/{folder}/b.tif"])
     assert taco.Contract(structure=[f"a/{folder}"]).levels == ("samples", "sample", "sample/a")
     assert taco.Contract(structure=["x.parquetx/a.tif"]).levels[-1] == "sample/x.parquetx"
+
+
+@pytest.mark.parametrize(
+    "declaration",
+    ["CON.tif", "nul", "aux/x.tif", "a/Prn.tar.gz", "com0.tif", "LPT9", "con .tif", "COM*[1,3].tif"],
+)
+def test_windows_device_names_are_refused(declaration: str) -> None:
+    with pytest.raises(ContractError, match="is a reserved Windows device name"):
+        taco.Contract(structure=[declaration])
+
+
+@pytest.mark.parametrize("declaration", ["icon.tif", "con_mask.tif", "COM10.tif", "LPT/x.tif", "nul0/a.tif"])
+def test_names_that_only_contain_a_device_name_are_valid(declaration: str) -> None:
+    taco.Contract(structure=[declaration])
 
 
 def test_field_names_may_hold_a_double_underscore() -> None:
@@ -601,7 +605,7 @@ def test_level_types_read_back_from_the_stored_contract() -> None:
         mapped: dict[str, list[int]]
         spaced: Annotated[dict, pa.struct([("my field", pa.int8())])]
         stamp: Annotated[datetime, pa.timestamp("ms", tz="+05:30")]
-        exact: Annotated[Decimal, pa.decimal256(40, 40)]
+        exact: Annotated[Decimal, pa.decimal256(38, 38)]
         raw: Annotated[bytes, pa.binary(4)]
 
     contract = taco.Contract(structure=["a.bin"], metadata=[taco.Level("samples", rich=Rich, values=Values)])

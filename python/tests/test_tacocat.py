@@ -245,3 +245,40 @@ def test_consolidate_takes_columns_by_name(
     table = open_view(output).level("samples")
     assert table.column("place:region").to_pylist() == [region for region, _ in places]
     assert table.column("place:city").to_pylist() == [city for _, city in places]
+
+
+def test_consolidate_never_replaces_the_directory_of_its_partitions(
+    tmp_path: Path, collection: taco.Collection, make_sample
+) -> None:
+    parts = [
+        build(tmp_path / "ds" / "a.zip", collection, [make_sample(0)]),
+        build(tmp_path / "ds" / "b.zip", collection, [make_sample(1)]),
+    ]
+    with pytest.raises(ConsolidationError, match=r"refusing to replace .*ds: it holds the partition"):
+        taco.consolidate(parts, tmp_path, name="ds", overwrite=True)
+    assert sorted(path.name for path in (tmp_path / "ds").iterdir()) == ["a.zip", "b.zip"]
+
+
+def test_consolidate_overwrites_only_a_catalog(tmp_path: Path, collection: taco.Collection, make_sample) -> None:
+    parts = [
+        build(tmp_path / "a.zip", collection, [make_sample(0)]),
+        build(tmp_path / "b.zip", collection, [make_sample(1)]),
+    ]
+    catalog = taco.consolidate(parts)
+    assert taco.consolidate(parts[:1], overwrite=True) == catalog
+    assert open_view(catalog).sample_count == 1
+
+    (catalog / "notes.txt").write_text("keep")
+    with pytest.raises(ConsolidationError, match=r"not a TACOCAT catalog: it holds notes\.txt"):
+        taco.consolidate(parts, overwrite=True)
+    (catalog / "notes.txt").unlink()
+    (catalog / "sample" / "extra.parquet").write_bytes(b"")
+    with pytest.raises(ConsolidationError, match=r"it holds sample/extra\.parquet"):
+        taco.consolidate(parts, overwrite=True)
+
+    other = tmp_path / "other"
+    other.mkdir()
+    (other / "COLLECTION.json").write_text(json.dumps({"taco:metadata": {}}))
+    with pytest.raises(ConsolidationError, match="not a TACOCAT catalog"):
+        taco.consolidate(parts, name="other", overwrite=True)
+    assert (other / "COLLECTION.json").exists()

@@ -48,10 +48,11 @@ BUILTINS = {
         Builtin("majortom", "1.0.0", ("majortom",)),
         Builtin("geoenrich", "1.0.0", ("geoenrich",)),
         Builtin("split", "2.0.0", ("split",), ("1.0.0",), ("1.0.0",)),
-        Builtin("instrument", "1.2.0", ("instrument",), ("1.1.0", "1.0.0")),
-        Builtin("labels", "1.2.0", ("labels",), ("1.1.0", "1.0.0")),
-        Builtin("ml", "1.1.0", ("ml",), ("1.0.0",)),
+        Builtin("instrument", "1.1.0", ("instrument",)),
+        Builtin("labels", "1.3.0", ("labels",)),
+        Builtin("ml", "1.1.0", ("ml",)),
         Builtin("scientific", "1.0.0", ("scientific",)),
+        Builtin("annotation", "1.0.0", ("annotation",)),
     )
 }
 OWNERS = {namespace: builtin.identifier for builtin in BUILTINS.values() for namespace in builtin.namespaces}

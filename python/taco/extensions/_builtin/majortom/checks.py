@@ -6,7 +6,7 @@ from collections.abc import Mapping
 from functools import partial
 from typing import TYPE_CHECKING, Any
 
-from .extension import MajorTOM
+from .extension import MIN_DIST_KM, MajorTOM
 
 if TYPE_CHECKING:  # pragma: no cover - typing only
     from ....container.view import DatasetView
@@ -36,6 +36,10 @@ def check_dataset(dataset: DatasetView) -> list[tuple[str, str]]:
         value = document.get(name)
         if isinstance(value, list) and len(value) == 2 and not value[0] < value[1]:
             issues.append(("extensions", f"{name} must increase, got {value}"))
+    distances = [document.get("majortom:dist_km"), *(extra.values() if isinstance(extra, dict) else ())]
+    small = [value for value in distances if isinstance(value, (int, float)) and 0 < value < MIN_DIST_KM]
+    if small:
+        issues.append(("extensions", f"majortom grids finer than {MIN_DIST_KM:g} km are not checked, found {small}"))
     issues.extend(_code_issues(dataset))
     return issues
 

@@ -222,6 +222,8 @@ TACO reserves two tokens so that paths, levels, and metadata fields can be mappe
 
 Folder and file names MUST NOT contain `<`, `>`, `:`, `"`, `\`, `|`, or `?`, and MUST NOT end with a space or period. The characters `*`, `[`, and `]` are reserved for variable sequence declarations.
 
+A folder or file name MUST NOT be a Windows device name: `CON`, `PRN`, `AUX`, `NUL`, `COM0` to `COM9`, or `LPT0` to `LPT9`, in any letter case, with or without an extension. `con.tif` and `aux` are invalid; `icon.tif` and `con_mask.tif` are valid.
+
 A folder name MUST NOT end with `.parquet`, ignoring letter case. The table of a folder named `x` is the file `x.parquet` (Section 7.1), which would otherwise collide with the directory of a sibling folder named `x.parquet`. A folder name MUST NOT exceed 247 bytes, so that its Parquet filename stays within the 255-byte limit of common file systems.
 
 ### 5.4. Metadata
@@ -230,7 +232,7 @@ Tabular metadata describes the sample and the nodes inside it. A node is either 
 
 The tabular metadata schema is written to `taco:metadata`. Each level maps qualified field names to their declarations.
 
-Every field MUST declare the following properties. Its type MUST be representable in Apache Parquet: a `struct` has at least one field, a decimal scale lies between 0 and its precision, and a `fixed_size_binary` size is at least 1. Sizes, precisions, and scales are decimal integers. A struct field name MUST be non-empty, MUST NOT start or end with whitespace, and MUST NOT contain `:`, `,`, `<`, `>`, `[`, `]`, `(`, or `)`.
+Every field MUST declare the following properties. Its type MUST be representable in Apache Parquet: a `struct` has at least one field, a decimal scale lies between 0 and its precision, and a `fixed_size_binary` size is at least 1. A decimal precision MUST NOT exceed 38, the largest that DuckDB reads as a decimal. Sizes, precisions, and scales are decimal integers. A struct field name MUST be non-empty, MUST NOT start or end with whitespace, and MUST NOT contain `:`, `,`, `<`, `>`, `[`, `]`, `(`, or `)`.
 
 | Property | Type | Meaning |
 | --- | --- | --- |
@@ -242,11 +244,11 @@ A field MAY also declare `files`, a non-empty list of distinct structure declara
 
 | Type family | Canonical forms |
 | --- | --- |
-| Scalar | `bool`, signed and unsigned integers from 8 to 64 bits, `float16`, `float`, `double`, `string`, `large_string`, `binary`, `large_binary`, `date32`, `date64` |
+| Scalar | `bool`, signed and unsigned integers from 8 to 64 bits, `float16`, `float`, `double`, `string`, `large_string`, `binary`, `large_binary`, `date32` |
 | Temporal | `timestamp[unit]`, `timestamp[unit, timezone]`, `time32[unit]`, `time64[unit]`, `duration[unit]` |
 | Nested and fixed | `list<type>`, `large_list<type>`, `fixed_size_list<type, size>`, `fixed_size_binary[size]`, `struct<name: type, ...>`, `map<key, value>`, `decimal128(precision, scale)`, `decimal256(precision, scale)` |
 
-Integer names are `int8`, `int16`, `int32`, `int64`, `uint8`, `uint16`, `uint32`, and `uint64`. Time units are `s`, `ms`, `us`, and `ns`.
+Integer names are `int8`, `int16`, `int32`, `int64`, `uint8`, `uint16`, `uint32`, and `uint64`. Time units are `s`, `ms`, `us`, and `ns`, except that `timestamp` and `time32` do not take `s`: Parquet stores `timestamp[s]` as `timestamp[ms]` and `time32[s]` as `time32[ms]`, so the column would not match its declaration. For the same reason the date type is `date32`, not `date64`.
 
 Nested values are non-nullable by default. A `?` suffix makes a nested value nullable. The top-level type MUST NOT use `?` because top-level nullability is declared by the field's `nullable` property. Map keys MUST NOT be nullable.
 
@@ -428,6 +430,7 @@ An extension gives a namespace a published meaning. It defines the fields of tha
 | [Labels](extensions/labels.md) | `labels` | Collection |
 | [ML](extensions/ml.md) | `ml` | Collection |
 | [Scientific](extensions/scientific.md) | `scientific` | Collection |
+| [Annotation](extensions/annotation.md) | `annotation` | Collection |
 
 #### Identity
 

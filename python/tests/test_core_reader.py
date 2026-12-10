@@ -234,6 +234,10 @@ def test_read_bytes_takes_paths_and_reports_bad_locations(
     monkeypatch.setenv("HOME", str(tmp_path))
     assert taco.read_bytes("~/payload.bin") == b"payload"
     assert taco.read_bytes([]) == []
+    # A null ::location must not read as an empty sequence.
+    for value in (None, 0, False):
+        with pytest.raises(TypeError, match="read_bytes takes a location"):
+            taco.read_bytes(value)  # type: ignore[call-overload]
     with pytest.raises(ValueError, match="non-empty"):
         taco.read_bytes("")
     with pytest.raises(ValueError, match="NUL byte"):
@@ -305,6 +309,31 @@ def test_reader_ignores_a_stored_public_sample_index(tmp_path: Path) -> None:
     assert result.column("taco:sample_index").to_pylist() == [0]
     assert "taco:sample_index" not in dataset.sql("SELECT * FROM samples").column_names
     assert not taco.validate(output).ok
+
+
+def test_an_undeclared_sample_column_cannot_replace_a_location(tmp_path: Path) -> None:
+    output = write(
+        "undeclared-column",
+        taco.Contract(structure=["image.bin"], metadata=[taco.Level("samples", info=Kind)]),
+        [taco.Sample(id="s0", assets=b"payload", metadata=taco.Metadata(info=Kind(kind="k")))],
+        tmp_path / "undeclared-column",
+    )
+    sample_path = output / "METADATA" / "samples.parquet"
+    table = pq.read_table(sample_path)
+    for name in ("image.bin::location", "IMAGE.BIN::LOCATION"):
+        table = table.append_column(name, pa.array([str(sample_path)]))
+    pq.write_table(table, sample_path)
+
+    from taco.reader import engine
+    from taco.reader.inspect import native_sql
+
+    expected = ["taco:sample_index", "id", "info:kind", "image.bin::location"]
+    quiet = engine.open_reader().sql(native_sql(output, location=False)).to_arrow_table()
+    assert quiet.column_names == expected
+    assert quiet.column("image.bin::location").to_pylist() == [None]
+    table = taco.read(output)
+    assert table.column_names == expected
+    assert taco.read_bytes(table.column("image.bin::location")[0].as_py()) == b"payload"
 
 
 def test_dataset_and_raw_sql_relations(data: Path) -> None:
@@ -399,6 +428,33 @@ def test_source_list_levels_join_within_each_source(data: Path, tmp_path: Path) 
     assert children == list(range(len(children)))
 
 
+def test_source_list_indexes_ignore_the_files_filter(tmp_path: Path) -> None:
+    from taco.reader import engine
+    from taco.reader.inspect import native_sql
+
+    contract = taco.Contract(structure=["img.bin", "opt*[0,1].bin"])
+    sources = []
+    for name, optional in (("a", [False, True]), ("b", [True, True])):
+        samples = [
+            taco.Sample(
+                id=f"{name}{index}",
+                assets=[taco.Asset(b"i", path="img.bin")] + ([taco.Asset(b"o", path="opt0.bin")] if has else []),
+            )
+            for index, has in enumerate(optional)
+        ]
+        sources.append(write(name, contract, samples, tmp_path / f"{name}.zip"))
+
+    def rows(**options) -> list[tuple[int, str]]:
+        table = engine.open_reader().sql(native_sql(sources, files=["opt*[0,1].bin"], **options)).to_arrow_table()
+        return list(zip(table.column("taco:sample_index").to_pylist(), table.column("id").to_pylist(), strict=True))
+
+    # A sample without the selected file keeps the indexes of the others.
+    assert rows() == [(0, "a0"), (1, "a1"), (2, "b0"), (3, "b1")]
+    assert rows(layout="long") == [(1, "a1"), (2, "b0"), (3, "b1")]
+    assert rows(layout="long", idx=[1, 3]) == [(1, "a1"), (2, "b0")]
+    assert rows(layout="long", idx=2) == rows(idx=2) == [(2, "b0")]
+
+
 class Upper(BaseModel):
     Score: float
 
@@ -478,6 +534,38 @@ def test_catalog_partitions_stay_below_the_catalog(data: Path, tmp_path: Path) -
     with pytest.raises(duckdb.InvalidInputException, match=r"outside taco:sources: \.\./\.\./etc/hosts\.zip"):
         dataset.read()
     assert dataset.sql("SELECT count(*) AS n FROM samples").column("n").to_pylist() == [3]
+
+
+@pytest.mark.parametrize(
+    ("column", "value"),
+    [
+        ("internal:offset", "0_13,/vsicurl/http://127.0.0.1:9/x?"),
+        ("internal:offset", ""),
+        ("internal:size", 0.5),
+        ("internal:offset", None),
+        ("internal:size", 0),
+    ],
+)
+def test_catalog_rows_need_a_payload_range(data: Path, tmp_path: Path, column: str, value: object) -> None:
+    stray = tmp_path / "stray"
+    shutil.copytree(data / "catalog", stray)
+    for path in (stray / ".tacocat").glob("*.parquet"):
+        table = pq.read_table(path)
+        if column not in table.column_names:
+            continue
+        index = table.schema.get_field_index(column)
+        field = table.schema.field(index)
+        values = [value] * table.num_rows
+        if isinstance(value, str):
+            field = pa.field(column, pa.string())
+            values = [f"{value}{item}" for item in table.column(index).to_pylist()]
+        elif isinstance(value, float):
+            field = pa.field(column, pa.float64())
+            values = [None if item is None else item + value for item in table.column(index).to_pylist()]
+        changed = table.set_column(index, field, pa.array(values, field.type))
+        pq.write_table(changed.replace_schema_metadata(table.schema.metadata), path)
+    with pytest.raises(duckdb.InvalidInputException, match="invalid payload range"):
+        taco.open_dataset(stray).read()
 
 
 def test_folder_rows_stay_below_data(data: Path, tmp_path: Path) -> None:

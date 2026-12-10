@@ -9,6 +9,7 @@ import pyarrow as pa
 from pydantic import (
     BaseModel,
     ConfigDict,
+    StrictBool,
     StringConstraints,
     ValidationInfo,
     field_validator,
@@ -28,10 +29,24 @@ _Text = Annotated[str, StringConstraints(pattern=r"\S")]
 
 @dataclass(frozen=True, config=ConfigDict(extra="forbid"))
 class Label:
-    """A class name and an optional description, each a non-empty string when given."""
+    """A class name and an optional description, each a non-empty string when given.
+
+    ``nodata`` marks a code that carries no ground truth, such as unlabelled pixels,
+    areas outside the survey or padding.
+    """
 
     name: _Text
     description: _Text | None = None
+    nodata: StrictBool = False
+
+
+@dataclass(frozen=True, config=ConfigDict(extra="forbid"))
+class Legend:
+    """Reference to a published code legend for a file or column."""
+
+    name: _Text
+    version: _Text | None = None
+    url: Annotated[str, StringConstraints(pattern=r"^https?://\S+$")] | None = None
 
 
 def _parse_code(value: object) -> int | None:
@@ -108,13 +123,16 @@ def column_problems(columns: Mapping[str, Any], contract: Contract) -> dict[str,
     return problems
 
 
-def _class(label: Label) -> dict[str, str]:
-    if label.description is None:
-        return {"name": label.name}
-    return {"name": label.name, "description": label.description}
+def _class(label: Label) -> dict[str, Any]:
+    stored: dict[str, Any] = {"name": label.name}
+    if label.description is not None:
+        stored["description"] = label.description
+    if label.nodata:
+        stored["nodata"] = True
+    return stored
 
 
-def _stored(entries: dict[str, dict[int, Label]]) -> dict[str, dict[str, dict[str, str]]]:
+def _stored(entries: dict[str, dict[int, Label]]) -> dict[str, dict[str, dict[str, Any]]]:
     return {key: {str(code): _class(labels[code]) for code in sorted(labels)} for key, labels in entries.items()}
 
 
@@ -122,7 +140,9 @@ class Labels(BaseModel):
     """Classes for file values or integer metadata columns.
 
     Supply ``files``, ``columns`` or both. Each code needs a ``Label`` with a
-    name, and a description when the source defines the class.
+    name, a description when the source defines the class, and ``nodata=True``
+    when the code carries no ground truth. Use ``legends`` to identify the
+    published source of a file's or column's codes.
     """
 
     model_config = ConfigDict(extra="forbid", frozen=True)
@@ -132,6 +152,7 @@ class Labels(BaseModel):
 
     files: dict[str, dict[int, Label]] | None = None
     columns: dict[str, dict[int, Label]] | None = None
+    legends: dict[str, Legend] | None = None
 
     @field_validator("files", "columns", mode="before")
     @classmethod
@@ -153,6 +174,12 @@ class Labels(BaseModel):
     def _something(self) -> Labels:
         if self.files is None and self.columns is None:
             raise ValueError("labels needs files or columns")
+        if self.legends is not None:
+            if not self.legends:
+                raise ValueError("labels legends must not be empty")
+            unknown = sorted(set(self.legends) - set(self.files or {}) - set(self.columns or {}))
+            if unknown:
+                raise ValueError(f"labels legends must refer to a labelled file or column: {unknown}")
         return self
 
     def __taco_check_contract__(self, contract: Contract) -> None:
@@ -169,7 +196,16 @@ class Labels(BaseModel):
             stored["files"] = _stored(self.files)
         if self.columns is not None:
             stored["columns"] = _stored(self.columns)
+        if self.legends is not None:
+            stored["legends"] = {
+                key: {
+                    field: value
+                    for field, value in (("name", legend.name), ("version", legend.version), ("url", legend.url))
+                    if value is not None
+                }
+                for key, legend in self.legends.items()
+            }
         return stored
 
 
-__all__ = ["Label", "Labels", "column_levels", "column_problems"]
+__all__ = ["Label", "Labels", "Legend", "column_levels", "column_problems"]

@@ -1,6 +1,7 @@
 #include "dataset.hpp"
 
 #include "cache.hpp"
+#include "contract.hpp"
 #include "cozip_index.hpp"
 #include "error.hpp"
 #include "json.hpp"
@@ -12,7 +13,6 @@
 #include <karu/karu.h>
 
 #include <algorithm>
-#include <charconv>
 #include <exception>
 #include <filesystem>
 #include <fstream>
@@ -39,11 +39,7 @@ namespace {
 constexpr std::string_view collection_name = "COLLECTION.json";
 constexpr std::string_view metadata_prefix = "METADATA/";
 constexpr std::string_view parquet_suffix = ".parquet";
-constexpr std::string_view supported_version = "4.0.0";
-// Read until taco 1.0.0, renaming its levels to those of 4.0.0 (SPEC 1.2).
-constexpr std::string_view legacy_version = "3.0.0";
 constexpr std::uint64_t collection_limit = 64ULL * 1024 * 1024;
-constexpr std::uint64_t max_sequence_bound = (1ULL << 53) - 1;
 
 struct Level {
     std::string name;
@@ -57,99 +53,6 @@ std::string utf8(const fs::path& path) {
 
 std::size_t level_depth(std::string_view level) {
     return level == samples_level ? 0 : 1 + static_cast<std::size_t>(std::count(level.begin(), level.end(), '/'));
-}
-
-// The 4.0.0 name of a 3.0.0 level, or nothing when 3.0.0 had no such level.
-std::optional<std::string> upgraded_level(std::string_view level) {
-    if (level == "sample")
-        return std::string(samples_level);
-    if (level == "children")
-        return std::string(sample_level);
-    if (level.starts_with("children/") && level.size() > 9)
-        return std::string(sample_level) + std::string(level.substr(8));
-    return std::nullopt;
-}
-
-bool ends_with_parquet(std::string_view name) {
-    constexpr std::string_view suffix = ".parquet";
-    if (name.size() < suffix.size())
-        return false;
-    for (std::size_t i = 0; i < suffix.size(); ++i) {
-        const char c = name[name.size() - suffix.size() + i];
-        if ((c >= 'A' && c <= 'Z' ? static_cast<char>(c - 'A' + 'a') : c) != suffix[i])
-            return false;
-    }
-    return true;
-}
-
-// The table of folder x is x.parquet, so a sibling folder named x.parquet
-// would need a directory where that file is, and x.parquet must fit in 255
-// bytes (SPEC 5.3).
-void validate_structure_folders(const std::string& declaration, const std::string& source) {
-    constexpr std::size_t max_folder = 255 - parquet_suffix.size();
-    for (std::size_t start = 0, slash; (slash = declaration.find('/', start)) != std::string::npos; start = slash + 1) {
-        const auto folder = std::string_view(declaration).substr(start, slash - start);
-        if (ends_with_parquet(folder))
-            fail("COLLECTION.json: folder in '" + declaration + "' must not end with .parquet: " + source);
-        if (folder.size() > max_folder)
-            fail("COLLECTION.json: folder in '" + declaration + "' is longer than " + std::to_string(max_folder) +
-                 " bytes: " + source);
-    }
-}
-
-// Level files and URLs are built from these components, so none may leave DATA/.
-void validate_structure_path(const std::string& declaration, const std::string& source) {
-    if (declaration.find_first_of(std::string_view("\\\0", 2)) != std::string::npos)
-        fail("COLLECTION.json: taco:structure path '" + declaration + "' contains a backslash or NUL: " + source);
-    for (std::size_t start = 0;;) {
-        const auto slash = declaration.find('/', start);
-        const auto component =
-            std::string_view(declaration).substr(start, slash == std::string::npos ? slash : slash - start);
-        if (component.empty() || component == "." || component == "..")
-            fail("COLLECTION.json: taco:structure path '" + declaration + "' has an empty, '.' or '..' component: " +
-                 source);
-        if (slash == std::string::npos)
-            return;
-        start = slash + 1;
-    }
-}
-
-void validate_structure_leaf(const std::string& declaration, bool legacy, const std::string& source) {
-    const auto star = declaration.find('*');
-    if (star == std::string::npos) {
-        if (declaration.find_first_of("[]") != std::string::npos)
-            fail("COLLECTION.json: malformed variable leaf '" + declaration + "': " + source);
-        return;
-    }
-
-    const auto open = declaration.find('[', star);
-    const auto comma = declaration.find(',', open == std::string::npos ? star : open);
-    const auto close = declaration.find(']', comma == std::string::npos ? star : comma);
-    const auto slash = declaration.rfind('/', star);
-    const auto basename = slash == std::string::npos ? 0 : slash + 1;
-    if (star == basename || declaration.find_first_of("*[]", basename) != star || open != star + 1 ||
-        comma == std::string::npos || close == std::string::npos ||
-        declaration.find_first_of("*[]", close + 1) != std::string::npos) {
-        fail("COLLECTION.json: malformed variable leaf '" + declaration + "': " + source);
-    }
-
-    // Decimal digits without a sign, spaces or leading zeros, at most
-    // 2^53 - 1 so that every reader holds the bound exactly.
-    const auto parse_bound = [&](std::string_view text) {
-        std::uint64_t value = 0;
-        const auto [end, error] = std::from_chars(text.data(), text.data() + text.size(), value);
-        if (text.empty() || error != std::errc() || end != text.data() + text.size() ||
-            (text.size() > 1 && text.front() == '0') || value > max_sequence_bound)
-            fail("COLLECTION.json: malformed variable leaf '" + declaration + "': " + source);
-        return value;
-    };
-
-    const auto minimum = parse_bound(std::string_view(declaration).substr(open + 1, comma - open - 1));
-    const auto maximum = parse_bound(std::string_view(declaration).substr(comma + 1, close - comma - 1));
-    if (maximum < 1 || (legacy && minimum < 1))
-        fail("COLLECTION.json: variable leaf '" + declaration + "' must allow at least one file: " + source);
-    if (minimum > maximum)
-        fail("COLLECTION.json: variable leaf '" + declaration + "' has min > max: " + source);
 }
 
 void sort_and_validate(std::vector<Level>& levels, const std::string& source) {
@@ -176,9 +79,6 @@ void sort_and_validate(std::vector<Level>& levels, const std::string& source) {
     if (levels.size() > 1 && levels[1].name != sample_level)
         fail("TACO dataset has folder levels but no sample metadata level: " + source);
 }
-
-Contract read_contract(const std::string& collection, const std::string& source);
-std::string upgraded_collection(const std::string& collection, const std::string& source);
 
 // The levels COLLECTION.json declares, parents first, with their files.
 std::vector<Level> declared_levels(const Contract& contract, const std::string& source) {
@@ -482,8 +382,9 @@ struct LocalExtractions {
     fs::path create_entry() {
         const std::lock_guard lock(mutex);
         reset_after_fork();
+        // A level file below the root may pass 260 characters on Windows.
         if (root.empty())
-            root = temporary_directory();
+            root = long_path(temporary_directory());
         std::random_device random;
         std::error_code error;
         for (int attempt = 0; attempt < 16; ++attempt) {
@@ -592,23 +493,15 @@ Dataset open_local_directory(const std::string& source) {
     dataset.container = folder ? Container::folder : Container::tacocat;
     dataset.location_base = folder ? directory : parent_path(directory);
 
-    if (fs::file_size(root / collection_name, error) > collection_limit)
+    const auto collection_size = fs::file_size(root / collection_name, error);
+    if (error)
+        throw Error(TACO_ERR_IO, "could not read the size of COLLECTION.json in " + directory + ": " + error.message());
+    if (collection_size > collection_limit)
         fail("COLLECTION.json is larger than 64 MiB, refusing to read it: " + directory);
     dataset.collection = read_local(root / collection_name);
     const fs::path parquet_directory = folder ? root / "METADATA" : root;
     read_levels(dataset, parquet_directory, parquet_names(parquet_directory));
     return dataset;
-}
-
-json::Value parse_collection(const std::string& text, const std::string& source) {
-    try {
-        json::Value root = json::parse(text);
-        if (!root.is_object())
-            fail("COLLECTION.json must be a JSON object: " + source);
-        return root;
-    } catch (const json::InvalidJson& error) {
-        fail("COLLECTION.json is not valid JSON (" + std::string(error.what()) + "): " + source);
-    }
 }
 
 // Require taco:sources partitions to stay below the catalog directory (SPEC 7.5).
@@ -775,117 +668,6 @@ bool is_remote_cozip(const std::string& source) {
     }
 }
 
-Contract read_contract(const std::string& collection, const std::string& source) {
-    const json::Value root = parse_collection(collection, source);
-
-    Contract contract;
-    const json::Value* version = root.find("taco:version");
-    if (!version || !version->is_string())
-        fail("COLLECTION.json has no valid taco:version: " + source);
-    if (version->string != supported_version && version->string != legacy_version)
-        fail("unsupported TACO version '" + version->string + "' in " + source + "; expected " +
-             std::string(supported_version) + " or " + std::string(legacy_version));
-    contract.legacy = version->string == legacy_version;
-
-    const json::Value* structure = root.find("taco:structure");
-    if (!structure)
-        fail("COLLECTION.json has no taco:structure key: " + source);
-    if (!structure->is_array() || structure->items.empty())
-        fail("COLLECTION.json: taco:structure must be a non-empty array: " + source);
-    for (const auto& item : structure->items) {
-        if (!item.is_string())
-            fail("COLLECTION.json: taco:structure must contain strings: " + source);
-        validate_structure_path(item.string, source);
-        validate_structure_leaf(item.string, contract.legacy, source);
-        if (!contract.legacy)
-            validate_structure_folders(item.string, source);
-        contract.structure.push_back(item.string);
-    }
-
-    // taco:metadata names the user columns of every level. The reader needs
-    // them to resolve a field declared at two levels of the same branch.
-    const json::Value* metadata = root.find("taco:metadata");
-    if (!metadata || !metadata->is_object())
-        fail("COLLECTION.json has no valid taco:metadata object: " + source);
-    for (const auto& [stored, value] : metadata->members) {
-        if (!value.is_object())
-            fail("COLLECTION.json: metadata level must be an object: " + source);
-        std::string level = stored;
-        if (contract.legacy) {
-            const auto upgraded = upgraded_level(stored);
-            if (!upgraded)
-                fail("METADATA level '" + stored + "' is not 'sample', 'children' or below it: " + source);
-            level = *upgraded;
-        }
-        std::vector<std::string> names;
-        for (const auto& member : value.members) {
-            const auto suffix = rumi_file_suffix(member.first);
-            if (member.first.starts_with("rumi:") && !suffix)
-                fail("COLLECTION.json: invalid Rumi field '" + member.first + "': " + source);
-            if (suffix) {
-                const auto* type = member.second.is_object() ? member.second.find("type") : nullptr;
-                const std::string_view expected = *suffix == "header" ? "binary" : "double";
-                if (!type || !type->is_string() || type->string != expected)
-                    fail("COLLECTION.json: field '" + member.first + "' must have type " +
-                         std::string(expected) + ": " + source);
-            }
-            if (member.second.is_object()) {
-                if (const auto* files = member.second.find("files")) {
-                    if (!suffix || *suffix == "header")
-                        fail("COLLECTION.json: field '" + member.first + "' cannot declare files: " + source);
-                    if (!files->is_array() || files->items.empty())
-                        fail("COLLECTION.json: files for field '" + member.first +
-                             "' must be a non-empty array: " + source);
-                    Contract::FileScope scope{level, member.first, {}};
-                    for (const auto& file : files->items) {
-                        if (!file.is_string())
-                            fail("COLLECTION.json: files for field '" + member.first +
-                                 "' must contain structure declarations: " + source);
-                        if (std::find(contract.structure.begin(), contract.structure.end(), file.string) ==
-                            contract.structure.end())
-                            fail("COLLECTION.json: field '" + member.first +
-                                 "' names an unknown structure declaration: " + source);
-                        if (path_level(file.string) != level)
-                            fail("COLLECTION.json: file for field '" + member.first +
-                                 "' belongs to another level: " + source);
-                        if (std::find(scope.files.begin(), scope.files.end(), file.string) != scope.files.end())
-                            fail("COLLECTION.json: duplicate file for field '" + member.first + "': " + source);
-                        scope.files.push_back(file.string);
-                    }
-                    contract.file_scopes.push_back(std::move(scope));
-                }
-            }
-            names.push_back(member.first);
-        }
-        contract.fields.emplace_back(level, std::move(names));
-    }
-    return contract;
-}
-
-// COLLECTION.json of a 3.0.0 dataset with the 4.0.0 level names, so that
-// every binding sees one naming. Other members keep their stored text.
-std::string upgraded_collection(const std::string& collection, const std::string& source) {
-    const json::Value root = parse_collection(collection, source);
-    std::string out = "{";
-    bool first = true;
-    for (const auto& [key, value] : root.members) {
-        out += (first ? "" : ", ") + json::quote(key) + ": ";
-        first = false;
-        if (key != "taco:metadata") {
-            out += value.raw;
-            continue;
-        }
-        out += "{";
-        bool first_level = true;
-        for (const auto& [level, fields] : value.members) {
-            out += (first_level ? "" : ", ") + json::quote(*upgraded_level(level)) + ": " + std::string(fields.raw);
-            first_level = false;
-        }
-        out += "}";
-    }
-    return out + "}";
-}
-
 } // namespace
 
 bool is_explicit_remote_directory(std::string_view source) {
@@ -929,23 +711,6 @@ bool is_explicit_remote_directory(std::string_view source) {
         return false;
     std::error_code error;
     return fs::is_directory(local_path(file_uri_path(object)), error);
-}
-
-const std::vector<std::string>* Contract::fields_of(std::string_view level) const {
-    for (const auto& [name, names] : fields) {
-        if (name == level)
-            return &names;
-    }
-    return nullptr;
-}
-
-bool Contract::field_applies(std::string_view level, std::string_view field,
-                             std::string_view declaration) const {
-    for (const auto& scope : file_scopes) {
-        if (scope.level == level && scope.field == field)
-            return std::find(scope.files.begin(), scope.files.end(), declaration) != scope.files.end();
-    }
-    return true;
 }
 
 std::size_t Dataset::level_index(std::string_view name) const {

@@ -11,6 +11,7 @@
 #include <fstream>
 #include <functional>
 #include <future>
+#include <limits>
 #include <memory>
 
 namespace fs = std::filesystem;
@@ -232,17 +233,12 @@ void read_in_batches(const std::vector<Range>& ranges, std::uint64_t chunk_bytes
                      const std::function<void(std::size_t, std::string_view)>& sink) {
     if (chunk_bytes == 0)
         fail("read chunk size must be positive");
-    struct Piece {
-        std::size_t range;
-        std::uint64_t offset;
-        std::uint64_t length;
-    };
-    std::vector<Piece> pieces;
     std::uint64_t total = 0;
-    for (std::size_t i = 0; i < ranges.size(); ++i) {
-        total += ranges[i].length;
-        for (std::uint64_t at = 0; at < ranges[i].length; at += chunk_bytes)
-            pieces.push_back(Piece{i, ranges[i].offset + at, std::min(chunk_bytes, ranges[i].length - at)});
+    for (const Range& range : ranges) {
+        // A wrapped total of 0 would report success without reading.
+        if (range.length > std::numeric_limits<std::uint64_t>::max() - total)
+            fail("read ranges add up to more than 2^64 bytes");
+        total += range.length;
     }
     if (total == 0)
         return;
@@ -250,24 +246,35 @@ void read_in_batches(const std::vector<Range>& ranges, std::uint64_t chunk_bytes
     std::uint64_t done = 0;
     if (!phase.empty())
         report_progress(phase, done, total);
-    for (std::size_t start = 0; start < pieces.size();) {
-        std::size_t stop = start;
-        std::uint64_t bytes = 0;
-        do {
-            bytes += pieces[stop].length;
-            ++stop;
-        } while (stop < pieces.size() && bytes + pieces[stop].length <= batch_bytes);
-
+    // Build only the next batch, even for a huge declared length.
+    std::size_t range = 0;
+    std::uint64_t at = 0;
+    while (range < ranges.size()) {
         std::vector<Range> batch;
-        for (std::size_t i = start; i < stop; ++i)
-            batch.push_back(Range{ranges[pieces[i].range].uri, pieces[i].offset, pieces[i].length});
+        std::vector<std::size_t> owners;
+        std::uint64_t bytes = 0;
+        while (range < ranges.size() && bytes < batch_bytes) {
+            if (at == ranges[range].length) {
+                ++range;
+                at = 0;
+                continue;
+            }
+            const std::uint64_t length = std::min(chunk_bytes, ranges[range].length - at);
+            if (!batch.empty() && bytes + length > batch_bytes)
+                break;
+            batch.push_back(Range{ranges[range].uri, ranges[range].offset + at, length});
+            owners.push_back(range);
+            bytes += length;
+            at += length;
+        }
+        if (batch.empty())
+            break;
         const auto buffers = read_ranges(batch);
-        for (std::size_t i = start; i < stop; ++i)
-            sink(pieces[i].range, buffers[i - start]);
+        for (std::size_t i = 0; i < batch.size(); ++i)
+            sink(owners[i], buffers[i]);
         done += bytes;
         if (!phase.empty())
             report_progress(phase, done, total);
-        start = stop;
     }
 }
 

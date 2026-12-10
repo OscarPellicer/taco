@@ -93,6 +93,7 @@ describe("read a TACO dataset", {
     expect_identical(taco::inspect(taco_fixture(), "levels"), c("samples", "sample"))
     expect_identical(taco::inspect(taco_fixture(), "collection")$id, "taco-fixture")
     expect_identical(taco::inspect(taco_fixture(), "profile"), "taco")
+    expect_identical(taco::inspect(testthat::test_path("data", "flat.zip"), "profile"), "flat")
     expect_s3_class(taco::inspect(taco_fixture(), "contract"), "tbl_df")
     expect_match(taco::inspect(taco_fixture(), "native_sql"), "read_parquet")
     expect_error(taco::inspect(taco_fixture(), "unknown"), "must be one of")
@@ -103,6 +104,36 @@ describe("read a TACO dataset", {
     expect_true(file.copy(taco_fixture(), copy, overwrite = TRUE))
     on.exit(unlink(copy), add = TRUE)
     expect_identical(nrow(taco::read(copy)), 3L)
+  })
+
+  it("reads native non-ASCII paths under a C locale", {
+    skip_on_os("windows")
+    folder <- tempfile("taco-ñandú-")
+    dir.create(folder)
+    on.exit(unlink(folder, recursive = TRUE), add = TRUE)
+    copy <- file.path(folder, "niño.zip")
+    expect_true(file.copy(taco_fixture(), copy))
+
+    # A command argument arrives as a native string holding UTF-8 bytes.
+    path <- getNamespaceInfo("taco", "path")
+    load <- if (dir.exists(file.path(path, "src"))) {
+      sprintf("pkgload::load_all(%s, quiet = TRUE)", deparse(path))
+    } else {
+      sprintf("library(taco, lib.loc = %s)", deparse(dirname(path)))
+    }
+    script <- tempfile(fileext = ".R")
+    on.exit(unlink(script), add = TRUE)
+    writeLines(c(
+      sprintf(".libPaths(%s)", paste(deparse(.libPaths()), collapse = "")),
+      sprintf("suppressMessages(%s)", load),
+      "path <- commandArgs(TRUE)[[1]]",
+      "cat(Encoding(path), nrow(taco::read(path)), length(taco::read_bytes(path)), taco::inspect(path, 'profile'))"
+    ), script)
+    output <- system2(
+      file.path(R.home("bin"), "Rscript"), c("--vanilla", shQuote(script), shQuote(copy)),
+      stdout = TRUE, stderr = TRUE, env = "LC_ALL=C"
+    )
+    expect_identical(output, paste("unknown 3", file.size(copy), "taco"))
   })
 
   it("expands a leading ~", {

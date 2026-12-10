@@ -24,6 +24,7 @@ function inspect(source, query::AbstractString)
     source isa AbstractString || throw(ArgumentError("taco: `inspect()` requires one source"))
     choices = ("collection", "contract", "levels", "native_sql", "profile", "structure")
     query in choices || throw(ArgumentError("taco: `query` must be one of: $(join(choices, ", "))"))
+    query == "profile" && return _native_profile(source)
     native = _open_native(source)
     if query == "collection"
         return first(_parse_collection(_native_collection(native)))
@@ -31,8 +32,6 @@ function inspect(source, query::AbstractString)
         return _native_structure(native)
     elseif query == "levels"
         return _native_levels(native)
-    elseif query == "profile"
-        return _native_profile(source)
     elseif query == "native_sql"
         return _native_sql([native]; idx=nothing, level=nothing, pivoted=true, files=nothing, location=true)
     end

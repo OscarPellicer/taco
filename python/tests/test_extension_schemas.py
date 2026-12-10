@@ -288,7 +288,17 @@ INVALID: dict[str, tuple[str, Callable[[dict[str, Any]], Any]]] = {
         "labels",
         lambda d: d["labels:columns"]["scene:category"].update(water="x"),
     ),
-    "unknown labels field": ("labels", lambda d: d.update({"labels:scheme": "lc11"})),
+    "unknown labels field": ("labels", lambda d: d.update({"labels:legend": "lc11"})),
+    "labels legends empty": ("labels", lambda d: d.update({"labels:legends": {}})),
+    "legend without a name": ("labels", lambda d: d["labels:legends"]["landcover.tif"].pop("name")),
+    "legend with an empty version": ("labels", lambda d: d["labels:legends"]["landcover.tif"].update(version=" ")),
+    "legend url not a url": ("labels", lambda d: d["labels:legends"]["landcover.tif"].update(url="worldcover")),
+    "legend url with a trailing newline": (
+        "labels",
+        lambda d: d["labels:legends"]["landcover.tif"].update(url="https://esa-worldcover.org/\n"),
+    ),
+    "legend with an extra key": ("labels", lambda d: d["labels:legends"]["landcover.tif"].update(codes="all")),
+    "legend as a plain name": ("labels", lambda d: d["labels:legends"].update({"landcover.tif": "ESA WorldCover"})),
     "label value not an integer": ("labels", lambda d: d["labels:files"]["mask.tif"].update(water="x")),
     "label value with leading zero": ("labels", lambda d: d["labels:files"]["mask.tif"].update({"01": "x"})),
     "empty label name": (
@@ -303,6 +313,7 @@ INVALID: dict[str, tuple[str, Callable[[dict[str, Any]], Any]]] = {
     ),
     "label as a plain name": ("labels", lambda d: d["labels:files"]["mask.tif"].update({"0": "clear"})),
     "label with an extra key": ("labels", lambda d: d["labels:files"]["mask.tif"]["0"].update(color="#fff")),
+    "label nodata not a boolean": ("labels", lambda d: d["labels:files"]["mask.tif"]["255"].update(nodata="yes")),
     "file without labels": ("labels", lambda d: d["labels:files"].update({"image.tif": {}})),
     "labels level field": (
         "labels",
@@ -331,6 +342,50 @@ INVALID: dict[str, tuple[str, Callable[[dict[str, Any]], Any]]] = {
         "scientific",
         lambda d: sample(d).update({"scientific:doi": {"type": "string", "nullable": True, "description": ""}}),
     ),
+    # Annotation
+    "annotation not listed": ("annotation", without_extension("annotation")),
+    "annotation columns missing": ("annotation", drop("annotation:columns")),
+    "annotation columns empty": ("annotation", lambda d: d.update({"annotation:columns": {}})),
+    "annotation column without a namespace": (
+        "annotation",
+        lambda d: d["annotation:columns"].update({"boxes": d["annotation:columns"]["objects:boxes"]}),
+    ),
+    "annotation without a file": ("annotation", lambda d: d["annotation:columns"]["objects:boxes"].pop("file")),
+    "annotation with a type": ("annotation", lambda d: d["annotation:columns"]["objects:boxes"].update(type="box")),
+    "annotation unknown format": (
+        "annotation",
+        lambda d: d["annotation:columns"]["objects:boxes"].update(format="xy4"),
+    ),
+    "annotation oriented box without angle": (
+        "annotation",
+        lambda d: d["annotation:columns"]["objects:oriented"].pop("angle"),
+    ),
+    "annotation box with angle": (
+        "annotation",
+        lambda d: d["annotation:columns"]["objects:boxes"].update(angle={"unit": "degrees", "direction": "clockwise"}),
+    ),
+    "annotation angle without direction": (
+        "annotation",
+        lambda d: d["annotation:columns"]["objects:oriented"]["angle"].pop("direction"),
+    ),
+    "annotation angle as a unit": (
+        "annotation",
+        lambda d: d["annotation:columns"]["objects:oriented"].update(angle="degrees"),
+    ),
+    "annotation angle range of one number": (
+        "annotation",
+        lambda d: d["annotation:columns"]["objects:oriented"]["angle"].update(range=[-90]),
+    ),
+    "annotation unknown coordinates": (
+        "annotation",
+        lambda d: d["annotation:columns"]["objects:boxes"].update(coordinates="geographic"),
+    ),
+    "annotation extra key": ("annotation", lambda d: d["annotation:columns"]["objects:boxes"].update(crs="x")),
+    "unknown annotation field": ("annotation", lambda d: d.update({"annotation:boxes": {}})),
+    "annotation level field": (
+        "annotation",
+        lambda d: sample(d).update({"annotation:box": {"type": "string", "nullable": True, "description": ""}}),
+    ),
     # Instrument
     "instrument not listed": ("instrument", without_extension("instrument")),
     "instrument files missing": ("instrument", drop("instrument:files")),
@@ -338,12 +393,17 @@ INVALID: dict[str, tuple[str, Callable[[dict[str, Any]], Any]]] = {
     "instrument catalogue missing": ("instrument", drop("instrument:catalogue")),
     "unknown instrument field": ("instrument", lambda d: d.update({"instrument:sensor": "MSI"})),
     "instrument file option": ("instrument", lambda d: d["instrument:files"]["s2.tif"].update(nodata=0)),
-    "instrument file with one part": (
+    "instrument empty band list": ("instrument", lambda d: d["instrument:files"].update({"stack.tif": []})),
+    "instrument band list of entries": (
         "instrument",
         lambda d: d["instrument:files"].update({"stack.tif": [d["instrument:files"]["s2.tif"]]}),
     ),
-    "instrument part option": ("instrument", lambda d: d["instrument:files"]["stack.tif"][1].update(nodata=0)),
-    "instrument part without bands": ("instrument", lambda d: d["instrument:files"]["stack.tif"][1].pop("bands")),
+    "instrument band option": ("instrument", lambda d: d["instrument:files"]["stack.tif"][1].update(nodata=0)),
+    "instrument band without name": ("instrument", lambda d: d["instrument:files"]["stack.tif"][1].pop("band")),
+    "instrument band repeats an instrument": (
+        "instrument",
+        lambda d: d["instrument:files"]["stack.tif"][1].update(instruments=["MSI_S2A", "MSI_S2A"]),
+    ),
     "instrument band without bandwidth": (
         "instrument",
         lambda d: d["instrument:instruments"]["MSI_S2A"]["bands"]["B2"].pop("bandwidth"),
@@ -369,6 +429,8 @@ INVALID: dict[str, tuple[str, Callable[[dict[str, Any]], Any]]] = {
         lambda d: d["instrument:instruments"]["CSAR_S1A"]["bands"]["VV"].update(center_frequency=0),
     ),
     "catalogue without link": ("instrument", lambda d: d["instrument:catalogue"].pop("link")),
+    "catalogue without commit": ("instrument", lambda d: d["instrument:catalogue"].pop("commit")),
+    "catalogue with a short commit": ("instrument", lambda d: d["instrument:catalogue"].update(commit="320cc510d696")),
     "instrument level field": (
         "instrument",
         lambda d: sample(d).update({"instrument:id": {"type": "string", "nullable": True, "description": ""}}),
@@ -393,31 +455,10 @@ def test_invalid_collection_is_rejected(case: str) -> None:
     assert errors(doc)
 
 
-def declaring(doc: dict[str, Any], name: str, version: str) -> dict[str, Any]:
-    """Return a copy of a document that declares another version of a built-in."""
-    doc = copy.deepcopy(doc)
-    doc["taco:extensions"] = [
-        BUILTINS[name].identifier_for(version) if url == identifier(name) else url for url in doc["taco:extensions"]
-    ]
-    return doc
-
-
 def test_a_label_needs_only_a_name() -> None:
     doc = copy.deepcopy(example("labels"))
     doc["labels:files"]["mask.tif"]["0"].pop("description")
     doc["labels:columns"]["scene:category"]["0"].pop("description")
-    assert errors(doc) == []
-
-
-@pytest.mark.parametrize("version", ["1.1.0", "1.0.0"])
-def test_older_labels_still_need_what_they_needed(version: str) -> None:
-    # The example has a class without a description, which neither older version allows.
-    assert errors(declaring(example("labels"), "labels", version))
-
-
-def test_a_labels_1_1_0_document_still_validates() -> None:
-    doc = declaring(example("labels"), "labels", "1.1.0")
-    doc["labels:files"]["mask.tif"]["255"]["description"] = "Pixels the annotators did not label"
     assert errors(doc) == []
 
 
@@ -426,34 +467,6 @@ def test_ml_needs_inputs_or_targets(missing: str) -> None:
     doc = copy.deepcopy(example("ml"))
     doc.pop(missing)
     assert errors(doc) == []
-
-
-def test_instrument_1_1_0_has_no_parts() -> None:
-    doc = declaring(example("instrument"), "instrument", "1.1.0")
-    assert errors(doc)
-    doc["taco:structure"].remove("stack.tif")
-    doc["instrument:files"].pop("stack.tif")
-    assert errors(doc) == []
-
-
-def test_instrument_1_0_0_has_no_radar_bands() -> None:
-    doc = declaring(example("instrument"), "instrument", "1.0.0")
-    assert errors(doc)
-    for path in ("s1.tif", "stack.tif"):
-        doc["taco:structure"].remove(path)
-        doc["instrument:files"].pop(path)
-    for identifier in ("CSAR_S1A", "CSAR_S1C"):
-        doc["instrument:instruments"].pop(identifier)
-    assert errors(doc) == []
-
-
-def test_an_ml_1_0_0_document_still_validates() -> None:
-    doc = declaring(example("ml"), "ml", "1.0.0")
-    assert errors(doc) == []
-    doc["ml:inputs"] = []
-    assert errors(doc) == []
-    doc.pop("ml:targets")
-    assert errors(doc)
 
 
 @pytest.mark.parametrize("strategy", [None, "random", "stratified", "manual", "other", "none", "unknown"])

@@ -15,7 +15,8 @@
   ],
   "taco:structure": [
     "image.tif",
-    "mask.tif"
+    "mask.tif",
+    "landcover.tif"
   ],
   "taco:metadata": {
     "samples": {
@@ -28,7 +29,7 @@
     "sample": {}
   },
   "taco:extensions": [
-    "https://asterisk.coop/taco/spec/extensions/labels/v1.2.0/schema.json"
+    "https://asterisk.coop/taco/spec/extensions/labels/v1.3.0/schema.json"
   ],
   "labels:files": {
     "mask.tif": {
@@ -49,7 +50,43 @@
         "description": "Surface darkened by a cloud shadow"
       },
       "255": {
-        "name": "unlabeled"
+        "name": "unlabeled",
+        "nodata": true
+      }
+    },
+    "landcover.tif": {
+      "10": {
+        "name": "tree_cover"
+      },
+      "20": {
+        "name": "shrubland"
+      },
+      "30": {
+        "name": "grassland"
+      },
+      "40": {
+        "name": "cropland"
+      },
+      "50": {
+        "name": "built_up"
+      },
+      "60": {
+        "name": "bare_sparse_vegetation"
+      },
+      "70": {
+        "name": "snow_and_ice"
+      },
+      "80": {
+        "name": "permanent_water_bodies"
+      },
+      "90": {
+        "name": "herbaceous_wetland"
+      },
+      "95": {
+        "name": "mangroves"
+      },
+      "100": {
+        "name": "moss_and_lichen"
       }
     }
   },
@@ -67,6 +104,13 @@
         "name": "water",
         "description": "Open water such as lakes, rivers and sea"
       }
+    }
+  },
+  "labels:legends": {
+    "landcover.tif": {
+      "name": "ESA WorldCover",
+      "version": "v200",
+      "url": "https://esa-worldcover.s3.eu-central-1.amazonaws.com/v200/2021/docs/WorldCover_PUM_V2.0.pdf"
     }
   }
 }

@@ -223,6 +223,7 @@
   "instrument:catalogue": {
     "name": "Awesome Earth Observation Instruments",
     "version": "0.4.0",
-    "link": "https://github.com/awesome-spectral-indices/awesome-earth-observation-instruments/raw/refs/heads/main/catalogue/catalogue.json"
+    "commit": "320cc510d69657e3920862281fa7d7473ae14ac4",
+    "link": "https://github.com/awesome-spectral-indices/awesome-earth-observation-instruments/raw/320cc510d69657e3920862281fa7d7473ae14ac4/catalogue/catalogue.json"
   }
 }

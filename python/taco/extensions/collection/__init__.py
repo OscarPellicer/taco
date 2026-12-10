@@ -1,5 +1,5 @@
 """Collection extensions."""
 
-from . import instrument, labels, ml, scientific
+from . import annotation, instrument, labels, ml, scientific
 
-__all__ = ["instrument", "labels", "ml", "scientific"]
+__all__ = ["annotation", "instrument", "labels", "ml", "scientific"]

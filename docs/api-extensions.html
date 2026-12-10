@@ -149,6 +149,7 @@
         <tr><td><a href="#labels">Labels</a></td><td><a href="#labels"><code>labels=Labels(...)</code></a></td><td>collection</td><td>similar to <a href="https://github.com/stac-extensions/classification" rel="noopener noreferrer"><code>classification:classes</code></a></td></tr>
         <tr><td><a href="#ml">ML</a></td><td><a href="#ml"><code>ml=ML(...)</code></a></td><td>collection</td><td>no</td></tr>
         <tr><td><a href="#scientific">Scientific</a></td><td><a href="#scientific"><code>scientific=Scientific(...)</code></a></td><td>collection</td><td>based on the <a href="https://github.com/stac-extensions/scientific" rel="noopener noreferrer"><code>sci</code> extension</a></td></tr>
+        <tr><td><a href="#annotation">Annotation</a></td><td><a href="#annotation"><code>annotation=Annotation(...)</code></a></td><td>collection</td><td>no</td></tr>
       </table>
       <p>The examples below share this setup and run in order:</p>
 <pre><code class="language-python">from datetime import datetime, timezone
@@ -304,7 +305,8 @@ lima.collection.metadata["split"]</code></pre>
 
       <h3 id="instrument">Instrument</h3>
 <pre><code class="sig language-python">Instrument(*, files, instruments=None)</code></pre>
-      <p>The instruments and ordered bands of each file. Identifiers come from the bundled <a href="https://github.com/awesome-spectral-indices/awesome-earth-observation-instruments" rel="noopener noreferrer">AEOI</a> catalogue, and the writer stores each record with only the bands in use. A radar band is a polarization, so a Sentinel-1 file lists <code>["VV", "VH"]</code>. Use <code>instruments</code> for an instrument AEOI does not list. It works offline.</p>
+      <p>For each file, list compatible instruments and bands in file order. The writer looks up known IDs in the bundled <a href="https://github.com/awesome-spectral-indices/awesome-earth-observation-instruments" rel="noopener noreferrer">AEOI</a> catalogue and stores only the bands used. Supply <code>instruments</code> for IDs absent from AEOI or listed there without bands. Catalogue lookup works offline.</p>
+      <p>Sentinel-1 polarizations such as <code>VV</code> and <code>VH</code> are bands.</p>
 <pre><code class="language-python">from taco.extensions.collection.instrument import Instrument
 
 contract = taco.Contract(structure=["s2.tif"])
@@ -326,9 +328,10 @@ stored["catalogue"]["name"]</code></pre>
       <p>Fields and rules: <a href="spec/extensions/instrument.html">Instrument extension</a>.</p>
 
       <h3 id="labels">Labels</h3>
-<pre><code class="sig language-python">Labels(*, files=None, columns=None)
-Label(name, description=None)</code></pre>
-      <p>Names the integer codes of a file, such as a mask, or of a metadata column. Every code needs a <code>Label</code> with a name, and a description when the source defines the class; names do not repeat within a file or column. A column may hold integers or lists of integers, and <a href="api-python.html#validate"><code>taco.validate()</code></a> reports stored codes without a label.</p>
+<pre><code class="sig language-python">Labels(*, files=None, columns=None, legends=None)
+Label(name, description=None, nodata=False)
+Legend(name, version=None, url=None)</code></pre>
+      <p>Maps integer codes in a file or metadata column to <code>Label</code> records. Each code has a unique name within that file or column; descriptions are optional. Set <code>nodata=True</code> for codes without ground truth. Use <code>legends</code> to identify a published source legend, such as ESA WorldCover. <a href="api-python.html#validate"><code>taco.validate()</code></a> reports stored column codes without a label.</p>
 <pre><code class="language-python">from taco.extensions.collection.labels import Label, Labels
 from pydantic import BaseModel
 
@@ -355,7 +358,7 @@ taco.validate("labels.zip").ok</code></pre>
 <pre class="output"><code>{'scene:category': {'0': {'name': 'rural', 'description': 'Mostly fields'},
                     '1': {'name': 'urban', 'description': 'Mostly buildings'}}}
 True</code></pre>
-      <p class="stac">STAC's <a href="https://github.com/stac-extensions/classification" rel="noopener noreferrer">classification extension</a> is close: <code>classification:classes</code> gives each <code>value</code> a <code>name</code> and an optional <code>description</code>. TACO asks for a description when the source defines the class, and a metadata column can be labelled too.</p>
+      <p class="stac">STAC's <a href="https://github.com/stac-extensions/classification" rel="noopener noreferrer">classification extension</a> is close: <code>classification:classes</code> gives each <code>value</code> a <code>name</code>, an optional <code>description</code> and a <code>nodata</code> flag. TACO asks for a description when the source defines the class, and a metadata column can be labelled too.</p>
       <p>Fields and rules: <a href="spec/extensions/labels.html">Labels extension</a>.</p>
 
       <h3 id="ml">ML</h3>
@@ -393,6 +396,34 @@ lima.collection.metadata["scientific"]</code></pre>
                    'doi': '10.1234/lima.345'}]}</code></pre>
       <p class="stac">Based on STAC's <a href="https://github.com/stac-extensions/scientific" rel="noopener noreferrer">scientific extension</a>: <code>sci:doi</code>, <code>sci:citation</code> and <code>sci:publications</code>. TACO adds <code>bibtex</code> to a publication.</p>
       <p>Fields and rules: <a href="spec/extensions/scientific.html">Scientific extension</a>.</p>
+
+      <h3 id="annotation">Annotation</h3>
+<pre><code class="sig language-python">Annotation(*, columns)</code></pre>
+      <p>What each metadata column of geometries holds: its <code>format</code> (<code>xyxy</code>, <code>xywh</code>, <code>cxcywh</code>, <code>cxcywha</code>, <code>xyxyxyxy</code>, <code>xy</code> or <code>polygon</code>), <code>pixel</code> or <code>normalized</code> <code>coordinates</code>, the <code>file</code> whose pixel grid they refer to, and the field of their class codes. A column stores one geometry per row as a list of numbers, or several as a list of lists.</p>
+<pre><code class="language-python">from pydantic import BaseModel
+from taco.extensions.collection.annotation import Annotation
+
+
+class Objects(BaseModel):
+    boxes: list[tuple[float, float, float, float]]
+    category: list[int]
+
+
+contract = taco.Contract(structure=["image.png"], metadata=[taco.Level("samples", objects=Objects)])
+boxes = {"format": "xyxy", "coordinates": "pixel", "file": "image.png", "classes": "objects:category"}
+objects = Objects(boxes=[[10, 20, 64, 80]], category=[3])
+lima = build(
+    "annotation.zip",
+    contract,
+    [taco.Sample(id="lima-a", assets=b"a", metadata=taco.Metadata(objects=objects))],
+    annotation=Annotation(columns={"objects:boxes": boxes}),
+)
+lima.collection.metadata["annotation"]</code></pre>
+<pre class="output"><code>{'columns': {'objects:boxes': {'format': 'xyxy',
+                               'coordinates': 'pixel',
+                               'file': 'image.png',
+                               'classes': 'objects:category'}}}</code></pre>
+      <p>Fields and rules: <a href="spec/extensions/annotation.html">Annotation extension</a>.</p>
 
       <h2 class="part" id="custom">Writing an extension</h2>
       <p>Subclass <code>taco.Extension</code>, a frozen dataclass, and bind an instance in a <code>Level</code>. The writer calls <code>run</code> once per batch, after the files are local.</p>

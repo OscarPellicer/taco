@@ -1,0 +1,65 @@
+{
+  "taco:version": "4.0.0",
+  "id": "annotation-example",
+  "description": "Example collection using the annotation extension",
+  "licenses": [
+    "CC-BY-4.0"
+  ],
+  "providers": [
+    {
+      "name": "Asterisk Labs",
+      "roles": [
+        "producer"
+      ]
+    }
+  ],
+  "taco:structure": [
+    "image.png"
+  ],
+  "taco:metadata": {
+    "samples": {
+      "objects:boxes": {
+        "type": "list<fixed_size_list<float?, 4>>",
+        "nullable": false,
+        "description": "Object boxes"
+      },
+      "objects:oriented": {
+        "type": "list<fixed_size_list<float?, 5>>",
+        "nullable": false,
+        "description": "Oriented object boxes"
+      },
+      "objects:category": {
+        "type": "list<uint8?>",
+        "nullable": false,
+        "description": "Object class codes"
+      }
+    },
+    "sample": {}
+  },
+  "taco:extensions": [
+    "https://asterisk.coop/taco/spec/extensions/annotation/v1.0.0/schema.json"
+  ],
+  "annotation:columns": {
+    "objects:boxes": {
+      "format": "xyxy",
+      "coordinates": "pixel",
+      "file": "image.png",
+      "classes": "objects:category"
+    },
+    "objects:oriented": {
+      "format": "cxcywha",
+      "coordinates": "pixel",
+      "file": "image.png",
+      "angle": {
+        "unit": "degrees",
+        "direction": "clockwise",
+        "range": [
+          -90,
+          90
+        ],
+        "convention": "le90"
+      },
+      "classes": "objects:category"
+    }
+  }
+}

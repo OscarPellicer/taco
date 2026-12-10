@@ -16,6 +16,10 @@ inspect <- function(source, query) {
     .taco_stop("`query` must be one of: %s", paste(choices, collapse = ", "))
   }
 
+  if (query == "profile") {
+    return(.Call(taco_r_profile, source))
+  }
+
   dataset <- .Call(taco_r_open, source)
   native <- .Call(taco_r_dataset, dataset)
   if (query == "collection") {
@@ -26,9 +30,6 @@ inspect <- function(source, query) {
   }
   if (query == "levels") {
     return(native[["levels"]])
-  }
-  if (query == "profile") {
-    return(.Call(taco_r_profile, source))
   }
   if (query == "native_sql") {
     return(.Call(taco_r_sql, list(dataset), NULL, NULL, TRUE, NULL, TRUE))

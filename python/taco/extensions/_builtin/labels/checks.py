@@ -72,7 +72,7 @@ def _unnamed_codes(dataset: DatasetView, name: str, labels: Any) -> list[tuple[s
 
 
 def check_dataset(dataset: DatasetView) -> list[tuple[str, str]]:
-    """Validate labelled files and columns against the contract, their names, and the stored rows."""
+    """Check file labels, column labels and legend references."""
     document = dataset.collection_json
     files = document.get("labels:files")
     columns = document.get("labels:columns")
@@ -91,4 +91,11 @@ def check_dataset(dataset: DatasetView) -> list[tuple[str, str]]:
         for name, labels in columns.items():
             if name not in problems:
                 issues += _unnamed_codes(dataset, name, labels)
+    legends = document.get("labels:legends")
+    # Avoid a second error when either labels map is malformed.
+    if isinstance(legends, dict) and all(isinstance(value, dict | None) for value in (files, columns)):
+        labelled = set(files or ()) | set(columns or ())
+        unknown = sorted(set(legends) - labelled)
+        if unknown:
+            issues.append(("extensions", f"labels legends must refer to a labelled file or column: {unknown}"))
     return issues

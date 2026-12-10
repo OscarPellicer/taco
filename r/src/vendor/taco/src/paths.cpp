@@ -43,13 +43,53 @@ std::string replace_all(std::string_view text, std::string_view from, std::strin
 
 } // namespace
 
+#ifdef _WIN32
+namespace {
+constexpr std::wstring_view extended_prefix = L"\\\\?\\";
+constexpr std::wstring_view extended_unc_prefix = L"\\\\?\\UNC\\";
+} // namespace
+#endif
+
 std::filesystem::path local_path(std::string_view utf8) {
-    return std::filesystem::path(std::u8string(utf8.begin(), utf8.end()));
+    std::filesystem::path path(std::u8string(utf8.begin(), utf8.end()));
+#ifdef _WIN32
+    // A \\?\ path takes no '/' separators.
+    path.make_preferred();
+#endif
+    return path;
 }
 
 std::string utf8_path(const std::filesystem::path& path) {
+#ifdef _WIN32
+    const std::wstring& native = path.native();
+    if (native.starts_with(extended_unc_prefix))
+        return utf8_path(std::filesystem::path(L"\\\\" + native.substr(extended_unc_prefix.size())));
+    if (native.starts_with(extended_prefix))
+        return utf8_path(std::filesystem::path(native.substr(extended_prefix.size())));
+#endif
     const auto text = path.generic_u8string();
     return std::string(text.begin(), text.end());
+}
+
+std::filesystem::path long_path(const std::filesystem::path& path) {
+// libstdc++, which R uses on Windows, cannot list or stat \\?\ paths.
+#if defined(_WIN32) && !defined(__GLIBCXX__)
+    if (path.empty() || path.native().starts_with(extended_prefix))
+        return path;
+    std::error_code error;
+    auto absolute = std::filesystem::absolute(path, error).lexically_normal();
+    if (error)
+        return path;
+    const std::wstring native = absolute.make_preferred().native();
+    // C:\... or \\server\share\...; device paths such as \\.\pipe stay as they are.
+    if (native.size() >= 3 && native[1] == L':' && native[2] == L'\\')
+        return std::filesystem::path(std::wstring(extended_prefix) + native);
+    if (native.starts_with(L"\\\\") && native.size() > 2 && native[2] != L'.' && native[2] != L'?')
+        return std::filesystem::path(std::wstring(extended_unc_prefix) + native.substr(2));
+    return path;
+#else
+    return path;
+#endif
 }
 
 bool has_uri_scheme(std::string_view path) noexcept {

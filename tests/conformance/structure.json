@@ -1,0 +1,451 @@
+{
+  "description": "taco:structure declarations every TACO implementation must accept or reject alike (SPEC 5). The C++ core, the JavaScript reader and the Python writer all run these cases. Messages differ between them, so a case states only whether it is valid. version is 4.0.0 unless a case says otherwise.",
+  "cases": [
+    {
+      "structure": [
+        "image.tif"
+      ],
+      "valid": true,
+      "rule": "a fixed file"
+    },
+    {
+      "structure": [
+        "img*[0,3].tif"
+      ],
+      "valid": true,
+      "rule": "a sequence may allow no file"
+    },
+    {
+      "structure": [
+        "img*[1,9007199254740991].tif"
+      ],
+      "valid": true,
+      "rule": "the largest bound"
+    },
+    {
+      "structure": [
+        "img*[1,9007199254740992].tif"
+      ],
+      "valid": false,
+      "rule": "a bound above 2^53 - 1"
+    },
+    {
+      "structure": [
+        "img*[3,1].tif"
+      ],
+      "valid": false,
+      "rule": "min above max"
+    },
+    {
+      "structure": [
+        "x*[0,0].bin"
+      ],
+      "valid": false,
+      "rule": "a sequence that allows no file"
+    },
+    {
+      "structure": [
+        "img*[01,3].tif"
+      ],
+      "valid": false,
+      "rule": "a bound with a leading zero"
+    },
+    {
+      "structure": [
+        "img*[+1,3].tif"
+      ],
+      "valid": false,
+      "rule": "a bound with a sign"
+    },
+    {
+      "structure": [
+        "img*[ 1,3].tif"
+      ],
+      "valid": false,
+      "rule": "a bound with a space"
+    },
+    {
+      "structure": [
+        "img*[1, 3].tif"
+      ],
+      "valid": false,
+      "rule": "a bound with a space"
+    },
+    {
+      "structure": [
+        "*[1,3].tif"
+      ],
+      "valid": false,
+      "rule": "a sequence without a prefix"
+    },
+    {
+      "structure": [
+        "img[1,3].tif"
+      ],
+      "valid": false,
+      "rule": "brackets without a star"
+    },
+    {
+      "structure": [
+        "img*1,3].tif"
+      ],
+      "valid": false,
+      "rule": "a star without brackets"
+    },
+    {
+      "structure": [
+        "img*[1,3].tif*"
+      ],
+      "valid": false,
+      "rule": "two stars"
+    },
+    {
+      "structure": [
+        "a*[1,2]/b.tif"
+      ],
+      "valid": false,
+      "rule": "a sequence as a folder"
+    },
+    {
+      "structure": [],
+      "valid": false,
+      "rule": "an empty structure"
+    },
+    {
+      "structure": [
+        "../a.bin"
+      ],
+      "valid": false,
+      "rule": "a '..' component"
+    },
+    {
+      "structure": [
+        "a/./b.tif"
+      ],
+      "valid": false,
+      "rule": "a '.' component"
+    },
+    {
+      "structure": [
+        "a//b.tif"
+      ],
+      "valid": false,
+      "rule": "an empty component"
+    },
+    {
+      "structure": [
+        "/a.tif"
+      ],
+      "valid": false,
+      "rule": "an absolute path"
+    },
+    {
+      "structure": [
+        "a\\b.tif"
+      ],
+      "valid": false,
+      "rule": "a backslash"
+    },
+    {
+      "structure": [
+        "x.parquet/y.tif"
+      ],
+      "valid": false,
+      "rule": "a folder ending in .parquet"
+    },
+    {
+      "structure": [
+        "a/X.PARQUET/y.tif"
+      ],
+      "valid": false,
+      "rule": "a folder ending in .parquet, any case"
+    },
+    {
+      "structure": [
+        "a/.parquet/y.tif"
+      ],
+      "valid": false,
+      "rule": "a folder named .parquet"
+    },
+    {
+      "structure": [
+        "x.parquetx",
+        "y.parquet"
+      ],
+      "valid": true,
+      "rule": "files may end in .parquet"
+    },
+    {
+      "structure": [
+        "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx/y.tif"
+      ],
+      "valid": true,
+      "rule": "a folder of 247 bytes"
+    },
+    {
+      "structure": [
+        "a/xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx/y.tif"
+      ],
+      "valid": false,
+      "rule": "a folder of 248 bytes"
+    },
+    {
+      "structure": [
+        "a_/b/x.tif",
+        "a/_b/y.tif"
+      ],
+      "valid": true,
+      "rule": "levels that 3.0.0 would merge"
+    },
+    {
+      "structure": [
+        "a.tif",
+        "a.tif"
+      ],
+      "valid": false,
+      "rule": "the same declaration twice"
+    },
+    {
+      "structure": [
+        "a",
+        "a/b.tif"
+      ],
+      "valid": false,
+      "rule": "a file and a folder with one name"
+    },
+    {
+      "structure": [
+        "a*[0,2].tif",
+        "a*[0,2].png"
+      ],
+      "valid": false,
+      "rule": "two sequences with one prefix"
+    },
+    {
+      "structure": [
+        "A.tif",
+        "a.tif"
+      ],
+      "valid": false,
+      "rule": "files that differ only in case"
+    },
+    {
+      "structure": [
+        "Before/a.tif",
+        "before/a.tif"
+      ],
+      "valid": false,
+      "rule": "folders that differ only in case"
+    },
+    {
+      "structure": [
+        "img/a.tif",
+        "IMG"
+      ],
+      "valid": false,
+      "rule": "a folder and a file that differ only in case"
+    },
+    {
+      "structure": [
+        "IMG*[1,3].tif",
+        "img*[1,3].tif"
+      ],
+      "valid": false,
+      "rule": "prefixes that differ only in case"
+    },
+    {
+      "structure": [
+        "img*[1,3].tif",
+        "mask*[1,3].tif",
+        "imgs/x.tif"
+      ],
+      "valid": true,
+      "rule": "distinct prefixes and folders"
+    },
+    {
+      "structure": [
+        "d/img*[0,3].tif",
+        "d/img1.tif"
+      ],
+      "valid": false,
+      "rule": "a sequence produces a file"
+    },
+    {
+      "structure": [
+        "IMG1.TIF",
+        "img*[0,3].tif"
+      ],
+      "valid": false,
+      "rule": "a sequence produces a file, ignoring case"
+    },
+    {
+      "structure": [
+        "img*[1,3].tif",
+        "IMG2.TIF"
+      ],
+      "valid": false,
+      "rule": "a sequence produces its last file, ignoring case"
+    },
+    {
+      "structure": [
+        "img0/x.tif",
+        "img*[1,3]"
+      ],
+      "valid": false,
+      "rule": "a sequence produces a folder"
+    },
+    {
+      "structure": [
+        "img*[1,3].tif",
+        "img3.tif"
+      ],
+      "valid": true,
+      "rule": "a name one past the last index"
+    },
+    {
+      "structure": [
+        "img*[1,3].tif",
+        "img10.tif",
+        "img02.tif"
+      ],
+      "valid": true,
+      "rule": "a wider name and a leading zero"
+    },
+    {
+      "structure": [
+        "x*[1,2]",
+        "x9"
+      ],
+      "valid": true,
+      "rule": "a fixed name above the sequence"
+    },
+    {
+      "structure": [
+        "x*[1,2]",
+        "x9/a.bin"
+      ],
+      "valid": true,
+      "rule": "a folder above the sequence"
+    },
+    {
+      "structure": [
+        "a*[1,3]1.tif",
+        "a1*[1,3].tif"
+      ],
+      "valid": false,
+      "rule": "both produce a11.tif"
+    },
+    {
+      "structure": [
+        "x*[1,2]1",
+        "x1*[1,2]"
+      ],
+      "valid": false,
+      "rule": "both produce x11"
+    },
+    {
+      "structure": [
+        "x*[1,20].tif",
+        "x1*[1,10].TIF"
+      ],
+      "valid": false,
+      "rule": "both produce x10.tif, ignoring case"
+    },
+    {
+      "structure": [
+        "a*[1,20].tif",
+        "A1*[1,3].tif"
+      ],
+      "valid": false,
+      "rule": "both produce a10.tif, ignoring case"
+    },
+    {
+      "structure": [
+        "a*[1,100]",
+        "a1*[1,1]"
+      ],
+      "valid": false,
+      "rule": "a two-digit index meets a fixed digit"
+    },
+    {
+      "structure": [
+        "a*[1,11]",
+        "a1*[1,1]"
+      ],
+      "valid": false,
+      "rule": "the last index of one is the only name of the other"
+    },
+    {
+      "structure": [
+        "a*[1,10]",
+        "a1*[1,1]"
+      ],
+      "valid": true,
+      "rule": "one stops at a9, the other is a10"
+    },
+    {
+      "structure": [
+        "x*[1,2]1",
+        "x1*[1,1]"
+      ],
+      "valid": true,
+      "rule": "x01 and x11 against x10"
+    },
+    {
+      "structure": [
+        "a*[1,10]5.tif",
+        "a1*[1,3].tif"
+      ],
+      "valid": true,
+      "rule": "only one ends in 5"
+    },
+    {
+      "structure": [
+        "img*[1,10].tif",
+        "img1*[1,3].tif"
+      ],
+      "valid": true,
+      "rule": "img0 to img9 against img10 to img12"
+    },
+    {
+      "structure": [
+        "a*[1,10]",
+        "a0*[1,10]"
+      ],
+      "valid": true,
+      "rule": "a0 is a name, a0 followed by digits never is"
+    },
+    {
+      "structure": [
+        "a*[1,100]",
+        "a0*[1,10]"
+      ],
+      "valid": true,
+      "rule": "a leading zero is never produced"
+    },
+    {
+      "version": "3.0.0",
+      "structure": [
+        "x.parquet/y.tif"
+      ],
+      "valid": true,
+      "rule": "3.0.0 folders may end in .parquet"
+    },
+    {
+      "version": "3.0.0",
+      "structure": [
+        "img*[0,3].tif"
+      ],
+      "valid": false,
+      "rule": "a 3.0.0 sequence needs at least one file"
+    },
+    {
+      "version": "3.0.0",
+      "structure": [
+        "img*[1,3].tif"
+      ],
+      "valid": true,
+      "rule": "a 3.0.0 sequence"
+    }
+  ]
+}

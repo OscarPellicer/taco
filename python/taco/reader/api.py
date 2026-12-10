@@ -42,7 +42,9 @@ def read_bytes(location: str | PathLike[str] | Sequence[str | PathLike[str]]) ->
     """
     if isinstance(location, (str, PathLike)):
         return native.read_bytes([location])[0]
-    if not location:
+    if not isinstance(location, Sequence):
+        raise TypeError(f"read_bytes takes a location or a sequence of them, not {type(location).__name__}")
+    if len(location) == 0:
         return []
     return native.read_bytes(location)
 

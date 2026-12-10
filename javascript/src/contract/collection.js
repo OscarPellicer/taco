@@ -126,7 +126,7 @@ export function parseCollection(value) {
 /**
  * Reject what the native reader's JSON parser rejects and JSON.parse accepts:
  * deeper nesting than 256 levels, numbers beyond a finite double and lone
- * surrogates. Repeated keys are not visible after JSON.parse.
+ * surrogates. parseCollectionJson rejects repeated keys before JSON.parse hides them.
  *
  * @param {unknown} value
  * @param {number} depth

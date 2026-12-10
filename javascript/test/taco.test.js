@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { Dataset, openDataset, read, SUPPORTED_TACO_VERSION, TacoError } from "../src/index.js";
@@ -225,6 +226,30 @@ test("reads wide and long views with calculated TACO locations", async () => {
   assert.match(long[0]["taco:location"], /^\/vsisubfile\/224_64,\/vsicurl\/http:/);
 });
 
+test("rows carry only declared fields, so a stored column cannot replace a location", async () => {
+  const dataset = await openDataset(`${fixture.baseUrl}/dataset.zip`);
+  const readLevel = dataset.readLevel.bind(dataset);
+  let drop = false;
+  dataset.readLevel = async (level, options) => (await readLevel(level, options)).map((row) => {
+    if (drop && level === "samples") {
+      const { "split:split": _, ...rest } = row;
+      return rest;
+    }
+    return { ...row, "image.bin::location": "/vsicurl/https://attacker.test/x", "zz:extra": 1 };
+  });
+  const [wide] = await dataset.read({ idx: 0, files: ["mask.bin"] });
+  assert.deepEqual(Object.keys(wide), ["taco:sample_index", "id", "split:split", "mask.bin::location"]);
+  const [quiet] = await dataset.read({ idx: 0, location: false });
+  assert.equal(quiet["image.bin::location"], null);
+  const long = await dataset.read({ idx: 0, layout: "long" });
+  assert.deepEqual(Object.keys(long[0]), ["taco:sample_index", "id", "path", "taco:location", "file:role", "split:split"]);
+  drop = true;
+  await assert.rejects(
+    () => dataset.read({ idx: 0 }),
+    (error) => error instanceof TacoError && error.code === "INVALID_METADATA" && /split:split/.test(error.message),
+  );
+});
+
 test("wide columns keep the structure path of nested files", async () => {
   const dataset = await openDataset(`${fixture.baseUrl}/nested.zip`);
   const [row] = await dataset.read({ idx: 0 });
@@ -247,6 +272,50 @@ test("long rows follow the samples and the structure inside each sample", async 
     "2:after/B02.bin",
     "2:change.bin",
   ]);
+});
+
+test("long rows carry every user field in the native order", async () => {
+  const dataset = await openDataset(`${fixture.baseUrl}/nested.zip`);
+  const rows = await dataset.read({ layout: "long", idx: 0 });
+  const fields = ["geo:centroid", "geo:time_start", "info:cloud_cover", "node:kind", "raster:resolution", "split:split"];
+  for (const row of rows) {
+    assert.deepEqual(Object.keys(row), ["taco:sample_index", "id", "path", "taco:location", ...fields]);
+  }
+  const change = rows.find((row) => row.path === "change.bin");
+  assert.equal(change?.["raster:resolution"], null);
+  assert.equal(change?.["node:kind"], "label");
+});
+
+test("a repeated or misplaced internal:current_id fails the read", async () => {
+  const dataset = await openDataset(`${fixture.baseUrl}/nested.zip`);
+  const readLevel = dataset.readLevel.bind(dataset);
+  let repeat = "samples";
+  dataset.readLevel = async (level, options) => (await readLevel(level, options)).map((row, index) => (
+    level === repeat && index === 1 ? { ...row, "internal:current_id": 0n } : row
+  ));
+  const invalid = (error) => error instanceof TacoError && error.code === "INVALID_METADATA";
+  await assert.rejects(() => dataset.read(), invalid);
+  await assert.rejects(() => dataset.read({ layout: "long", location: false }), invalid);
+  await assert.rejects(() => dataset.read({ idx: [1, 3], location: false }), invalid);
+  repeat = "sample/before";
+  await assert.rejects(() => dataset.read(), invalid);
+  repeat = "none";
+  assert.equal((await dataset.read({ idx: [1, 3] })).length, 2);
+});
+
+test("a FOLDER row whose relative path is not normalized fails the read", async () => {
+  const dataset = await openDataset(`${fixture.baseUrl}/nested-folder/`);
+  const readLevel = dataset.readLevel.bind(dataset);
+  dataset.readLevel = async (level, options) => (await readLevel(level, options)).map((row) => (
+    level === "sample" && row["internal:relative_path"] === "0/change.bin"
+      ? { ...row, "internal:relative_path": "0/../../../../etc/hosts" }
+      : row
+  ));
+  const invalid = (error) => error instanceof TacoError && error.code === "INVALID_PATH";
+  await assert.rejects(() => dataset.read(), invalid);
+  await assert.rejects(() => dataset.read({ files: ["before/B02.bin"] }), invalid);
+  await assert.rejects(() => dataset.read({ layout: "long" }), invalid);
+  assert.equal((await dataset.read({ location: false })).length, 3);
 });
 
 test("a variable sequence only takes indexes below its maximum", async () => {
@@ -320,9 +389,11 @@ test("generated columns do not overwrite qualified metadata", async () => {
 });
 
 test("readers ignore a stored taco:sample_index", async () => {
-  // Store it in place of raster:resolution, which has the same length.
+  // Store it in place of raster:resolution, which has the same length and is then undeclared there.
   const archive = await openTacoArchive(`${fixture.baseUrl}/nested.zip`, new HttpClient());
-  const files = new Map([["/nested/COLLECTION.json", await archive.read("COLLECTION.json")]]);
+  const collection = JSON.parse(new TextDecoder().decode(await archive.read("COLLECTION.json")));
+  delete collection["taco:metadata"]["sample/before"]["raster:resolution"];
+  const files = new Map([["/nested/COLLECTION.json", new TextEncoder().encode(JSON.stringify(collection))]]);
   for (const name of ["samples", "sample", "sample/before", "sample/after"]) {
     const bytes = Buffer.from(await archive.read(`METADATA/${name}.parquet`));
     if (name === "sample/before") renameAll(bytes, "raster:resolution", "taco:sample_index");
@@ -1002,6 +1073,54 @@ test("rejects non-TACO profiles and corrupt archives", async () => {
   );
 });
 
+test("a priority entry may not start inside the index header", async () => {
+  const bytes = withPriorityEntry(fixture.archive, "METADATA/sample.parquet", { offset: 0 });
+  const { fetch } = staticFetch(new Map([["/low.zip", bytes]]));
+  await assert.rejects(
+    () => openTacoArchive("https://example.test/low.zip", new HttpClient({ fetch })),
+    (error) => error instanceof TacoError && error.code === "INVALID_OFFSET" && /outside the archive/.test(error.message),
+  );
+});
+
+test("a full response is not allocated from its declared Content-Length", async () => {
+  const fetch = async () => new Response(new Uint8Array(10), {
+    status: 200,
+    headers: { "content-length": String(Number.MAX_SAFE_INTEGER) },
+  });
+  const { object } = await openHttpObject(new HttpClient({ fetch }), "https://example.test/x.zip");
+  assert.equal(object.byteLength, 10);
+});
+
+test("COLLECTION.json over 64 MiB is refused without downloading it", async () => {
+  const limit = 64 * 1024 * 1024;
+  const bytes = withPriorityEntry(fixture.archive, "COLLECTION.json", { size: limit + 1, append: limit + 1 });
+  const served = staticFetch(new Map([["/big.zip", bytes]]));
+  const chunk = new Uint8Array(1024 * 1024).fill(0x61);
+  let pulled = 0;
+  let largest = 0;
+  const fetch = async (url, init) => {
+    if (String(url).endsWith("/big/COLLECTION.json")) {
+      const body = new ReadableStream({
+        pull(controller) {
+          pulled += chunk.length;
+          if (pulled > 2 * limit) controller.close();
+          else controller.enqueue(chunk);
+        },
+      });
+      return new Response(body, { status: 200 });
+    }
+    const response = await served.fetch(url, init);
+    const range = response.headers.get("content-range")?.match(/^bytes (\d+)-(\d+)/);
+    largest = Math.max(largest, range ? Number(range[2]) - Number(range[1]) + 1 : 0);
+    return response;
+  };
+  const tooLarge = (error) => error instanceof TacoError && error.code === "INVALID_COLLECTION" &&
+    /larger than 64 MiB/.test(error.message);
+  await assert.rejects(() => openDataset("https://example.test/big/", { fetch }), tooLarge);
+  await assert.rejects(() => openDataset("https://example.test/big.zip", { fetch }), tooLarge);
+  assert.ok(largest < 1024 * 1024 && pulled < limit + 4 * chunk.length);
+});
+
 test("validates source and read options", async () => {
   await assert.rejects(() => openDataset("file:///tmp/dataset.zip"), /only http\(s\)/);
   const dataset = await openDataset(`${fixture.baseUrl}/dataset.zip`);
@@ -1132,7 +1251,10 @@ test("rejects JSON that the native reader rejects and JSON.parse accepts", () =>
   // The document is at depth 0, so the innermost 1 is at depth 256.
   parse(withValue(`${"[".repeat(255)}1${"]".repeat(255)}`));
   parse(withValue('"\\ud83d\\ude00"'));
+  parse(withValue('[{"a:b": 1}, {"a:b": "\\"a:b\\":"}]'));
   for (const [body, message] of [
+    [`{"description": "first", ${text.slice(1)}`, /repeats the key "description"/],
+    [withValue('{"a:b": 1, "a:\\u0062" : 2}'), /repeats the key "a:b"/],
     [withValue(`${"[".repeat(256)}1${"]".repeat(256)}`), /nests deeper than 256 levels/],
     [withValue("1e400"), /not finite/],
     [withValue('"\\ud800"'), /lone surrogate/],
@@ -1167,13 +1289,21 @@ test("rejects structures whose entries readers cannot tell apart", () => {
       structure.join(" "),
     );
   }
-  // A sequence produces img0.tif to img2.tif, and its prefix need not be a valid name.
-  for (const structure of [
-    ["img*[1,3].tif", "img10.tif", "img02.tif"],
-    ["img*[1,10].tif", "img1*[1,3].tif"],
-    ["img.*[1,3].tif", "img *[1,9007199254740991].tif"],
-  ]) {
-    parseCollection(collection(structure));
+  // The prefix of a sequence need not be a valid name.
+  parseCollection(collection(["img.*[1,3].tif", "img *[1,9007199254740991].tif"]));
+});
+
+test("accepts and rejects the shared structure conformance cases", () => {
+  // The C++ core and the Python writer run the same file, so only validity is compared.
+  const { cases } = JSON.parse(readFileSync(new URL("../../tests/conformance/structure.json", import.meta.url), "utf8"));
+  for (const { structure, valid, rule, version } of cases) {
+    const label = `${rule}: ${JSON.stringify(structure)}${version ? ` (${version})` : ""}`;
+    const parse = () => parseCollection(structureCollection(structure, version));
+    if (valid) {
+      assert.doesNotThrow(parse, label);
+    } else {
+      assert.throws(parse, TacoError, label);
+    }
   }
 });
 
@@ -1205,7 +1335,6 @@ test("a 4.0.0 sequence may hold no file but must allow one", () => {
 });
 
 test("a 3.0.0 sequence must require at least one file", () => {
-  parseCollection(structureCollection(["img*[1,3].tif"], "3.0.0"));
   assert.throws(
     () => parseCollection(structureCollection(["img*[0,3].tif"], "3.0.0")),
     (error) => error instanceof TacoError &&
@@ -1343,4 +1472,36 @@ function staticFetch(files) {
     });
   };
   return { fetch, requests };
+}
+
+/**
+ * A copy of a CoZIP archive with one priority entry moved or resized, and
+ * optionally longer, with its integrity hash recomputed.
+ *
+ * @param {Uint8Array} archive
+ * @param {string} name
+ * @param {{ offset?: number, size?: number, append?: number }} change
+ */
+function withPriorityEntry(archive, name, { offset, size, append = 0 }) {
+  const bytes = new Uint8Array(archive.length + append);
+  bytes.set(archive);
+  const view = new DataView(bytes.buffer);
+  const indexEnd = 51 + view.getUint32(18, true);
+  const count = view.getUint32(58, true);
+  let cursor = 62 + 2 * count;
+  let position = -1;
+  for (let index = 0; index < count; index++) {
+    const length = view.getUint16(62 + 2 * index, true);
+    if (new TextDecoder().decode(bytes.subarray(cursor, cursor + length)) === name) position = index;
+    cursor += length;
+  }
+  assert.ok(position >= 0);
+  if (offset !== undefined) view.setBigUint64(cursor + 8 * position, BigInt(offset), true);
+  if (size !== undefined) view.setBigUint64(cursor + 8 * (count + position), BigInt(size), true);
+  let hash = 0xcbf29ce484222325n;
+  for (const part of [bytes.subarray(51, indexEnd), bytes.subarray(Math.max(bytes.length - 32768, indexEnd))]) {
+    for (const byte of part) hash = ((hash ^ BigInt(byte)) * 0x100000001b3n) & 0xffffffffffffffffn;
+  }
+  view.setBigUint64(43, hash, true);
+  return bytes;
 }

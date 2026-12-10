@@ -159,7 +159,7 @@ class QueryBuilder {
   public:
     QueryBuilder(const Dataset& dataset, const ReadOptions& options)
         : dataset_(dataset), options_(options), tacocat_(dataset.container == Container::tacocat),
-          has_offsets_(dataset.container != Container::folder), http_(http_location(dataset.location_base)) {}
+          http_(http_location(dataset.location_base)) {}
 
     [[nodiscard]] std::string level_query() const {
         const auto level = dataset_.level_index(options_.level);
@@ -206,7 +206,7 @@ class QueryBuilder {
             if (tacocat_)
                 out += alias(0) + "." + sql_identifier(id_source) + " AS source_file, ";
             out += alias(0) + "." + sql_identifier(id_current) + " AS " + sql_identifier(sample_index) + ", " +
-                   alias(0) + "." + sql_identifier(logical_id) + " AS id, " + alias(0) + ".*" + exclude_list(0);
+                   alias(0) + "." + sql_identifier(logical_id) + " AS id" + sample_fields();
             for (const auto& leaf : leaves) {
                 out += leaf.variable ? ", NULL::VARCHAR[] AS " : ", NULL::VARCHAR AS ";
                 out += sql_identifier(location_name(leaf));
@@ -229,7 +229,7 @@ class QueryBuilder {
         if (tacocat_)
             out += alias(0) + "." + sql_identifier(id_source) + " AS source_file, ";
         out += alias(0) + "." + sql_identifier(id_current) + " AS " + sql_identifier(sample_index) + ", " +
-               alias(0) + "." + sql_identifier(logical_id) + " AS id, " + alias(0) + ".*" + exclude_list(0);
+               alias(0) + "." + sql_identifier(logical_id) + " AS id" + sample_fields();
         for (const auto& leaf : leaves) {
             const auto location = location_name(leaf);
             if (leaf.variable)
@@ -302,23 +302,14 @@ class QueryBuilder {
                sql_literal(location_column) + " AND c != " + sql_literal(sample_index) + ")";
     }
 
-    // Columns the reader owns and therefore hides from projected metadata.
-    [[nodiscard]] std::string exclude_list(std::size_t level) const {
-        std::vector<std::string> columns = {id_current, id_path};
-        if (level == 0)
-            columns.push_back(logical_id);
-        if (level > 0)
-            columns.push_back(id_parent);
-        if (has_offsets_ && level > 0) {
-            columns.push_back(id_offset);
-            columns.push_back(id_size);
+    // Declared fields by name, so an undeclared column cannot shadow a generated one.
+    [[nodiscard]] std::string sample_fields() const {
+        std::string out;
+        if (const auto* names = dataset_.contract.fields_of(samples_level)) {
+            for (const auto& name : *names)
+                out += ", " + alias(0) + "." + sql_identifier(name);
         }
-        if (tacocat_)
-            columns.push_back(id_source);
-        std::string out = " EXCLUDE (";
-        for (std::size_t i = 0; i < columns.size(); ++i)
-            out += (i ? ", " : "") + sql_identifier(columns[i]);
-        return out + ")";
+        return out;
     }
 
     // Where one data row can be read from.
@@ -334,8 +325,20 @@ class QueryBuilder {
                    sql_literal("FOLDER row has a relative path that is not normalized: ") + ", " + path + ")) END";
         }
         const std::string archive = tacocat_ ? partition_location(row) : sql_literal(dataset_.location_base);
-        return "'/vsisubfile/' || " + row + "." + sql_identifier(id_offset) + " || '_' || " + row + "." +
-               sql_identifier(id_size) + " || ',' || " + archive;
+        // Accept only integer ranges; size 0 means the rest of the archive.
+        const std::string raw_offset = row + "." + sql_identifier(id_offset);
+        const std::string raw_size = row + "." + sql_identifier(id_size);
+        const auto integer = [](const std::string& value) {
+            return "CASE WHEN typeof(" + value +
+                   ") IN ('TINYINT', 'SMALLINT', 'INTEGER', 'BIGINT', 'UTINYINT', 'USMALLINT', 'UINTEGER', "
+                   "'UBIGINT') THEN TRY_CAST(" +
+                   value + " AS UBIGINT) END";
+        };
+        const std::string offset = integer(raw_offset);
+        const std::string size = integer(raw_size);
+        return "CASE WHEN " + offset + " IS NOT NULL AND " + size + " > 0 THEN '/vsisubfile/' || " + offset +
+               " || '_' || " + size + " || ',' || " + archive + " ELSE error(concat(" +
+               sql_literal("row has an invalid payload range: ") + ", " + raw_offset + ", '_', " + raw_size + ")) END";
     }
 
     // Reject a partition absent from taco:sources before forming its location.
@@ -545,23 +548,23 @@ class QueryBuilder {
     const Dataset& dataset_;
     const ReadOptions& options_;
     bool tacocat_;
-    bool has_offsets_;
     bool http_;
 };
+
+std::string level_rows(const Dataset& dataset, std::string_view level) {
+    return "(SELECT count(*) FROM " + parquet_scan(dataset.level_paths[dataset.level_index(level)]) + ")";
+}
 
 // Number source-list rows across sources so parent joins cannot mix them.
 std::string level_union(const std::vector<const Dataset*>& datasets, const std::vector<std::string>& labels,
                         const ReadOptions& options) {
     const bool child = options.level != samples_level;
-    const auto rows = [](const Dataset& dataset, const std::string& level) {
-        return "(SELECT count(*) FROM " + parquet_scan(dataset.level_paths[dataset.level_index(level)]) + ")";
-    };
     std::string counts;
     for (std::size_t i = 0; i < datasets.size(); ++i) {
         counts += (i ? " UNION ALL SELECT " : "SELECT ") + std::to_string(i) + " AS taco_source, " +
-                  rows(*datasets[i], options.level) + " AS taco_rows";
+                  level_rows(*datasets[i], options.level) + " AS taco_rows";
         if (child)
-            counts += ", " + rows(*datasets[i], parent_level(options.level)) + " AS taco_parent_rows";
+            counts += ", " + level_rows(*datasets[i], parent_level(options.level)) + " AS taco_parent_rows";
     }
     std::string out = "WITH taco_offsets AS MATERIALIZED (SELECT taco_source, "
                       "CAST(sum(taco_rows) OVER taco_order - taco_rows AS UBIGINT) AS taco_current";
@@ -587,6 +590,8 @@ std::string build_sql(const Dataset& dataset, const ReadOptions& options) {
     if (!options.level.empty()) {
         if (options.has_files)
             fail("taco: files does not apply when level is set");
+        if (!options.idx.empty())
+            fail("taco: idx does not apply when level is set");
         return builder.level_query();
     }
     if (!options.pivot)
@@ -609,20 +614,28 @@ std::string build_union_sql(const std::vector<const Dataset*>& datasets, const R
     ReadOptions partition_options = options;
     partition_options.idx.clear();
 
+    // Offsets from sample counts keep an index whatever rows the files filter drops.
+    std::string counts;
     std::string out;
     for (std::size_t i = 0; i < datasets.size(); ++i) {
+        counts += (i ? " UNION ALL SELECT " : "SELECT ") + std::to_string(i) + " AS taco_source, " +
+                  level_rows(*datasets[i], samples_level) + " AS taco_rows";
         if (i)
             out += "\nUNION ALL BY NAME\n";
         out += "SELECT " + std::to_string(i) + " AS internal_source_order, " + sql_literal(labels[i]) +
                " AS source_file, taco.* FROM (" + build_sql(*datasets[i], partition_options) + ") AS taco";
     }
     const auto public_index = sql_identifier(sample_index);
-    const std::string indexed =
-        "SELECT source_file, CAST(dense_rank() OVER (ORDER BY internal_source_order, " + public_index +
-        ") - 1 AS UBIGINT) AS " + public_index +
-        ", * EXCLUDE (internal_source_order, source_file, " + public_index + ") FROM (" + out +
-        ") AS taco_union";
-    std::string result = "SELECT * FROM (" + indexed + ") AS taco_global";
+    const std::string offsets = "WITH taco_offsets AS MATERIALIZED (SELECT taco_source, CAST(sum(taco_rows) OVER "
+                                "(ORDER BY taco_source) - taco_rows AS UBIGINT) AS taco_offset FROM (" +
+                                counts + ") AS taco_counts)\n";
+    const std::string indexed = "SELECT taco_union.source_file, CAST(taco_union." + public_index +
+                                " + o.taco_offset AS UBIGINT) AS " + public_index +
+                                ", taco_union.* EXCLUDE (internal_source_order, source_file, " + public_index +
+                                ") FROM (" + out +
+                                ") AS taco_union JOIN taco_offsets AS o ON o.taco_source = "
+                                "taco_union.internal_source_order";
+    std::string result = offsets + "SELECT * FROM (" + indexed + ") AS taco_global";
     if (const auto filter = index_filter(options.idx, "taco_global." + sql_identifier(sample_index)); !filter.empty())
         result += " WHERE " + filter;
     return result + " ORDER BY " + public_index;

@@ -1,26 +1,27 @@
 # Instrument Extension
 
 - **Title:** Instrument
-- **Identifier:** `https://asterisk.coop/taco/spec/extensions/instrument/v1.2.0/schema.json`
+- **Identifier:** `https://asterisk.coop/taco/spec/extensions/instrument/v1.1.0/schema.json`
 - **Namespace:** `instrument`
 - **Scope:** Collection
 - **Maturity:** Pilot
 - **Owner:** Asterisk Labs
 
-[JSON Schema](instrument/v1.2.0/schema.json) · [Example](instrument/examples/COLLECTION.json) · [Version 1.1.0](instrument/v1.1.0/schema.json) · [Version 1.0.0](instrument/v1.0.0/schema.json)
+[JSON Schema](instrument/v1.1.0/schema.json) · [Example](instrument/examples/COLLECTION.json)
 
-This extension records the instruments that may produce each file and lists its bands
-in file order. For known instruments, the writer embeds metadata from
+This extension records which instruments can produce each declared file and lists
+its bands in file order. TACO bundles the
 [Awesome Earth Observation Instruments](https://github.com/awesome-spectral-indices/awesome-earth-observation-instruments)
-(AEOI). TACO ships a copy of AEOI under the AEOI MIT license.
+(AEOI) catalogue under its MIT license. The writer uses it to fill in metadata
+for known instruments.
 
 ## Collection fields
 
 | Field | Type | Description |
 | --- | --- | --- |
-| `instrument:files` | object | Instruments and ordered bands for each structure declaration, or a list of such parts |
-| `instrument:instruments` | object | Metadata for every referenced instrument, limited to the bands in use |
-| `instrument:catalogue` | object | Name, version, and link of the bundled AEOI catalogue |
+| `instrument:files` | object | Compatible instrument IDs and bands in file order, for each declared file |
+| `instrument:instruments` | object | Metadata for the instruments and bands used by those files |
+| `instrument:catalogue` | object | Name, version, source commit and URL of the bundled AEOI catalogue |
 
 ```json
 {
@@ -52,13 +53,14 @@ in file order. For known instruments, the writer embeds metadata from
   "instrument:catalogue": {
     "name": "Awesome Earth Observation Instruments",
     "version": "0.4.0",
-    "link": "https://github.com/awesome-spectral-indices/awesome-earth-observation-instruments/raw/refs/heads/main/catalogue/catalogue.json"
+    "commit": "320cc510d69657e3920862281fa7d7473ae14ac4",
+    "link": "https://github.com/awesome-spectral-indices/awesome-earth-observation-instruments/raw/320cc510d69657e3920862281fa7d7473ae14ac4/catalogue/catalogue.json"
   }
 }
 ```
 
-A radar band is one polarization. Sentinel-1 files list bands such as `VV` and `VH`,
-and their records hold the AEOI frequency fields:
+For Sentinel-1, bands such as `VV` and `VH` represent polarizations. A `VV` band
+has this record:
 
 ```json
 "VV": {
@@ -69,39 +71,38 @@ and their records hold the AEOI frequency fields:
 }
 ```
 
-For a radar band, `center_frequency` is in GHz and `bandwidth` in MHz, as in AEOI. When an
-instrument has several frequencies, its band names carry the frequency, as in `L_HH`.
+Radar `center_frequency` is in GHz and `bandwidth` in MHz, as in AEOI. For an
+instrument with several frequencies, the band name combines the frequency key
+and polarization, as in `L_HH`.
 
-An entry may name several compatible instruments. For example, the same band
-stack may come from Sentinel-2A or Sentinel-2B. Every listed instrument MUST provide
-every listed band.
+A file can list interchangeable instruments: the same band stack might come from
+Sentinel-2A or Sentinel-2B. Each listed instrument MUST define every band in the
+file.
 
-A file assembled from instruments with different band sets is a list of at least two
-such entries, its parts, read in order: the file's bands are the bands of the first
-part, then those of the second, and so on. Each part keeps the meaning of a single
-entry, so every instrument of a part MUST provide every band of that part. Band names
-need only be unique within a part. Sentinel-2 bands stacked with Sentinel-1
-polarizations are one file from two instruments:
+For a file assembled from different instruments, list each band and its
+compatible instruments in file order. Each instrument MUST define the band.
+For example, Sentinel-2 bands and Sentinel-1 polarizations can share a file:
 
 ```json
 "instrument:files": {
   "stack.tif": [
-    {"instruments": ["MSI_S2A", "MSI_S2B"], "bands": ["B2", "B3", "B4", "B8"]},
-    {"instruments": ["CSAR_S1A", "CSAR_S1C"], "bands": ["VV", "VH"]}
+    {"band": "B4", "instruments": ["MSI_S2A", "MSI_S2B"]},
+    {"band": "VV", "instruments": ["CSAR_S1A", "CSAR_S1C"]}
   ]
 }
 ```
 
+Two entries may share a band name; their positions distinguish them.
+
 Every key of `instrument:files` MUST be a declaration in `taco:structure`. The writer
 resolves known identifiers from AEOI, copies only the bands in use, and records the
-catalogue version. A custom instrument needs a non-empty `name`, `type`, and `bands`.
-A spectral band needs a positive `center_wavelength` and `bandwidth`, both in nm. A radar
-band needs a positive `center_frequency` in GHz and a `polarization`: `HH`, `HV`, `VH`,
-`VV`, `RH`, `RV`, `LH` or `LV`. An AEOI instrument without spectral or radar bands cannot
-be used.
+catalogue version and commit. A custom record needs a non-empty `name`, `type` and
+`bands`. Spectral bands require a positive `center_wavelength` and `bandwidth`,
+both in nm. Radar bands require a positive `center_frequency` in GHz and a
+`polarization`: `HH`, `HV`, `VH`, `VV`, `RH`, `RV`, `LH` or `LV`.
 
-Instrument 1.1.0 had no parts, and 1.0.0 had spectral bands only. A dataset that
-declares either still validates under its own schema.
+AEOI has no band definitions for some instruments, including `HYC_PRISMA`. To use
+one, supply its record in `instruments` under the existing AEOI ID.
 
 ## Level fields
 
@@ -120,8 +121,8 @@ taco.Collection(
             "s1.tif": {"instruments": ["CSAR_S1A", "CSAR_S1C"], "bands": ["VV", "VH"]},
             "cam.tif": {"instruments": ["MY_CAMERA"], "bands": ["B1"]},
             "stack.tif": [
-                {"instruments": ["MSI_S2A", "MSI_S2B"], "bands": ["B2", "B3", "B4", "B8"]},
-                {"instruments": ["CSAR_S1A", "CSAR_S1C"], "bands": ["VV", "VH"]},
+                {"band": "B4", "instruments": ["MSI_S2A", "MSI_S2B"]},
+                {"band": "VV", "instruments": ["CSAR_S1A", "CSAR_S1C"]},
             ],
         },
         instruments={
@@ -135,6 +136,6 @@ taco.Collection(
 )
 ```
 
-Use `instruments` only for identifiers missing from AEOI. Pass an `Instrument` object,
-not a plain mapping, so the writer can resolve the catalogue records. Writing and
+Use `instruments` for IDs absent from AEOI or listed there without bands. Pass an
+`Instrument` object: a plain mapping skips catalogue resolution. Writing and
 validation work offline.

@@ -243,6 +243,12 @@ def bump(catalog: Path, column: str) -> None:
             id="partition-temporal",
         ),
         pytest.param(
+            lambda cat: edit_sources(cat, lambda d: d["taco:sources"]["partitions"][0].pop("samples")),
+            "sources",
+            "non-negative sample count",
+            id="partition-samples",
+        ),
+        pytest.param(
             lambda cat: edit_sources(cat, lambda d: d["extent"].update(spatial=[0, 0, 1, 1])),
             "sources",
             "union of the partition extents",
@@ -609,3 +615,22 @@ def test_a_field_restricted_to_files_is_null_on_other_rows(tmp_path: Path) -> No
             "sample: column 'rumi:mean' has values on 1 rows outside its files ['a.rumi'] (first row 1: '0/b.rumi')",
         )
     ], report
+
+
+def test_stored_windows_device_names_open_and_are_reported(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from taco.contract import naming
+
+    # Writers up to 0.17.0 accepted these names.
+    with monkeypatch.context() as patched:
+        patched.setattr(naming, "is_windows_device", lambda name: False)
+        contract = taco.Contract(structure=["aux.tif", "con/x.tif"])
+        collection = taco.Collection(contract=contract, id="t", description="d", licenses=["MIT"], providers=["me"])
+        with taco.open_writer(collection, tmp_path / "old.zip") as writer:
+            assets = [taco.Asset(b"a", path="aux.tif"), taco.Asset(b"b", path="con/x.tif")]
+            writer.add(taco.Sample(id="s0", assets=assets))
+            writer.run()
+
+    assert taco.open_dataset(tmp_path / "old.zip").read().num_rows == 1
+    errors = [issue.message for issue in taco.validate(tmp_path / "old.zip").errors]
+    assert any("'aux.tif' uses reserved Windows device names" in message for message in errors)
+    assert any("'con/x.tif' uses reserved Windows device names ['con']" in message for message in errors)
