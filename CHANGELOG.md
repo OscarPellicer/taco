@@ -6,6 +6,14 @@ JavaScript reader are documented here. The format follows
 
 ## Unreleased
 
+### Changed
+
+- Rumi 1.1.0 lets Rumi files share a level with other files and folders.
+  `Rumi(files=[...])` lists the `.rumi` declarations of the level; the
+  extension reads only those rows and stores null on the others. `rumi:header`
+  may then declare `files` and is nullable. The Rumi 1.0.0 schema remains
+  published.
+
 ## 0.18.0 - 2026-12-10
 
 ### Added

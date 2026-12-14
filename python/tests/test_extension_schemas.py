@@ -129,6 +129,11 @@ WRITER_CONTRACTS: dict[str, tuple[list[str], dict[str, dict[str, Any]], list[str
     "folder stac": (["x/a.tif"], {"sample": {"stac": taco.extensions.sample.stac.STAC}}, ["stac"]),
     "rumi header": (["a.rumi"], {"samples": {"rumi": E.rumi.Rumi()}}, ["rumi"]),
     "rumi stats": (["x/a.rumi"], {"sample/x": {"rumi": E.rumi.Rumi(stats=True)}}, ["rumi"]),
+    "rumi beside other files": (
+        ["x/a.rumi", "x/b.jpg"],
+        {"sample/x": {"rumi": E.rumi.Rumi(stats=["mean"], files=["x/a.rumi"])}},
+        ["rumi"],
+    ),
     "rumi per file": (
         ["x/a.rumi", "x/b*[1,3].rumi"],
         {
@@ -224,7 +229,7 @@ INVALID: dict[str, tuple[str, Callable[[dict[str, Any]], Any]]] = {
     "float statistic": ("rumi", lambda d: rumi_level(d)["rumi:mean"].update(type="float")),
     "required statistic": ("rumi", lambda d: rumi_level(d)["rumi:mean"].update(nullable=False)),
     "string header": ("rumi", lambda d: rumi_level(d)["rumi:header"].update(type="string")),
-    "files on header": ("rumi", lambda d: rumi_level(d)["rumi:header"].update(files=["rumi/image.rumi"])),
+    "required header with files": ("rumi", lambda d: rumi_level(d)["rumi:header"].update(nullable=False)),
     "empty files": ("rumi", lambda d: rumi_level(d)["rumi:mean"].update(files=[])),
     "repeated files": ("rumi", lambda d: rumi_level(d)["rumi:mean"].update(files=["a.rumi", "a.rumi"])),
     "rumi not listed": ("rumi", lambda d: d.update({"taco:extensions": []})),

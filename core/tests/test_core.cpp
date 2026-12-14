@@ -1567,6 +1567,28 @@ void test_collection_json() {
     }
 }
 
+// Rumi fields may name the Rumi files of their level, so other files can sit beside them.
+void test_rumi_file_scopes() {
+    const auto contract = [](const std::string& field, const std::string& files) {
+        const std::string type = field == "rumi:header" ? "binary" : "double";
+        return taco::read_contract(
+            R"({"taco:version": "4.0.0", "taco:structure": ["image.rumi", "photo.jpg", "scene/cube.rumi"],
+                "taco:metadata": {"samples": {}, "sample/scene": {}, "sample": {")" +
+                field + R"(": {"type": ")" + type + R"(", "nullable": true, "description": "", "files": )" + files +
+                "}}}}",
+            "rumi");
+    };
+    const auto header = contract("rumi:header", R"(["image.rumi"])");
+    CHECK(header.field_applies("sample", "rumi:header", "image.rumi"));
+    CHECK(!header.field_applies("sample", "rumi:header", "photo.jpg"));
+    CHECK(contract("rumi:mean", R"(["image.rumi"])").field_applies("sample", "rumi:mean", "image.rumi"));
+    CHECK_THROWS(contract("rumi:header", "[]"), "files for field 'rumi:header' must be a non-empty array");
+    CHECK_THROWS(contract("rumi:header", R"(["other.rumi"])"), "names an unknown structure declaration");
+    CHECK_THROWS(contract("rumi:header", R"(["scene/cube.rumi"])"), "belongs to another level");
+    CHECK_THROWS(contract("rumi:header", R"(["image.rumi", "image.rumi"])"), "duplicate file for field");
+    CHECK_THROWS(contract("x:score", R"(["image.rumi"])"), "field 'x:score' cannot declare files");
+}
+
 #ifndef _WIN32
 // Holds the first progress report of the process that set it until released.
 struct Pause {
@@ -2115,6 +2137,7 @@ int main() {
     RUN(test_sequence_bounds);
     RUN(test_structure_conformance);
     RUN(test_collection_json);
+    RUN(test_rumi_file_scopes);
     RUN(test_progress);
     RUN(test_fork_while_opening);
     RUN(test_fetch);

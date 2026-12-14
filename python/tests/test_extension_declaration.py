@@ -19,7 +19,7 @@ from taco.writer.base import render_collection
 BASE = "https://asterisk.coop/taco/spec/extensions"
 STAC = f"{BASE}/stac/v1.0.0/schema.json"
 MAJORTOM = f"{BASE}/majortom/v1.0.0/schema.json"
-RUMI = f"{BASE}/rumi/v1.0.0/schema.json"
+RUMI = f"{BASE}/rumi/v1.1.0/schema.json"
 
 
 def edit_collection(path: Path, change: Callable[[dict[str, Any]], Any]) -> None:
@@ -115,6 +115,7 @@ def test_a_builtin_version_that_is_not_bundled_is_rejected(folder_dataset: Path)
         f"{BASE}/labels/v1.0.0/schema.json",
         f"{BASE}/ml/v1.0.0/schema.json",
         f"{BASE}/instrument/v1.0.0/schema.json",
+        f"{BASE}/rumi/v1.0.0/schema.json",
     ],
 )
 def test_the_writer_rejects_a_taco_extension_that_is_not_bundled(identifier: str) -> None:

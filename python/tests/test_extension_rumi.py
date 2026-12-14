@@ -187,7 +187,9 @@ def test_rumi_file_statistics_survive_reconstruction() -> None:
         ("rumi:mean", "data.rumi", "non-empty list"),
         ("rumi:mean", [], "non-empty list"),
         ("rumi:mean", ["data.rumi", "data.rumi"], "must not contain duplicates"),
-        ("rumi:header", ["data.rumi"], "cannot be restricted to files"),
+        ("rumi:header", ["data.rumi", "data.rumi"], "must not contain duplicates"),
+        ("rumi:header", ["other.rumi"], "unknown structure declarations"),
+        ("rumi:header", ["scene/data.rumi"], "outside that metadata level"),
         ("quality:score", ["data.rumi"], "cannot be restricted to files"),
     ],
 )
@@ -199,7 +201,69 @@ def test_rumi_file_scopes_are_validated(name: str, files: object, message: str) 
         "files": files,
     }
     with pytest.raises(ContractError, match=message):
-        taco.Contract(structure=["data.rumi"], metadata={"sample": {name: declaration}})
+        taco.Contract(structure=["data.rumi", "scene/data.rumi"], metadata={"sample": {name: declaration}})
+
+
+def test_the_rumi_header_may_be_restricted_to_files() -> None:
+    header = {"type": "binary", "nullable": True, "description": "", "files": ["image.rumi"]}
+    contract = taco.Contract(structure=["image.rumi", "photo.jpg"], metadata={"sample": {"rumi:header": header}})
+    assert contract.metadata["sample"]["rumi:header"].files == ("image.rumi",)
+
+
+def test_rumi_files_restrict_the_header_and_statistics() -> None:
+    rumi = taco.extensions.sample.rumi.Rumi(stats=["mean"], files=["scene/image.rumi", "scene/img*[1,2].rumi"])
+    contract = taco.Contract(
+        structure=["scene/image.rumi", "scene/img*[1,2].rumi", "scene/photo.jpg", "scene/labels/mask.bin"],
+        metadata=[taco.Level("sample/scene", rumi=rumi)],
+    )
+    fields = contract.metadata["sample/scene"]
+    files = ("scene/image.rumi", "scene/img*[1,2].rumi")
+    assert (fields["rumi:header"].nullable, fields["rumi:header"].files) == (True, files)
+    assert (fields["rumi:mean"].nullable, fields["rumi:mean"].files) == (True, files)
+    assert rumi.files == files
+    assert rumi.configuration() == {"header": True, "stats": ["mean"], "files": list(files)}
+    assert hash(rumi) == hash(taco.extensions.sample.rumi.Rumi(stats=["mean"], files=files))
+
+
+def test_rumi_files_leave_a_per_file_selection_as_it_is() -> None:
+    rumi = taco.extensions.sample.rumi.Rumi(
+        stats={"scene/image.rumi": "mean"}, files=["scene/image.rumi", "scene/cube.rumi"]
+    )
+    contract = taco.Contract(
+        structure=["scene/image.rumi", "scene/cube.rumi", "scene/photo.jpg"],
+        metadata=[taco.Level("sample/scene", rumi=rumi)],
+    )
+    fields = contract.metadata["sample/scene"]
+    assert fields["rumi:header"].files == ("scene/image.rumi", "scene/cube.rumi")
+    assert fields["rumi:mean"].files == ("scene/image.rumi",)
+
+
+def test_without_files_the_rumi_header_is_required() -> None:
+    contract = taco.Contract(
+        structure=["image.rumi"], metadata=[taco.Level("sample", rumi=taco.extensions.sample.rumi.Rumi())]
+    )
+    header = contract.metadata["sample"]["rumi:header"]
+    assert (header.nullable, header.files) == (False, None)
+
+
+@pytest.mark.parametrize(
+    ("kwargs", "error", "message"),
+    [
+        ({"files": "image.rumi"}, TypeError, "sequence of structure declarations"),
+        ({"files": []}, ValueError, "cannot be empty"),
+        ({"files": [1]}, TypeError, "must be structure declarations"),
+        ({"files": ["photo.jpg"]}, ValueError, r"must be \.rumi declarations"),
+        ({"files": ["image.rumi", "image.rumi"]}, ValueError, "must not contain duplicates"),
+        (
+            {"files": ["image.rumi"], "stats": {"cube.rumi": "mean"}},
+            ValueError,
+            "stats name declarations that files does not list",
+        ),
+    ],
+)
+def test_rumi_files_are_checked(kwargs: dict[str, object], error: type[Exception], message: str) -> None:
+    with pytest.raises(error, match=message):
+        taco.extensions.sample.rumi.Rumi(**kwargs)  # type: ignore[arg-type]
 
 
 @pytest.mark.parametrize("name", ["avg", "Mean", "mean_b01", "mean_b", "mean_b3_t0", "mean_t0_", "p25", "valid_count"])
@@ -427,6 +491,134 @@ def test_rumi_extension_rejects_a_non_rumi_asset_without_importing_rumi(tmp_path
         writer.add(taco.Sample(id="u13", assets=taco.Asset(source, path="data.rumi")))
         with pytest.raises(ValueError, match=r"\.rumi"):
             writer.run()
+
+
+def test_a_mixed_level_needs_rumi_files(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    fake_rumi(monkeypatch, np.ones((1, 2, 2), dtype=np.int16))
+    (tmp_path / "image.rumi").write_bytes(b"RUMI fixture")
+    (tmp_path / "photo.jpg").write_bytes(b"JPEG fixture")
+    contract = taco.Contract(
+        structure=["image.rumi", "photo.jpg"],
+        metadata=[taco.Level("sample", rumi=taco.extensions.sample.rumi.Rumi())],
+    )
+    with taco.open_writer(collection(contract), tmp_path / "dataset") as writer:
+        writer.add(
+            taco.Sample(
+                id="s0",
+                assets=[
+                    taco.Asset(tmp_path / "image.rumi", path="image.rumi"),
+                    taco.Asset(tmp_path / "photo.jpg", path="photo.jpg"),
+                ],
+            )
+        )
+        with pytest.raises(ValueError, match=r"only accepts \.rumi assets, got 'photo\.jpg'"):
+            writer.run()
+
+
+@pytest.mark.parametrize(
+    ("structure", "level", "stats"),
+    [
+        (["image.rumi", "photo.jpg"], "sample", False),
+        (["scene/image.rumi", "scene/photo.jpg"], "sample/scene", ["mean"]),
+        (["scene/image.rumi", "scene/photo.jpg"], "sample/scene", {"scene/image.rumi": "mean"}),
+        # A folder row beside the Rumi file is skipped too.
+        (["image.rumi", "photo.jpg", "extra/notes.json"], "sample", ["mean"]),
+    ],
+    ids=["top", "folder", "per-file", "folder-row"],
+)
+def test_rumi_files_share_a_level_with_other_files(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    structure: list[str],
+    level: str,
+    stats: bool | list[str] | dict[str, str],
+) -> None:
+    fake_rumi(monkeypatch, np.full((1, 2, 2), 3, dtype=np.int16), header=b"image-header")
+    payloads = {"image.rumi": b"RUMI fixture", "photo.jpg": b"\xff\xd8JPEG fixture\xff\xd9", "notes.json": b"{}"}
+    for name, payload in payloads.items():
+        (tmp_path / name).write_bytes(payload)
+    rumi = taco.extensions.sample.rumi.Rumi(stats=stats, files=[structure[0]])
+    contract = taco.Contract(structure=structure, metadata=[taco.Level(level, rumi=rumi)])
+    output = tmp_path / "mixed.zip"
+    with taco.open_writer(collection(contract), output) as writer:
+        assets = [taco.Asset(tmp_path / path.rpartition("/")[2], path=path) for path in structure]
+        writer.add(taco.Sample(id="s0", assets=assets))
+        writer.run()
+
+    assert taco.validate(output).ok
+    rows = {row["internal:relative_path"].rpartition("/")[2]: row for row in open_view(output).level(level).to_pylist()}
+    assert rows["image.rumi"]["rumi:header"] == b"image-header"
+    assert rows["photo.jpg"]["rumi:header"] is None
+    if stats:
+        assert rows["image.rumi"]["rumi:mean"] == 3.0
+        assert rows["photo.jpg"]["rumi:mean"] is None
+    if "extra" in rows:
+        assert rows["extra"]["rumi:header"] is None
+
+    image, photo = structure[0], structure[1]
+    row = taco.read(output).to_pylist()[0]
+    assert row[f"{image}::header"] == b"image-header"
+    assert f"{photo}::header" not in row
+    assert not any(name.startswith(f"{photo}::") and name != f"{photo}::location" for name in row)
+    assert taco.read_bytes(row[f"{photo}::location"]) == payloads["photo.jpg"]
+    assert taco.read_bytes(row[f"{image}::location"]) == payloads["image.rumi"]
+
+
+def test_rumi_files_still_reject_a_declared_file_that_is_not_rumi(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    fake_rumi(monkeypatch, np.ones((1, 2, 2), dtype=np.int16))
+    (tmp_path / "photo.jpg").write_bytes(b"JPEG fixture")
+    contract = taco.Contract(
+        structure=["image.rumi", "photo.jpg"],
+        metadata=[taco.Level("sample", rumi=taco.extensions.sample.rumi.Rumi(files=["image.rumi"]))],
+    )
+    with taco.open_writer(collection(contract), tmp_path / "dataset") as writer:
+        writer.add(
+            taco.Sample(
+                id="s0",
+                assets=[
+                    taco.Asset(tmp_path / "photo.jpg", path="image.rumi"),
+                    taco.Asset(tmp_path / "photo.jpg", path="photo.jpg"),
+                ],
+            )
+        )
+        with pytest.raises(ValueError, match=r"only accepts \.rumi assets"):
+            writer.run()
+
+
+@pytest.mark.integration
+def test_rumi_extension_reads_a_real_rumi_file_beside_a_picture(tmp_path: Path) -> None:
+    import geozl
+    import rumi
+
+    source = tmp_path / "image.rumi"
+    image = np.arange(16, dtype=np.int16).reshape(1, 4, 4)
+    frames = rumi.frames(image, "b (row h) (col w) -> row col b (h w)", tile_size=2)
+    for frame in frames:
+        frame.compressed = geozl.compress(frame.data, graph=geozl.graph(frame.data, "id>zstd"))
+    rumi.write(source, frames, bands=["elevation"], time=["2024-01-01"])
+    photo = tmp_path / "photo.jpg"
+    photo.write_bytes(b"\xff\xd8\xff\xe0fakejpeg\xff\xd9")
+
+    contract = taco.Contract(
+        structure=["image.rumi", "photo.jpg"],
+        metadata=[taco.Level("sample", rumi=taco.extensions.sample.rumi.Rumi(stats=["mean"], files=["image.rumi"]))],
+    )
+    output = tmp_path / "mixed.zip"
+    with taco.open_writer(collection(contract), output) as writer:
+        writer.add(
+            taco.Sample(id="s0", assets=[taco.Asset(source, path="image.rumi"), taco.Asset(photo, path="photo.jpg")])
+        )
+        writer.run()
+
+    assert taco.validate(output).ok
+    row = taco.read(output).to_pylist()[0]
+    assert row["image.rumi::mean"] == 7.5
+    assert "photo.jpg::header" not in row
+    decoded = np.asarray(rumi.read(taco.read_bytes(row["image.rumi::location"]), row["image.rumi::header"]))
+    assert np.array_equal(decoded, image)
+    assert taco.read_bytes(row["photo.jpg::location"]) == photo.read_bytes()
 
 
 @pytest.mark.integration

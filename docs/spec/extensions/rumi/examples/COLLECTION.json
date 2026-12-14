@@ -15,7 +15,8 @@
   ],
   "taco:structure": [
     "rumi/image.rumi",
-    "rumi/cube.rumi"
+    "rumi/cube.rumi",
+    "rumi/preview.jpg"
   ],
   "taco:metadata": {
     "samples": {},
@@ -23,8 +24,12 @@
     "sample/rumi": {
       "rumi:header": {
         "type": "binary",
-        "nullable": false,
-        "description": "Canonical external Rumi header"
+        "nullable": true,
+        "description": "Canonical external Rumi header",
+        "files": [
+          "rumi/image.rumi",
+          "rumi/cube.rumi"
+        ]
       },
       "rumi:mean": {
         "type": "double",
@@ -61,6 +66,6 @@
     }
   },
   "taco:extensions": [
-    "https://asterisk.coop/taco/spec/extensions/rumi/v1.0.0/schema.json"
+    "https://asterisk.coop/taco/spec/extensions/rumi/v1.1.0/schema.json"
   ]
 }

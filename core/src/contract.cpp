@@ -368,7 +368,7 @@ Contract read_contract(const std::string& collection, const std::string& source)
             }
             if (member.second.is_object()) {
                 if (const auto* files = member.second.find("files")) {
-                    if (!suffix || *suffix == "header")
+                    if (!suffix)
                         fail("COLLECTION.json: field '" + member.first + "' cannot declare files: " + source);
                     if (!files->is_array() || files->items.empty())
                         fail("COLLECTION.json: files for field '" + member.first +

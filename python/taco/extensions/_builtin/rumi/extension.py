@@ -219,6 +219,31 @@ def _ranked(values: np.ndarray, ranks: list[int]) -> dict[int, int]:
     return {rank: low + int(np.searchsorted(cumulative, rank, side="right")) for rank in ranks}
 
 
+def _rumi_files(value: object) -> tuple[Leaf, ...]:
+    if isinstance(value, str) or not isinstance(value, Sequence):
+        raise TypeError("files must be a sequence of structure declarations")
+    if not value:
+        raise ValueError("files cannot be empty; omit it when every row is a .rumi file")
+    leaves = []
+    for declaration in value:
+        if not isinstance(declaration, str):
+            raise TypeError(f"Rumi files must be structure declarations, got {type(declaration).__name__}")
+        leaf = parse_leaf(declaration)
+        if not leaf.declaration.lower().endswith(".rumi"):
+            raise ValueError(f"Rumi files must be .rumi declarations, got {declaration!r}")
+        leaves.append(leaf)
+    if len({leaf.declaration for leaf in leaves}) != len(leaves):
+        raise ValueError("Rumi files must not contain duplicates")
+    return tuple(leaves)
+
+
+def _matches(leaf: Leaf, path: str) -> bool:
+    contract_path = path.partition("/")[2]
+    folder, _, name = contract_path.rpartition("/")
+    parts = tuple(folder.split("/")) if folder else ()
+    return leaf.folder == parts and leaf.match_index(name) is not None
+
+
 def _source(value: Path | None) -> Path:
     if value is None:
         raise ValueError("the Rumi extension requires one local asset for every metadata row")
@@ -236,12 +261,18 @@ class Rumi(Extension):
     names such as ``["mean", "mean_b10", "p98_t0_b3"]`` stores exactly those,
     each restricted to a band, a time step, or both. A mapping from complete
     structure declarations to selections chooses statistics per file.
+
+    ``files`` lists the ``.rumi`` declarations of a level that also holds other
+    files or folders. The extension reads only those rows and stores null on
+    the others. Without it, every row of the level must be a ``.rumi`` file.
     """
 
     header: bool = True
     stats: bool | str | Sequence[str] | Mapping[str, _StatisticSelection] | _NormalizedFileStatistics = False
+    files: Sequence[str] | None = None
     _statistics: tuple[_Statistic, ...] = field(init=False, repr=False, compare=False)
     _file_statistics: tuple[tuple[Leaf, tuple[_Statistic, ...]], ...] = field(init=False, repr=False, compare=False)
+    _files: tuple[Leaf, ...] = field(init=False, repr=False, compare=False)
 
     __taco_scopes__: ClassVar[frozenset[str]] = frozenset({"sample"})
     __taco_namespace__: ClassVar[str | None] = RUMI_NAMESPACE
@@ -264,10 +295,19 @@ class Rumi(Extension):
             by_file = ()
             statistics = _statistics(self.stats, allow_mapping=True)
             normalized = tuple(statistic.name for statistic in statistics)
+        rumi_files = () if self.files is None else _rumi_files(self.files)
+        declared = {leaf.declaration for leaf in rumi_files}
+        outside = [leaf.declaration for leaf, _ in by_file if leaf.declaration not in declared] if rumi_files else []
+        if outside:
+            raise ValueError(f"Rumi stats name declarations that files does not list: {outside}")
         # Normalize mutable inputs so the frozen extension remains hashable.
         object.__setattr__(self, "stats", normalized)
+        object.__setattr__(
+            self, "files", None if self.files is None else tuple(leaf.declaration for leaf in rumi_files)
+        )
         object.__setattr__(self, "_statistics", statistics)
         object.__setattr__(self, "_file_statistics", by_file)
+        object.__setattr__(self, "_files", rumi_files)
         if not (self.header or statistics):
             raise ValueError("the Rumi extension requires header=True or at least one statistic")
 
@@ -278,15 +318,13 @@ class Rumi(Extension):
     @property
     def fields(self) -> pa.Schema:
         fields = []
+        rumi_files = [leaf.declaration for leaf in self._files]
         if self.header:
-            fields.append(
-                pa.field(
-                    "header",
-                    pa.binary(),
-                    nullable=False,
-                    metadata={b"description": b"Canonical external Rumi header"},
-                )
-            )
+            # Restricted to files, the header is null on the other rows of the level.
+            metadata = {b"description": b"Canonical external Rumi header"}
+            if rumi_files:
+                metadata[b"taco:files"] = json.dumps(rumi_files).encode()
+            fields.append(pa.field("header", pa.binary(), nullable=bool(rumi_files), metadata=metadata))
         for statistic in self._statistics:
             # Null when no selected value is finite or the statistic does not apply to this file.
             metadata = {b"description": statistic.description.encode()}
@@ -297,6 +335,8 @@ class Rumi(Extension):
                     if statistic.name in {item.name for item in selected}
                 ]
                 metadata[b"taco:files"] = json.dumps(files).encode()
+            elif rumi_files:
+                metadata[b"taco:files"] = json.dumps(rumi_files).encode()
             fields.append(
                 pa.field(
                     statistic.name,
@@ -314,38 +354,49 @@ class Rumi(Extension):
             }
         else:
             stats = [statistic.name for statistic in self._statistics]
-        return {
-            "header": self.header,
-            "stats": stats,
-        }
+        result: dict[str, Any] = {"header": self.header, "stats": stats}
+        if self.files is not None:
+            result["files"] = list(self.files)
+        return result
 
     def _selected_for(self, path: str) -> tuple[_Statistic, ...]:
         if not self._file_statistics:
             return self._statistics
-        contract_path = path.partition("/")[2]
-        folder, _, name = contract_path.rpartition("/")
-        parts = tuple(folder.split("/")) if folder else ()
         for leaf, selected in self._file_statistics:
-            if leaf.folder == parts and leaf.match_index(name) is not None:
+            if _matches(leaf, path):
                 return selected
         return ()
 
     def run(self, context: ExtensionContext) -> Mapping[str, Sequence[Any]]:
+        paths = context.columns["internal:relative_path"] if self._files or self._file_statistics else None
         # Validate the row-to-asset contract before importing the optional
         # runtime so malformed inputs report their own error deterministically.
-        sources = tuple(_source(value) for value in context.assets)
+        sources: tuple[Path | None, ...]
+        if self._files:
+            assert paths is not None
+            sources = tuple(
+                _source(asset) if any(_matches(leaf, str(path)) for leaf in self._files) else None
+                for asset, path in zip(context.assets, paths, strict=True)
+            )
+        else:
+            sources = tuple(_source(value) for value in context.assets)
         try:
             import rumi
         except ImportError as exc:
             raise ImportError("the Rumi extension requires 'taco-eo[rumi]'") from exc
 
-        headers = []
+        headers: list[bytes | None] = []
         statistics: dict[str, list[float | None]] = {statistic.name: [] for statistic in self._statistics}
-        actual_paths = context.columns["internal:relative_path"] if self._file_statistics else ("",) * len(sources)
-        for source, path in zip(sources, actual_paths, strict=True):
+        for row, source in enumerate(sources):
+            if source is None:
+                # A row of the level that is not one of the declared Rumi files.
+                headers.append(None)
+                for values in statistics.values():
+                    values.append(None)
+                continue
             metadata = rumi.info(source=source)
             headers.append(metadata.header)
-            selected = self._selected_for(str(path))
+            selected = self._selected_for("" if paths is None else str(paths[row]))
             computed: dict[str, float | None] = {}
             if selected:
                 array = np.asarray(rumi.read(source, metadata.header))

@@ -259,7 +259,7 @@ class Contract:
                     raise ContractError(f"field {level}.{name} must have type {expected}, got {spec.type}")
                 if spec.files is None:
                     continue
-                if suffix is None or suffix == "header":
+                if suffix is None:
                     raise ContractError(f"field {level}.{name} cannot be restricted to files")
                 unknown = sorted(set(spec.files) - set(by_declaration))
                 if unknown:

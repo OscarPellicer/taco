@@ -148,7 +148,7 @@ function validateField(name, declaration, level, leaves) {
     if (spec.type !== expected) {
       fail("INVALID_CONTRACT", `field ${level}.${name} must have type ${expected}, got ${spec.type}`);
     }
-    if ("files" in spec) validateRumiFiles(spec.files, suffix, name, level, leaves);
+    if ("files" in spec) validateRumiFiles(spec.files, name, level, leaves);
   } else if ("files" in spec) {
     fail("INVALID_CONTRACT", `field ${level}.${name} cannot be restricted to files`);
   }
@@ -156,15 +156,11 @@ function validateField(name, declaration, level, leaves) {
 
 /**
  * @param {unknown} value
- * @param {string} suffix
  * @param {string} field
  * @param {string} level
  * @param {TacoLeaf[]} leaves
  */
-function validateRumiFiles(value, suffix, field, level, leaves) {
-  if (suffix === "header") {
-    fail("INVALID_CONTRACT", `field ${level}.${field} cannot be restricted to files`);
-  }
+function validateRumiFiles(value, field, level, leaves) {
   if (!Array.isArray(value) || value.length === 0) {
     fail("INVALID_CONTRACT", `files for ${level}.${field} must be a non-empty list of structure declarations`);
   }

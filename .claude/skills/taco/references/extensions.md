@@ -35,7 +35,7 @@ publish the matching schema and example under `docs/spec/extensions/`.
 | --- | --- | --- | --- |
 | `stac.Spatial` | `spatial:geometry` or the `proj_` grid fields | `spatial:centroid` | sample |
 | `stac.STAC` | `stac:geometry` or the `proj_` grid fields, plus time | `stac:centroid` | sample |
-| `rumi.Rumi(header=True, stats=False)` | nothing | `rumi:header` and optional statistics | sample |
+| `rumi.Rumi(header=True, stats=False, files=None)` | nothing | `rumi:header` and optional statistics; `files` lists the `.rumi` declarations of a level that also holds other files | sample |
 | `MajorTOM(dist_km=100, extra=(), latitude_range=(-85, 85), longitude_range=(-180, 180), sep="_", centroid="stac:centroid")` | the centroid field | `majortom:code` plus one per extra grid; a centroid outside either range, or south of a grid's first row, fails its sample, and every other one gets the cell of the whole grid that contains it (edges go south and west) | sample |
 | `GeoEnrich(variables=None, backend="majortom-index", scale_m=5120, batch_size=250, max_concurrency=8, centroid="stac:centroid", code="majortom:code", index_url=...)` | the 10 km MajorTOM code by default; the centroid field for `earthengine` | one column per variable | sample |
 | `split.Split` (the class) | nothing | `split:split`: `train`, `validation`, `test` or `excluded`, at the `samples` level only; summarized as `split:counts` with all four keys | sample |
@@ -86,9 +86,9 @@ outside their CRS domain.
 
 ### Rumi
 
-`Rumi` needs one local `.rumi` asset per row and calls `rumi.info(source=...)` for the
-canonical header; producers must never construct it themselves. It must be bound as
-`rumi=`, and no other group may use that namespace.
+`Rumi` needs one local `.rumi` asset per row, or per row of its `files`, and calls
+`rumi.info(source=...)` for the canonical header; producers must never construct it
+themselves. It must be bound as `rumi=`, and no other group may use that namespace.
 
 `stats` decodes each asset and stores one nullable `double` column per statistic:
 `minimum`, `maximum`, `mean`, `stddev` (population), `p2` and `p98` (linear
@@ -115,6 +115,15 @@ variable sequence key is the declaration itself, such as `rumi/image*[1,4].rumi`
 The Parquet level contains the union of those columns and uses null where a statistic
 does not apply. The serialized field records its applicable declarations in `files`,
 so wide readers only place that statistic beside the right file.
+
+A level may also hold other files or folders. `files` then lists its `.rumi`
+declarations; the extension reads only those rows and stores null on the others.
+`rumi:header` and every statistic declare `files`, and the header becomes nullable.
+A per-file `stats` mapping may only name declarations that `files` lists.
+
+```python
+taco.extensions.sample.rumi.Rumi(stats=["mean"], files=["scene/image.rumi"])  # beside scene/photo.jpg
+```
 
 Non-finite values are excluded, booleans count as 0 and 1, and complex values are
 rejected; a selection without valid values is null. `Rumi` has no `nodata` parameter;
