@@ -625,7 +625,7 @@
 </tbody>
 </table>
 <p>An extension MAY restrict its sample fields to specific levels or require non-null values in every row. MajorTOM and Split fields occur only at the <code>samples</code> level and are never null.</p>
-<p>File-dependent extensions MUST reject rows without files.</p>
+<p>File-dependent extensions MUST reject rows without files. An extension whose fields declare <code>files</code> (Section 5.4) reads only the rows of those files.</p>
 <h4 id="declaration">Declaration</h4>
 <p><code>COLLECTION.json</code> lists the extensions a dataset uses in <code>taco:extensions</code>.</p>
 <pre><code class="language-json">&quot;taco:extensions&quot;: [

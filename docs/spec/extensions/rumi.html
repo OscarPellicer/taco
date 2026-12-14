@@ -72,16 +72,16 @@
       <h1>Rumi Extension</h1>
 <ul class="list">
 <li><strong>Title:</strong> Rumi</li>
-<li><strong>Identifier:</strong> <code>https://asterisk.coop/taco/spec/extensions/rumi/v1.0.0/schema.json</code></li>
+<li><strong>Identifier:</strong> <code>https://asterisk.coop/taco/spec/extensions/rumi/v1.1.0/schema.json</code></li>
 <li><strong>Namespace:</strong> <code>rumi</code></li>
 <li><strong>Scope:</strong> Sample</li>
 <li><strong>Maturity:</strong> Pilot</li>
 <li><strong>Owner:</strong> Asterisk Labs</li>
 </ul>
-<p><a href="rumi/v1.0.0/schema.json">JSON Schema</a> · <a href="rumi/examples/COLLECTION.json">Example</a></p>
+<p><a href="rumi/v1.1.0/schema.json">JSON Schema</a> · <a href="rumi/examples/COLLECTION.json">Example</a></p>
 <p>This extension stores the canonical header and selected statistics of <code>.rumi</code> files, so a reader can access them selectively and filter by their values without parsing the payload first.</p>
 <h2 class="part" id="level-fields">Level fields</h2>
-<p>The extension reads one local <code>.rumi</code> file per row. It stores <code>rumi:header</code> unless
+<p>The extension reads one local <code>.rumi</code> file per row, or per row of its files when other files share the level. It stores <code>rumi:header</code> unless
 <code>header=False</code>, plus any selected statistics. At least one output MUST be enabled.</p>
 <table class="spec">
 <thead>
@@ -96,7 +96,7 @@
 <tr>
 <td><code>rumi:header</code></td>
 <td><code>binary</code></td>
-<td>No</td>
+<td>No, or yes with <code>files</code></td>
 <td>Canonical Rumi header of the file</td>
 </tr>
 <tr>
@@ -158,11 +158,24 @@
   &quot;files&quot;: [&quot;rumi/image.rumi&quot;]
 }
 </code></pre>
+<h3 id="other-files-at-the-level">Other files at the level</h3>
+<p>A level MAY hold other files or folders beside its Rumi files. <code>files</code> then lists the Rumi declarations of the level, and the extension reads only their rows.</p>
+<pre><code class="language-python">taco.extensions.sample.rumi.Rumi(stats=[&quot;mean&quot;], files=[&quot;scene/image.rumi&quot;])
+</code></pre>
+<p>Every Rumi field of the level declares <code>files</code>: <code>rumi:header</code> lists all of them, and a statistic lists those it applies to. <code>rumi:header</code> is then nullable. It holds the header on every row of its files and null on the other rows.</p>
+<pre><code class="language-json">&quot;rumi:header&quot;: {
+  &quot;type&quot;: &quot;binary&quot;,
+  &quot;nullable&quot;: true,
+  &quot;description&quot;: &quot;Canonical external Rumi header&quot;,
+  &quot;files&quot;: [&quot;scene/image.rumi&quot;]
+}
+</code></pre>
+<p>Without <code>files</code>, every row of the level MUST be a <code>.rumi</code> file and <code>rumi:header</code> is not nullable.</p>
 <h2 class="part" id="collection-fields">Collection fields</h2>
 <p>None.</p>
 <h2 class="part" id="contract-rules">Contract rules</h2>
-<p>A contract that declares any other field in the <code>rumi</code> namespace, declares <code>rumi:header</code> with a type other than <code>binary</code>, or declares a Rumi statistic with a type other than <code>double</code> is invalid. <code>files</code> is a non-empty list of distinct structure declarations at the same metadata level.</p>
-<p>The writer MUST reject complex values, an asset that lacks a selected band or time step, and a time selection on an Image.</p>
+<p>A contract that declares any other field in the <code>rumi</code> namespace, declares <code>rumi:header</code> with a type other than <code>binary</code>, or declares a Rumi statistic with a type other than <code>double</code> is invalid. <code>files</code> is a non-empty list of distinct structure declarations at the same metadata level. <code>rumi:header</code> with <code>files</code> MUST be nullable.</p>
+<p>The writer MUST reject complex values, an asset that lacks a selected band or time step, and a time selection on an Image. It MUST reject a row of a Rumi file whose local asset is missing or is not a <code>.rumi</code> file.</p>
 <h2 class="part" id="file-columns">File columns</h2>
 <p>The reader places the Rumi fields beside each <code>.rumi</code> file in <code>read()</code> and the <code>dataset</code> relation. After <code>{file}::location</code>, a file has a <code>{file}::header</code> column when its level declares <code>rumi:header</code>, and one <code>{file}::&lt;statistic&gt;</code> column for every statistic that applies to that declaration, such as <code>{file}::mean_b10</code>. They follow <code>taco:metadata</code> order.</p>
 <pre><code>read(&quot;multisensor.zip&quot;)
@@ -173,7 +186,7 @@
 <h2 class="part" id="writer">Writer</h2>
 <pre><code class="language-python">taco.Level(&quot;samples&quot;, rumi=taco.extensions.sample.rumi.Rumi(stats=True))
 </code></pre>
-<p><code>taco.extensions.sample.rumi.Rumi</code> requires a local <code>.rumi</code> asset and the <code>taco-eo[rumi]</code> extra.</p>
+<p><code>taco.extensions.sample.rumi.Rumi</code> requires a local <code>.rumi</code> asset for each Rumi file and the <code>taco-eo[rumi]</code> extra.</p>
 
     </article>
 
