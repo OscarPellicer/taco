@@ -12,7 +12,8 @@ JavaScript reader are documented here. The format follows
 
 ### Changed
 
-- Datasets declaring Values 1.0.0 remain valid.
+- Annotation 1.1.0 accepts variable sequences as `file`, with boxes per frame.
+- Datasets declaring Values or Annotation 1.0.0 remain valid.
 
 ## 0.18.0 - 2026-12-10
 

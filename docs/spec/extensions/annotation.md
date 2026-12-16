@@ -1,13 +1,13 @@
 # Annotation Extension
 
 - **Title:** Annotation
-- **Identifier:** `https://asterisk.coop/taco/spec/extensions/annotation/v1.0.0/schema.json`
+- **Identifier:** `https://asterisk.coop/taco/spec/extensions/annotation/v1.1.0/schema.json`
 - **Namespace:** `annotation`
 - **Scope:** Collection
 - **Maturity:** Proposal
 - **Owner:** Asterisk Labs
 
-[JSON Schema](annotation/v1.0.0/schema.json) · [Example](annotation/examples/COLLECTION.json)
+[JSON Schema](annotation/v1.1.0/schema.json) · [Example](annotation/examples/COLLECTION.json) · [Version 1.0.0](annotation/v1.0.0/schema.json)
 
 Annotation describes boxes, rotated boxes, points and polygons in metadata
 columns: their number layout, pixel or normalized coordinates, and reference file.
@@ -40,7 +40,7 @@ columns: their number layout, pixel or normalized coordinates, and reference fil
 | --- | --- |
 | `format` | What the geometry is and the order of its numbers, from the table below |
 | `coordinates` | `pixel`, in pixels of `file`, or `normalized`, divided by its width and height so the image spans 0 to 1 |
-| `file` | The fixed file in `taco:structure` whose pixel grid the coordinates refer to |
+| `file` | The fixed file or variable sequence in `taco:structure` that supplies the pixel grid |
 | `angle` | How the angle of `cxcywha` is written; required with `cxcywha` and only with it |
 | `classes` | Optional field holding the class code of each geometry |
 
@@ -55,8 +55,27 @@ columns: their number layout, pixel or normalized coordinates, and reference fil
 | `polygon` | Polygon | x, y of each vertex, clockwise, at least three, without repeating the first |
 
 Every key of `annotation:columns` MUST name a field in `taco:metadata`. `file`
-MUST name a fixed file in `taco:structure`; a variable sequence may contain
-different grids.
+MUST be a declaration in `taco:structure`.
+
+When `file` is a variable sequence, the column MUST be at the level containing
+its files. That level is `sample`, or `sample/<folder>` for a sequence in a
+folder. Each file has a row there, and its geometries use that file's pixel
+grid. A file without geometries holds an empty list, or null if the field is
+nullable. Other rows at that level MUST hold an empty list or null.
+`taco.validate()` checks those rows. Annotation 1.0.0 accepts only fixed files.
+
+```json
+"taco:structure": ["frame*[1,8].png"],
+"taco:metadata": {
+  "samples": {},
+  "sample": {
+    "tracks:boxes": {"type": "list<fixed_size_list<float, 4>>", "nullable": true, "description": "Boxes in this frame"}
+  }
+},
+"annotation:columns": {
+  "tracks:boxes": {"format": "xyxy", "coordinates": "pixel", "file": "frame*[1,8].png"}
+}
+```
 
 Pixel coordinates start at the top-left corner of the top-left pixel of `file`.
 x increases to the right and y downwards. Coordinates fall on pixel edges: a
