@@ -109,7 +109,7 @@ def test_a_builtin_version_that_is_not_bundled_is_rejected(folder_dataset: Path)
     [
         f"{BASE}/stac/v1.1.0/schema.json",
         f"{BASE}/myorg/v1.0.0/schema.json",
-        # Each built-in keeps only its current version.
+        # Versions that later ones do not extend are no longer bundled.
         f"{BASE}/labels/v1.2.0/schema.json",
         f"{BASE}/labels/v1.1.0/schema.json",
         f"{BASE}/labels/v1.0.0/schema.json",

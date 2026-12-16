@@ -1,15 +1,15 @@
 # Values Extension
 
 - **Title:** Values
-- **Identifier:** `https://asterisk.coop/taco/spec/extensions/values/v1.0.0/schema.json`
+- **Identifier:** `https://asterisk.coop/taco/spec/extensions/values/v1.1.0/schema.json`
 - **Namespace:** `values`
 - **Scope:** Collection
 - **Maturity:** Proposal
 - **Owner:** Asterisk Labs
 
-[JSON Schema](values/v1.0.0/schema.json) · [Example](values/examples/COLLECTION.json)
+[JSON Schema](values/v1.1.0/schema.json) · [Example](values/examples/COLLECTION.json) · [Version 1.0.0](values/v1.0.0/schema.json)
 
-Values records each band's scale, offset, unit and nodata. Apply
+Values records each band's scale, offset, unit, nodata and optional quantity. Apply
 `physical = stored * scale + offset` after checking for nodata.
 
 ## Collection fields
@@ -21,9 +21,13 @@ Values records each band's scale, offset, unit and nodata. Apply
 ```json
 "values:files": {
   "landsat.tif": [
-    {"band": "SR_B1", "scale": 0.0000275, "offset": -0.2, "nodata": 0},
-    {"band": "SR_B2", "scale": 0.0000275, "offset": -0.2, "nodata": 0},
-    {"band": "ST_B10", "scale": 0.00341802, "offset": 149.0, "unit": "K", "nodata": 0}
+    {"band": "SR_B1", "scale": 0.0000275, "offset": -0.2, "nodata": 0, "quantity": "surface-reflectance"},
+    {"band": "SR_B2", "scale": 0.0000275, "offset": -0.2, "nodata": 0, "quantity": "surface-reflectance"},
+    {"band": "ST_B10", "scale": 0.00341802, "offset": 149.0, "unit": "K", "nodata": 0, "quantity": "surface-temperature"}
+  ],
+  "s1.tif": [
+    {"band": "VV", "unit": "dB", "nodata": "nan", "quantity": "sigma0"},
+    {"band": "VH", "unit": "dB", "nodata": "nan", "quantity": "sigma0"}
   ],
   "dem.tif": [{"band": "elevation", "unit": "m", "nodata": -32768}]
 }
@@ -36,6 +40,7 @@ Values records each band's scale, offset, unit and nodata. Apply
 | `offset` | number | Added after scaling; 0 when left out |
 | `unit` | string | Unit of the physical values, such as `m`, `K` or `dB`; omit for unitless bands |
 | `nodata` | number or string | Stored value that marks missing data; a decimal string for an integer beyond 2^53 − 1; or `"nan"`, `"inf"` or `"-inf"` |
+| `quantity` | string | Optional physical quantity: `digital-number`, `radiance`, `toa-reflectance`, `surface-reflectance`, `sigma0`, `gamma0`, `beta0`, `brightness-temperature`, `surface-temperature` or `other` |
 
 Each key in `values:files` MUST be in `taco:structure`. The list MUST have one
 entry per band of the file, in file order. Each entry MUST have a `band` and
@@ -49,10 +54,18 @@ maximum, MUST be a decimal string like `"18446744073709551615"`, because
 JavaScript, R and Julia read JSON numbers as doubles and would round it. Any
 other integer MUST be a number.
 
+`quantity` names what the physical values measure. It distinguishes quantities
+that share a unit. Top-of-atmosphere and surface reflectance are both unitless,
+and sigma0, gamma0 and beta0 may all be in dB. `digital-number` means the
+stored values are sensor counts without a published conversion. A band with
+this quantity SHOULD NOT set `scale` or `offset`. Derived variables need no
+`quantity` when their band name and unit identify them. `other` marks a
+measured quantity outside the list.
+
 If `values:files` and `instrument:files` both list a file, their band names and
 order MUST match.
 
-If `labels:files` lists a file, `values:files` MUST NOT set `nodata` for it.
+If `labels:files` lists a file, `values:files` MUST NOT set `nodata` or `quantity` for it.
 Mark codes without ground truth in [Labels](labels.md).
 
 The writer and `taco.validate()` check agreement with Instrument and Labels.
@@ -71,9 +84,10 @@ taco.Collection(
     values=Values(
         files={
             "landsat.tif": [
-                Band("SR_B1", scale=0.0000275, offset=-0.2, nodata=0),
-                Band("ST_B10", scale=0.00341802, offset=149.0, unit="K", nodata=0),
+                Band("SR_B1", scale=0.0000275, offset=-0.2, nodata=0, quantity="surface-reflectance"),
+                Band("ST_B10", scale=0.00341802, offset=149.0, unit="K", nodata=0, quantity="surface-temperature"),
             ],
+            "s1.tif": [Band("VV", unit="dB", nodata=float("nan"), quantity="sigma0")],
             "dem.tif": [Band("elevation", unit="m", nodata=-32768)],
         }
     ),

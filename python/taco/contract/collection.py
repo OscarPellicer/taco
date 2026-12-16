@@ -18,6 +18,7 @@ from .extension_registry import (
     OWNERS,
     SUPPORTED_OWNERS,
     check_collection,
+    current,
     declared,
     unbundled,
     upgraded,
@@ -511,6 +512,8 @@ class Collection:
         }
         self._initialize(parameters, groups)
         _reject_unbundled(self.extensions)
+        # Only collections loaded from disk retain older extension versions.
+        object.__setattr__(self, "extensions", tuple(current(self.extensions)))
         object.__setattr__(self, "extensions", tuple(declared(self.to_dict())))
         _reject_conflicts(self.to_dict())
 
@@ -624,11 +627,10 @@ class Collection:
                 groups.pop(name, None)
             else:
                 groups[name] = value
-        # Drop old built-in versions when their metadata changes.
+        # Changed built-ins, and any listed again, move to their current version.
         stale = {identifier for name in changes if name in SUPPORTED_OWNERS for identifier in SUPPORTED_OWNERS[name]}
-        parameters["extensions"] = tuple(
-            identifier for identifier in parameters["extensions"] if identifier not in stale
-        )
+        listed = current(parameters["extensions"]) if "extensions" in changes else parameters["extensions"]
+        parameters["extensions"] = tuple(identifier for identifier in listed if identifier not in stale)
         result = type(self)._from_parts(parameters, groups)
         _reject_unbundled(result.extensions)
         object.__setattr__(result, "extensions", tuple(declared(result.to_dict())))

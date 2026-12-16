@@ -16,7 +16,7 @@ from taco.extensions.collection.instrument import Instrument
 from taco.extensions.collection.labels import Label, Labels
 from taco.extensions.collection.values import Band, Values
 
-IDENTIFIER = "https://asterisk.coop/taco/spec/extensions/values/v1.0.0/schema.json"
+IDENTIFIER = "https://asterisk.coop/taco/spec/extensions/values/v1.1.0/schema.json"
 SR = {"scale": 0.0000275, "offset": -0.2, "nodata": 0}
 LANDSAT = [{"band": f"SR_B{index}", **SR} for index in range(1, 8)] + [
     {"band": "ST_B10", "scale": 0.00341802, "offset": 149.0, "unit": "K", "nodata": 0}
@@ -27,7 +27,7 @@ S2 = [{"band": "B4", "scale": 0.0001, "offset": -0.1, "nodata": 0}, {"band": "B8
 
 def collection(**groups: Any) -> taco.Collection:
     return taco.Collection(
-        contract=taco.Contract(structure=["landsat.tif", "dem.tif", "s2.tif", "mask.tif"]),
+        contract=taco.Contract(structure=["landsat.tif", "dem.tif", "s2.tif", "s1.tif", "mask.tif"]),
         id="values",
         description="Values",
         licenses=["MIT"],
@@ -76,6 +76,46 @@ def test_a_band_may_hold_only_its_name() -> None:
     }
 
 
+def test_a_band_may_say_its_quantity(tmp_path: Path) -> None:
+    files = {
+        "s2.tif": [Band("B4", scale=0.0001, offset=-0.1, nodata=0, quantity="surface-reflectance")],
+        "landsat.tif": [Band("B1", quantity="digital-number")],
+        "s1.tif": [Band("VV", unit="dB", nodata=math.nan, quantity="sigma0")],
+    }
+    path = write(tmp_path, collection(values=Values(files=files)))
+    stored = json.loads((path / "COLLECTION.json").read_text())["values:files"]
+    assert stored["s2.tif"] == [{**S2[0], "quantity": "surface-reflectance"}]
+    assert stored["landsat.tif"] == [{"band": "B1", "quantity": "digital-number"}]
+    assert stored["s1.tif"] == [{"band": "VV", "unit": "dB", "nodata": "nan", "quantity": "sigma0"}]
+    assert taco.validate(path).ok
+    assert Values(**taco.open_dataset(path).collection.metadata["values"]) == Values(files=files)
+
+
+def test_validate_rejects_an_unknown_quantity(tmp_path: Path) -> None:
+    path = write(tmp_path, collection(values=Values(files={"dem.tif": DEM})))
+    messages = edit(path, lambda document: document["values:files"]["dem.tif"][0].update(quantity="L2A"))
+    assert any("quantity" in message for message in messages)
+
+
+def test_a_new_collection_declares_values_1_1_0(tmp_path: Path) -> None:
+    # Listing 1.0.0 by hand would write a quantity that 1.0.0 rejects.
+    old = "https://asterisk.coop/taco/spec/extensions/values/v1.0.0/schema.json"
+    files = {"s1.tif": [Band("VV", unit="dB", quantity="sigma0")]}
+    value = collection(extensions=[old], values=Values(files=files))
+    assert value.extensions == (IDENTIFIER,)
+    assert taco.validate(write(tmp_path, value)).ok
+    assert value.replace(extensions=[old]).extensions == (IDENTIFIER,)
+
+
+def test_values_1_0_0_still_validates_without_quantity(tmp_path: Path) -> None:
+    path = write(tmp_path, collection(values=Values(files={"dem.tif": DEM})))
+    old = "https://asterisk.coop/taco/spec/extensions/values/v1.0.0/schema.json"
+    assert edit(path, lambda document: document.update({"taco:extensions": [old]})) == []
+    assert Values(**taco.open_dataset(path).collection.metadata["values"]) == Values(files={"dem.tif": DEM})
+    messages = edit(path, lambda document: document["values:files"]["dem.tif"][0].update(quantity="other"))
+    assert any("quantity" in message for message in messages)
+
+
 def test_a_band_name_may_repeat() -> None:
     # Position tells the bands apart, as in instrument:files.
     files = {"s2.tif": [{"band": "B4"}, {"band": "B4", "nodata": 0}]}
@@ -113,6 +153,7 @@ def test_nodata_keeps_its_value_and_writes_special_floats_as_strings(value: floa
         ({"dem.tif": [{"band": " "}]}, "String should match pattern"),
         ({"dem.tif": [{"band": "elevation", "unit": ""}]}, "at least 1 character"),
         ({"dem.tif": [{"band": "elevation", "gsd": 30}]}, "Unexpected keyword argument"),
+        ({"s2.tif": [{"band": "B4", "quantity": "L2A"}]}, "Input should be 'digital-number'"),
         ({"dem.tif": [{"band": "elevation", "scale": math.inf}]}, "finite number"),
         ({"dem.tif": [{"band": "elevation", "offset": math.nan}]}, "finite number"),
         ({"dem.tif": [{"band": "elevation", "scale": True}]}, "valid number"),
@@ -167,6 +208,12 @@ def test_a_labels_file_keeps_its_nodata_in_labels() -> None:
         collection(labels=labels, values=Values(files={"mask.tif": [Band("class", nodata=255)]}))
     # Another file may set nodata beside labels.
     collection(labels=labels, values=Values(files={"dem.tif": DEM}))
+
+
+def test_a_labels_file_has_no_quantity() -> None:
+    labels = Labels(files={"mask.tif": {0: Label("clear")}})
+    with pytest.raises(CollectionError, match=re.escape("values cannot set a quantity for 'mask.tif'")):
+        collection(labels=labels, values=Values(files={"mask.tif": [Band("class", quantity="other")]}))
 
 
 def test_replace_checks_the_extensions_against_each_other() -> None:

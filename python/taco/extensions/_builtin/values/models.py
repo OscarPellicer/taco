@@ -22,7 +22,20 @@ if TYPE_CHECKING:  # pragma: no cover - typing only
 _Name = Annotated[str, StringConstraints(min_length=1, pattern=r"\S")]
 # Strict keeps booleans and numeric strings out, as JSON Schema does.
 _Finite = Annotated[float, Strict(), Field(allow_inf_nan=False)]
-_FIELDS = ("scale", "offset", "unit", "nodata")
+_FIELDS = ("scale", "offset", "unit", "nodata", "quantity")
+# Units do not distinguish every physical quantity.
+_Quantity = Literal[
+    "digital-number",
+    "radiance",
+    "toa-reflectance",
+    "surface-reflectance",
+    "sigma0",
+    "gamma0",
+    "beta0",
+    "brightness-temperature",
+    "surface-temperature",
+    "other",
+]
 # JavaScript, R and Julia read JSON numbers as doubles, exact for integers only up to here.
 SAFE_INTEGER = 2**53 - 1
 _DECIMAL = re.compile(r"-?[1-9][0-9]*")
@@ -30,9 +43,10 @@ _DECIMAL = re.compile(r"-?[1-9][0-9]*")
 
 @dataclass(frozen=True, config=ConfigDict(extra="forbid"))
 class Band:
-    """Scale, offset, unit and nodata for one stored band.
+    """Describe a stored band's physical values.
 
-    Physical values are ``stored * scale + offset``.
+    Apply ``stored * scale + offset`` after checking for nodata.
+    ``unit`` and ``quantity`` describe the result.
     """
 
     band: _Name
@@ -40,6 +54,7 @@ class Band:
     offset: _Finite | None = None
     unit: _Name | None = None
     nodata: Literal["nan", "inf", "-inf"] | StrictInt | _Finite | None = None
+    quantity: _Quantity | None = None
 
     @field_validator("nodata", mode="before")
     @classmethod
@@ -66,7 +81,7 @@ def _stored(band: Band) -> dict[str, Any]:
 
 
 class Values(BaseModel):
-    """Scale, offset, unit and nodata of each band of a file, in file order."""
+    """Describe each file's bands in file order."""
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 

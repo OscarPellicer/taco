@@ -6,6 +6,14 @@ JavaScript reader are documented here. The format follows
 
 ## Unreleased
 
+### Added
+
+- Values 1.1.0 adds optional `quantity` metadata to each band.
+
+### Changed
+
+- Datasets declaring Values 1.0.0 remain valid.
+
 ## 0.18.0 - 2026-12-10
 
 ### Added

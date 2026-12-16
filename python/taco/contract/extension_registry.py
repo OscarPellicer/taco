@@ -54,7 +54,7 @@ BUILTINS = {
         Builtin("ml", "1.1.0", ("ml",)),
         Builtin("scientific", "1.0.0", ("scientific",)),
         Builtin("annotation", "1.0.0", ("annotation",)),
-        Builtin("values", "1.0.0", ("values",), collection_check=True),
+        Builtin("values", "1.1.0", ("values",), ("1.0.0",), collection_check=True),
     )
 }
 OWNERS = {namespace: builtin.identifier for builtin in BUILTINS.values() for namespace in builtin.namespaces}
@@ -66,6 +66,15 @@ LEGACY = {
     for builtin in BUILTINS.values()
     for version in builtin.legacy_versions
 }
+
+
+# Older bundled versions can use the current identifier because they are compatible.
+_CURRENT = {identifier: builtin.identifier for builtin in BUILTINS.values() for identifier in builtin.identifiers}
+
+
+def current(identifiers: Iterable[str]) -> list[str]:
+    """Use current built-in identifiers and remove duplicates."""
+    return list(dict.fromkeys(_CURRENT.get(identifier, identifier) for identifier in identifiers))
 
 
 def upgraded(identifiers: Iterable[str]) -> list[str]:

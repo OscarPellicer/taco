@@ -25,7 +25,7 @@ def _instrument_bands(file: Any) -> list[str] | None:
 
 
 def check_collection(document: Mapping[str, Any]) -> list[str]:
-    """Check band order against Instrument and nodata ownership against Labels."""
+    """Check Instrument band order and Labels restrictions on nodata and quantity."""
     files = document.get("values:files")
     if not isinstance(files, dict):
         return []
@@ -45,6 +45,8 @@ def check_collection(document: Mapping[str, Any]) -> list[str]:
             found.append(
                 f"values sets nodata for {path!r}, whose codes labels:files names; mark them nodata in labels instead"
             )
+        if path in labels and any("quantity" in band for band in bands):
+            found.append(f"values cannot set a quantity for {path!r}, which labels:files lists")
     return found
 
 
