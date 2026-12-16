@@ -1156,14 +1156,14 @@ test("tasks is optional but cannot be empty", () => {
   assert.throws(() => parseCollection(legacyRumi), /invalid Rumi field "rumi:stats"/);
 });
 
-test("validates per-file Rumi statistics", () => {
+test("validates per-file Rumi fields", () => {
   const field = (name, files) => ({
     "taco:version": SUPPORTED_TACO_VERSION,
     id: "rumi-files",
     description: "Rumi file scopes",
     licenses: ["MIT"],
     providers: [{ name: "Asterisk Labs" }],
-    "taco:structure": ["data.rumi"],
+    "taco:structure": ["data.rumi", "photo.jpg"],
     "taco:metadata": {
       samples: {},
       sample: {
@@ -1180,7 +1180,10 @@ test("validates per-file Rumi statistics", () => {
   assert.throws(() => parseCollection(field("rumi:mean", "data.rumi")), /non-empty list/);
   assert.throws(() => parseCollection(field("rumi:mean", [])), /non-empty list/);
   assert.throws(() => parseCollection(field("rumi:mean", ["data.rumi", "data.rumi"])), /duplicates/);
-  assert.throws(() => parseCollection(field("rumi:header", ["data.rumi"])), /cannot be restricted/);
+  assert.deepEqual(parseCollection(field("rumi:header", ["data.rumi"])).contract.metadata.sample["rumi:header"].files, [
+    "data.rumi",
+  ]);
+  assert.throws(() => parseCollection(field("rumi:header", ["data.rumi", "data.rumi"])), /duplicates/);
   assert.throws(() => parseCollection(field("quality:score", ["data.rumi"])), /cannot be restricted/);
   assert.throws(() => parseCollection(field("rumi:mean", ["missing.rumi"])), /unknown file/);
 });

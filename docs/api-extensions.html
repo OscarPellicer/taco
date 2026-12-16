@@ -267,8 +267,8 @@ contract = taco.Contract(
       <p>Fields and rules: <a href="spec/extensions/geoenrich.html">GeoEnrich extension</a>.</p>
 
       <h3 id="rumi">Rumi</h3>
-<pre><code class="sig language-python">Rumi(header=True, stats=False)</code></pre>
-      <p>The external header of each <code>.rumi</code> file, read back as <code>{file}::header</code>, and optional statistics. <code>stats</code> takes <code>True</code> for all, or names among <code>minimum</code>, <code>maximum</code>, <code>mean</code>, <code>stddev</code>, <code>p2</code> and <code>p98</code>, each optionally followed by <code>_b&lt;band&gt;</code>, <code>_t&lt;time&gt;</code> or both. Statistics skip only non-finite values. It reads local files at <code>run()</code> and needs <code>taco-eo[rumi]</code>.</p>
+<pre><code class="sig language-python">Rumi(header=True, stats=False, files=None)</code></pre>
+      <p>The external header of each <code>.rumi</code> file, read back as <code>{file}::header</code>, and optional statistics. <code>stats</code> takes <code>True</code> for all, or names among <code>minimum</code>, <code>maximum</code>, <code>mean</code>, <code>stddev</code>, <code>p2</code> and <code>p98</code>, each optionally followed by <code>_b&lt;band&gt;</code>, <code>_t&lt;time&gt;</code> or both. Statistics skip only non-finite values. If the level also holds other files or folders, <code>files</code> lists its <code>.rumi</code> declarations. Other rows have null Rumi fields. It reads local files at <code>run()</code> and needs <code>taco-eo[rumi]</code>.</p>
 <pre><code class="language-python">from taco.extensions.sample.rumi import Rumi
 
 contract = taco.Contract(

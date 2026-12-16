@@ -1,24 +1,25 @@
 # Rumi Extension
 
 - **Title:** Rumi
-- **Identifier:** `https://asterisk.coop/taco/spec/extensions/rumi/v1.0.0/schema.json`
+- **Identifier:** `https://asterisk.coop/taco/spec/extensions/rumi/v1.1.0/schema.json`
 - **Namespace:** `rumi`
 - **Scope:** Sample
 - **Maturity:** Pilot
 - **Owner:** Asterisk Labs
 
-[JSON Schema](rumi/v1.0.0/schema.json) · [Example](rumi/examples/COLLECTION.json)
+[JSON Schema](rumi/v1.1.0/schema.json) · [Example](rumi/examples/COLLECTION.json) · [Version 1.0.0](rumi/v1.0.0/schema.json)
 
 This extension stores the canonical header and selected statistics of `.rumi` files, so a reader can access them selectively and filter by their values without parsing the payload first.
 
 ## Level fields
 
-The extension reads one local `.rumi` file per row. It stores `rumi:header` unless
-`header=False`, plus any selected statistics. At least one output MUST be enabled.
+The extension reads one local `.rumi` file per row. With `files`, it reads only
+rows of the listed files. It stores `rumi:header` unless `header=False`, plus
+any selected statistics. At least one output MUST be enabled.
 
 | Field | Type | Nullable | Description |
 | --- | --- | --- | --- |
-| `rumi:header` | `binary` | No | Canonical Rumi header of the file |
+| `rumi:header` | `binary` | No unless `files` is set | Canonical Rumi header of the file |
 | `rumi:<statistic>` | `double` | Yes | One statistic, optionally restricted to a band or time step |
 
 The writer MUST obtain `rumi:header` from `rumi.info(source=asset_path).header`. Producers MUST NOT construct this value themselves.
@@ -68,15 +69,40 @@ The level stores the union of the selected statistic columns. A row contains nul
 }
 ```
 
+### Other files at the level
+
+A level MAY contain other files or folders alongside its Rumi files. In that
+case, `files` lists the Rumi declarations at that level. The extension reads
+only their rows.
+
+```python
+taco.extensions.sample.rumi.Rumi(stats=["mean"], files=["scene/image.rumi"])
+```
+
+With `files`, each Rumi field declares the files it covers. `rumi:header`
+covers every listed file. It is nullable and null only on the other rows.
+
+```json
+"rumi:header": {
+  "type": "binary",
+  "nullable": true,
+  "description": "Canonical external Rumi header",
+  "files": ["scene/image.rumi"]
+}
+```
+
+Without `files`, every row at the level MUST be a `.rumi` file. `rumi:header`
+is not nullable.
+
 ## Collection fields
 
 None.
 
 ## Contract rules
 
-A contract that declares any other field in the `rumi` namespace, declares `rumi:header` with a type other than `binary`, or declares a Rumi statistic with a type other than `double` is invalid. `files` is a non-empty list of distinct structure declarations at the same metadata level.
+A contract that declares any other field in the `rumi` namespace, declares `rumi:header` with a type other than `binary`, or declares a Rumi statistic with a type other than `double` is invalid. `files` is a non-empty list of distinct structure declarations at the same metadata level. `rumi:header` with `files` MUST be nullable.
 
-The writer MUST reject complex values, an asset that lacks a selected band or time step, and a time selection on an Image.
+The writer MUST reject complex values, an asset that lacks a selected band or time step, and a time selection on an Image. Every row it reads MUST have a local `.rumi` asset.
 
 ## File columns
 
@@ -96,4 +122,5 @@ A Rumi variable sequence has a `LIST(BLOB)` column named after its prefix, such 
 taco.Level("samples", rumi=taco.extensions.sample.rumi.Rumi(stats=True))
 ```
 
-`taco.extensions.sample.rumi.Rumi` requires a local `.rumi` asset and the `taco-eo[rumi]` extra.
+`taco.extensions.sample.rumi.Rumi` requires `taco-eo[rumi]` and a local `.rumi`
+asset for each Rumi file.

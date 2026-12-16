@@ -13,7 +13,9 @@ JavaScript reader are documented here. The format follows
 ### Changed
 
 - Annotation 1.1.0 accepts variable sequences as `file`, with boxes per frame.
-- Datasets declaring Values or Annotation 1.0.0 remain valid.
+- Rumi 1.1.0 supports `.rumi` files beside other files at a level with
+  `Rumi(files=[...])`.
+- Datasets declaring Values, Annotation or Rumi 1.0.0 remain valid.
 
 ## 0.18.0 - 2026-12-10
 

@@ -45,7 +45,7 @@ BUILTINS = {
     builtin.name: builtin
     for builtin in (
         Builtin("stac", "1.0.0", ("temporal", "spatial", "stac")),
-        Builtin("rumi", "1.0.0", ("rumi",)),
+        Builtin("rumi", "1.1.0", ("rumi",), ("1.0.0",)),
         Builtin("majortom", "1.0.0", ("majortom",)),
         Builtin("geoenrich", "1.0.0", ("geoenrich",)),
         Builtin("split", "2.0.0", ("split",), ("1.0.0",), ("1.0.0",)),

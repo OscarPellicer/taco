@@ -596,7 +596,7 @@ def restricted_dataset(path: Path, means: dict[str, float | None]) -> Path:
     def restrict(data: dict[str, Any]) -> None:
         level = data["taco:metadata"]["sample"]
         level["rumi:mean"] = {**level.pop("x:mean"), "files": ["a.rumi"]}
-        data["taco:extensions"].append("https://asterisk.coop/taco/spec/extensions/rumi/v1.0.0/schema.json")
+        data["taco:extensions"].append("https://asterisk.coop/taco/spec/extensions/rumi/v1.1.0/schema.json")
 
     patch_collection(path, restrict)
     parquet = path / "METADATA" / "sample.parquet"

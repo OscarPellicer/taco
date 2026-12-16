@@ -450,7 +450,7 @@ Fields have sample or collection scope. One extension MAY define both.
 
 An extension MAY restrict its sample fields to specific levels or require non-null values in every row. MajorTOM and Split fields occur only at the `samples` level and are never null.
 
-File-dependent extensions MUST reject rows without files.
+File-dependent extensions MUST reject rows without files. An extension whose fields declare `files` (Section 5.4) reads only rows of those files.
 
 #### Declaration
 

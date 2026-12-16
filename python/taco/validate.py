@@ -596,20 +596,25 @@ def _check_file_fields(contract: Contract, level: str, table: pa.Table, collecto
     paths = table.column(RELATIVE_PATH).to_pylist()
     for name, files in restricted.items():
         leaves = [leaf for leaf in contract.leaves if leaf.declaration in files]
-        rows = [
-            row
-            for row, valid in enumerate(table.column(name).is_valid().to_pylist())
-            if valid
-            and not (
-                isinstance(paths[row], str)
-                and any(leaf.match_index(paths[row].rsplit("/", 1)[-1]) is not None for leaf in leaves)
-            )
+        inside = [
+            isinstance(path, str) and any(leaf.match_index(path.rsplit("/", 1)[-1]) is not None for leaf in leaves)
+            for path in paths
         ]
+        valid = table.column(name).is_valid().to_pylist()
+        rows = [row for row in range(len(paths)) if valid[row] and not inside[row]]
         if rows:
             collector.error(
                 "schema",
                 f"{level}: column {name!r} has values on {len(rows)} rows outside its files {list(files)} "
                 f"(first row {rows[0]}: {paths[rows[0]]!r})",
+            )
+        # A selected Rumi row needs a header even when the column is nullable.
+        missing = [row for row in range(len(paths)) if inside[row] and not valid[row]] if name == "rumi:header" else []
+        if missing:
+            collector.error(
+                "schema",
+                f"{level}: column {name!r} is null on {len(missing)} rows of its files "
+                f"(first row {missing[0]}: {paths[missing[0]]!r})",
             )
 
 
