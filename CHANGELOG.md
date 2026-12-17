@@ -6,6 +6,8 @@ JavaScript reader are documented here. The format follows
 
 ## Unreleased
 
+## 0.19.0 - 2026-12-16
+
 ### Added
 
 - Values 1.1.0 adds optional `quantity` metadata to each band.
