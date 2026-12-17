@@ -2,51 +2,51 @@
 arch = "aarch64"
 os = "linux"
 libc = "glibc"
-git-tree-sha1 = "017d8d3e1f333acfdc3155f8ff3cc78003595a68"
+git-tree-sha1 = "994e309a879dafe6f65e8f4c36d051966f48bb32"
 lazy = true
 
     [[taco.download]]
-    url = "https://github.com/asterisk-labs/taco/releases/download/libtaco-v0.18.0/libtaco-0.18.0-linux-aarch64.tar.gz"
-    sha256 = "de7331b9c42ab4602d86b97c80e203242a2aaa9ad4dd57040d5cafaad6f46c44"
+    url = "https://github.com/asterisk-labs/taco/releases/download/libtaco-v0.19.0/libtaco-0.19.0-linux-aarch64.tar.gz"
+    sha256 = "7dc070d0d56360ee72a7ea3c2c599ae1a122a60432163b2faeb1f2018db713a6"
 
 [[taco]]
 arch = "x86_64"
 os = "linux"
 libc = "glibc"
-git-tree-sha1 = "8fe43f42270a16d52d26947fa39e380301aa7561"
+git-tree-sha1 = "38ed9ae960490e45bd0422b668084568c88c19d5"
 lazy = true
 
     [[taco.download]]
-    url = "https://github.com/asterisk-labs/taco/releases/download/libtaco-v0.18.0/libtaco-0.18.0-linux-x86_64.tar.gz"
-    sha256 = "455760ab9c91a6571b52059a5c881f9a1970f8ed7e9b6dcda293ea0b7ce993cc"
+    url = "https://github.com/asterisk-labs/taco/releases/download/libtaco-v0.19.0/libtaco-0.19.0-linux-x86_64.tar.gz"
+    sha256 = "7901a16eb7433eb04937d5dc6b9919187baabceb56b2daa11fcfc1e4d4147c85"
 
 [[taco]]
 arch = "aarch64"
 os = "macos"
-git-tree-sha1 = "5400a981d73dcbda6801ec0e5fcf87466051cb3b"
+git-tree-sha1 = "b000fc2571330ab9205caa988a3ce30d14ed5052"
 lazy = true
 
     [[taco.download]]
-    url = "https://github.com/asterisk-labs/taco/releases/download/libtaco-v0.18.0/libtaco-0.18.0-macos-aarch64.tar.gz"
-    sha256 = "8bbfffeb2c13c0ac985e8eb5ebfc119b6a6f78d5a73f89b5b6d07482c661d9d7"
+    url = "https://github.com/asterisk-labs/taco/releases/download/libtaco-v0.19.0/libtaco-0.19.0-macos-aarch64.tar.gz"
+    sha256 = "252ec5637f536c2eeea0b563e7ad1fbb4513af8cef13aaef9768aa08acb6b700"
 
 [[taco]]
 arch = "x86_64"
 os = "macos"
-git-tree-sha1 = "1403a31c69d1bbc6b854075c454b374811654a58"
+git-tree-sha1 = "7cd66f229dc0a89e4d2a28155877a6ed80687624"
 lazy = true
 
     [[taco.download]]
-    url = "https://github.com/asterisk-labs/taco/releases/download/libtaco-v0.18.0/libtaco-0.18.0-macos-x86_64.tar.gz"
-    sha256 = "244b9c272e4de102eb69b33b373fe8b4b729a6f441b90b3fbdce7e5f3d7965b2"
+    url = "https://github.com/asterisk-labs/taco/releases/download/libtaco-v0.19.0/libtaco-0.19.0-macos-x86_64.tar.gz"
+    sha256 = "37260c8591acb08a70ef6b7bd11fc2dd5372445b6d29f618369ac4eea962c50b"
 
 [[taco]]
 arch = "x86_64"
 os = "windows"
-git-tree-sha1 = "c72dbb42e2ae8f4b6d33ff8fd78b216901e900fd"
+git-tree-sha1 = "e221d038e6dcaca91ab3c7fcfdb556249b3a451c"
 lazy = true
 
     [[taco.download]]
-    url = "https://github.com/asterisk-labs/taco/releases/download/libtaco-v0.18.0/libtaco-0.18.0-windows-x86_64.tar.gz"
-    sha256 = "74d79c8b4a24724d5bd7ac878da512247dfa2af21d1785de529dbf0bf425c283"
+    url = "https://github.com/asterisk-labs/taco/releases/download/libtaco-v0.19.0/libtaco-0.19.0-windows-x86_64.tar.gz"
+    sha256 = "86395cfea0cdb1e099b0663e0d52f55014c275bd9e6c2919adbcfcecea993a7e"
 
