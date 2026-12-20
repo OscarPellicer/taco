@@ -11,7 +11,8 @@ import {
   rgbBands,
   supportsMemory64,
   tacoAssetSource,
-} from "./rumi-preview.js?v=3";
+  utmDefinition,
+} from "./rumi-preview.js?v=4";
 import { extendRandomRowIndexes, populationRows, randomRowIndexes } from "./sampling.js?v=3";
 import { DEFAULT_QUERY, normalizeQuery, prepareSql, selectSampleRows } from "./sql.js?v=5";
 import { normalizedDatasetUrl } from "./source.js?v=2";
@@ -2098,10 +2099,9 @@ async function rumiProjection(epsg) {
         6378137 * Math.log(Math.tan(Math.PI / 4 + latitude * Math.PI / 360))],
     };
   }
-  const zone = epsg - (epsg >= 32701 ? 32700 : 32600);
-  if (!((epsg >= 32601 && epsg <= 32660) || (epsg >= 32701 && epsg <= 32760))) return null;
+  const definition = utmDefinition(epsg);
+  if (!definition) return null;
   const proj4 = (await import(PROJ4_URL)).default;
-  const definition = `+proj=utm +zone=${zone}${epsg >= 32701 ? " +south" : ""} +datum=WGS84 +units=m +no_defs`;
   return {
     toLonLat: (point) => proj4(definition, "EPSG:4326", point),
     toSource: (point) => proj4("EPSG:4326", definition, point),

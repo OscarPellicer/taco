@@ -240,6 +240,18 @@ export function affineWindowCorners(transform, window, pixelIsPoint = false) {
   );
 }
 
+// The PROJ string of a UTM zone on WGS84 (EPSG 32601 to 32660 and 32701 to 32760)
+// or on ETRS89 (EPSG 25828 to 25838), or null for any other code.
+export function utmDefinition(epsg) {
+  if (!Number.isInteger(epsg)) return null;
+  if (epsg >= 32601 && epsg <= 32660) return `+proj=utm +zone=${epsg - 32600} +datum=WGS84 +units=m +no_defs`;
+  if (epsg >= 32701 && epsg <= 32760) return `+proj=utm +zone=${epsg - 32700} +south +datum=WGS84 +units=m +no_defs`;
+  if (epsg >= 25828 && epsg <= 25838) {
+    return `+proj=utm +zone=${epsg - 25800} +ellps=GRS80 +towgs84=0,0,0,0,0,0,0 +units=m +no_defs`;
+  }
+  return null;
+}
+
 export function mapCorners(corners) {
   if (!Array.isArray(corners) || corners.length !== 4) return null;
   const limit = 85.051129;

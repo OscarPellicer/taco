@@ -10,7 +10,17 @@ import {
   previewRequest,
   rasterRgba,
   tacoAssetSource,
+  utmDefinition,
 } from "../../docs/playground/rumi-preview.js";
+
+test("names UTM zones on WGS84 and ETRS89 for the map preview", () => {
+  assert.equal(utmDefinition(32632), "+proj=utm +zone=32 +datum=WGS84 +units=m +no_defs");
+  assert.equal(utmDefinition(32719), "+proj=utm +zone=19 +south +datum=WGS84 +units=m +no_defs");
+  assert.equal(utmDefinition(25832), "+proj=utm +zone=32 +ellps=GRS80 +towgs84=0,0,0,0,0,0,0 +units=m +no_defs");
+  for (const epsg of [25827, 25839, 32600, 32661, 32700, 32761, 2056, 32632.5]) {
+    assert.equal(utmDefinition(epsg), null);
+  }
+});
 
 function info(shape, bands = null, dtype = "uint16") {
   return { shape, bands, dtype: { name: dtype } };
