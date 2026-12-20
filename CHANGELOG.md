@@ -10,6 +10,7 @@ JavaScript reader are documented here. The format follows
 
 - The playground places Rumi previews in ETRS89 UTM zones, EPSG 25828 to 25838,
   on the map. It showed them only in the side panel before.
+- The playground zooms in to level 20.
 
 ## 0.19.0 - 2026-12-16
 

@@ -141,7 +141,7 @@ const map = new maplibregl.Map({
   center: [0, 12],
   zoom: 2.25,
   attributionControl: false,
-  maxZoom: 16,
+  maxZoom: 20,
   style: {
     version: 8,
     projection: { type: "globe" },
@@ -162,7 +162,8 @@ const map = new maplibregl.Map({
         type: "raster",
         tiles: ["https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"],
         tileSize: 256,
-        maxzoom: 16,
+        // Level 17 exists everywhere; deeper is a no-data tile in remote areas.
+        maxzoom: 17,
       },
       "satellite-labels": {
         type: "raster",
@@ -2039,7 +2040,7 @@ async function showPreviewOnMap(image, corners, token) {
     const bounds = new maplibregl.LngLatBounds();
     corners.forEach((corner) => bounds.extend(corner));
     const panel = element.metadataPanel.getBoundingClientRect().width;
-    map.fitBounds(bounds, { padding: { top: 60, bottom: 60, left: 60, right: panel + 60 }, maxZoom: 14, duration: 900 });
+    map.fitBounds(bounds, { padding: { top: 60, bottom: 60, left: 60, right: panel + 60 }, maxZoom: 20, duration: 900 });
     return true;
   } catch {
     if (token === state.previewToken) {
