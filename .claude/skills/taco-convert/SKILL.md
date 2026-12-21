@@ -19,8 +19,8 @@ rules for that work and the check that ends it. The `taco` skill documents the A
 that the rules use.
 
 `scripts/convert_example.py` is a complete conversion of a small made-up release,
-with its check. It needs only `taco-eo[writer,rumi]`, `geozl`, `rasterio` and
-`pillow`. Run it once before the first real conversion, and copy its structure.
+with its check. It needs only `taco-eo[writer,rumi]`, `geozl`, `rasterio`, `pyproj` and
+`pillow`, with `rumi-eo` 0.36.0 or later. Run it once before the first real conversion, and copy its structure.
 
 ## Rules
 
@@ -141,8 +141,8 @@ smallest result:
 
 Facts that only the check needs, and that no TACO field holds, go in the `release`
 namespace: the path of each original file (`release:path`), its GeoTIFF tags
-(`release:tags`), the authors' own split name (`release:split`), a projection given
-as text (`release:crs_wkt`), the original encoding of a decoded file
+(`release:tags`), the authors' own split name (`release:split`), the original text of a projection
+written without a code (`release:crs_wkt`), the original encoding of a decoded file
 (`release:encoding`), and any value whose exact printed form is needed to rebuild an
 index file. Other fields of the dataset (cloud cover, a scene name, a quality flag)
 go in a namespace named after what they describe.
@@ -159,7 +159,8 @@ case.
 | A field for a fact about the data | A namespace of your own | Issue or pull request to TACO |
 | A physical quantity in `values` | `quantity="other"`, with the name in the band's description | Issue to TACO |
 | A geometry that `annotation` cannot describe | The annotation file as original bytes | Issue to TACO |
-| A projection without an EPSG code | Stop; do not convert the dataset yet | Issue to Rumi (`asterisk-labs/rumi`) |
+| A projection without an EPSG code | Nothing is missing: Rumi stores its definition (PROJJSON) | Nothing |
+| A projection with a height axis, or a local grid without a datum | Stop; do not convert the dataset yet | Issue to Rumi (`asterisk-labs/rumi`) |
 | A date for the imagery | The `spatial` profile, and 1970-01-01 as the Rumi time | Nothing |
 | An array Rumi cannot hold | The original bytes | Issue to Rumi (`asterisk-labs/rumi`) |
 | A split | Every sample `train`, `Strategy(strategy="none")`, or a split of your own made by the rules in storage.md | Nothing |

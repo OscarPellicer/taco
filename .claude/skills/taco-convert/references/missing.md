@@ -1,7 +1,7 @@
 # When TACO or a catalogue lacks something
 
-A missing piece does not stop a conversion, with one exception (a projection without
-an EPSG code). Convert with what TACO accepts today, and open an issue or a pull
+A missing piece does not stop a conversion, with one exception (a projection that
+Rumi cannot store). Convert with what TACO accepts today, and open an issue or a pull
 request in the project that owns the missing piece. Never edit an installed library
 to get a build through, and never write your own keys into the namespace of a
 built-in extension: the writer and `taco.validate` reject them.
@@ -74,9 +74,11 @@ Open an issue at `asterisk-labs/taco` in each case, with a small example file.
 
 ## Something Rumi cannot store
 
-- **A projection without an EPSG code.** Stop. Reprojecting would change every
-  pixel, and storing a wrong code would misplace the data. Open an issue at `asterisk-labs/rumi`
-  with the WKT text.
+- **A projection with a height axis, or a local grid without a datum.** Rumi stores
+  a geographic or projected grid in two dimensions, by its EPSG code or by its full
+  definition. For anything else, stop: dropping the height axis or inventing a
+  datum would misplace the data. Open an issue at `asterisk-labs/rumi` with the WKT
+  text.
 - **An array with a data type or a number of axes that Rumi refuses.** Store the
   original file as bytes and open an issue at `asterisk-labs/rumi` with the shape and
   the data type.

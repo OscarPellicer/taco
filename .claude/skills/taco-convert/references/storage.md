@@ -135,11 +135,31 @@ undated. Do not estimate a date.
 
 ## Projections
 
-Rumi stores a projection as an EPSG code. A release file that names an EPSG code
-uses it. A file whose projection is written as text (WKT) without a code uses the
-one EPSG code that has the same definition and datum, and `release:crs_wkt` keeps
-the original text for the check. If no EPSG code matches (a custom Albers
-projection, for example), stop and report it; do not reproject.
+Give `rumi.write` the projection of the release file as the file states it
+(`crs=src.crs` with rasterio), with `pyproj` installed. Rumi (0.36.0 or later) then
+stores an EPSG code when the projection is exactly that code, and the full
+definition as PROJJSON otherwise: a custom Albers projection, the MODIS sinusoidal
+grid, a UTM zone whose datum the file does not name. Never reproject, and never
+pass a code that you looked up yourself. `src.crs.to_epsg()` can return a near
+match: for an Albers projection on an unnamed GRS80 datum it returns 10857, which
+is a different datum.
+
+Three things follow from this:
+
+- **The check compares definitions.** `pyproj.CRS.from_user_input(info.crs)` must
+  equal `pyproj.CRS.from_wkt(src.crs.to_wkt())`.
+- **The original text is kept when it has no code.** A code or a PROJJSON document
+  keeps the definition and loses the names the authors wrote. Store the file's WKT
+  in `release:crs_wkt` whenever Rumi did not store a plain code that the file
+  itself names.
+- **The `stac` fields hold a code only.** `proj_code` accepts `AUTHORITY:CODE`
+  (`EPSG:32630`, `ESRI:54009`). For a projection without a code, leave out the three
+  `proj_*` fields and give `geometry`, the footprint in longitude and latitude. The
+  grid itself is in the Rumi file.
+
+Rumi stores a geographic or projected grid in two dimensions. If the file's
+projection adds a height axis (a compound projection) or is a local grid without a
+datum, stop and report it.
 
 A file without georeferencing gets no grid. Do not invent one.
 

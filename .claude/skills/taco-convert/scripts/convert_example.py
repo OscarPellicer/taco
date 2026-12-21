@@ -10,7 +10,7 @@ The release is made up here so that the script runs anywhere:
         README.txt
 
 Run:  python convert_example.py <work directory>
-Needs: taco-eo[writer,rumi], geozl, rasterio, pillow.
+Needs: taco-eo[writer,rumi], rumi-eo>=0.36, geozl, rasterio, pyproj, pillow.
 """
 
 from __future__ import annotations
@@ -24,8 +24,10 @@ from pathlib import Path
 
 import geozl
 import numpy as np
+import pyproj
 import rasterio
 import rumi
+import shapely
 import taco
 from PIL import Image
 from pydantic import BaseModel
@@ -44,6 +46,11 @@ BANDS = ["B2", "B3", "B4", "B8"]
 
 
 # ---------------------------------------------------------------- the release
+# An equal-area projection on a datum that the file does not name: no EPSG code.
+NO_CODE = ("+proj=aea +lat_0=40 +lon_0=-3 +lat_1=37 +lat_2=43 +x_0=500000 +y_0=4400000 "
+           "+ellps=GRS80 +units=m +no_defs")
+
+
 def make_release(root: Path) -> None:
     rng = np.random.default_rng(0)
     for folder in ("images", "masks", "photos"):
@@ -57,7 +64,9 @@ def make_release(root: Path) -> None:
         image[:, :8, :8] = 0                                    # a nodata corner
         mask = (image[3] > image[2]).astype("uint8")
         mask[:8, :8] = 255
-        profile = {"driver": "GTiff", "height": 256, "width": 256, "crs": "EPSG:32630", "transform": transform}
+        # The last scene is on a grid that has no EPSG code.
+        crs = "EPSG:32630" if i < 5 else NO_CODE
+        profile = {"driver": "GTiff", "height": 256, "width": 256, "crs": crs, "transform": transform}
         with rasterio.open(root / "images" / f"{name}.tif", "w", count=4, dtype="uint16",
                            nodata=0, compress="deflate", **profile) as sink:
             sink.write(image)
@@ -91,6 +100,7 @@ class ReleaseFile(BaseModel):
     """What the 1:1 check needs and no TACO field holds, per file."""
     path: str             # path of the file in the release
     tags: str | None      # the GeoTIFF's own tags, as JSON
+    crs_wkt: str | None   # the file's projection as text, when the file names no code
 
 
 def choose_recipe(array: np.ndarray) -> str:
@@ -107,8 +117,11 @@ def write_rumi(path: Path, source: Path, bands: list[str], date: str, recipes: d
     """Store one GeoTIFF as Rumi, losslessly, and return what the release file says."""
     with rasterio.open(source) as src:
         array = src.read()
-        facts = {"crs": src.crs.to_epsg(), "transform": tuple(src.transform)[:6],
-                 "shape": (src.height, src.width), "tags": src.tags()}
+        # The projection goes to Rumi as the file states it. Rumi stores an EPSG code
+        # when the projection is exactly that code, and its definition otherwise.
+        facts = {"crs": src.crs, "transform": tuple(src.transform)[:6],
+                 "shape": (src.height, src.width), "tags": src.tags(),
+                 "bounds": tuple(src.bounds)}
     if path.name not in recipes:                       # chosen once per file kind
         recipes[path.name] = choose_recipe(array)
     frames = rumi.frames(array, "b (row h) (col w) -> row col (b h w)", tile_size=512)
@@ -117,6 +130,20 @@ def write_rumi(path: Path, source: Path, bands: list[str], date: str, recipes: d
         frame.compressed = rumi.geozl.compress(frame.data, graph=graph)
     rumi.write(path, frames, bands=bands, time=[date], crs=facts["crs"], transform=facts["transform"])
     return facts
+
+
+def where(image: dict, date: datetime) -> STAC:
+    """The footprint of a sample. `proj_code` holds a code, so a grid without one
+    gives its outline in longitude and latitude; the grid itself is in the Rumi file."""
+    code = image["crs"].to_authority()
+    same = code and pyproj.CRS.from_user_input(":".join(code)) == pyproj.CRS.from_wkt(image["crs"].to_wkt())
+    if same:
+        return STAC(proj_code=":".join(code), proj_shape=image["shape"],
+                    proj_transform=image["transform"], datetime=date)
+    outline = shapely.segmentize(shapely.box(*image["bounds"]), 500.0)
+    to_lonlat = pyproj.Transformer.from_crs(image["crs"].to_wkt(), "EPSG:4326", always_xy=True)
+    lonlat = shapely.transform(outline, lambda xy: np.column_stack(to_lonlat.transform(xy[:, 0], xy[:, 1])))
+    return STAC(geometry=shapely.to_wkb(lonlat), datetime=date)
 
 
 def convert(release: Path, output: Path, scratch: Path) -> None:
@@ -155,26 +182,27 @@ def convert(release: Path, output: Path, scratch: Path) -> None:
             mask = write_rumi(work / "mask.rumi", release / "masks" / f"{name}.tif",
                               ["class"], row["date"], recipes)
 
-            def facts(path: str, tags: dict | None = None) -> taco.Metadata:
+            def facts(path: str, raster: dict | None = None) -> taco.Metadata:
+                tags = raster and raster["tags"]
+                no_code = raster is not None and raster["crs"].to_authority() is None
                 return taco.Metadata(release=ReleaseFile(
-                    path=path, tags=json.dumps(tags, sort_keys=True) if tags else None))
+                    path=path, tags=json.dumps(tags, sort_keys=True) if tags else None,
+                    crs_wkt=raster["crs"].to_wkt() if no_code else None))
 
             writer.add(taco.Sample(
                 id=name,
                 assets=[
                     taco.Asset(work / "image.rumi", path="image.rumi",
-                               metadata=facts(f"images/{name}.tif", image["tags"])),
+                               metadata=facts(f"images/{name}.tif", image)),
                     taco.Asset(work / "mask.rumi", path="mask.rumi",
-                               metadata=facts(f"masks/{name}.tif", mask["tags"])),
+                               metadata=facts(f"masks/{name}.tif", mask)),
                     # A JPEG is lossy: decoding it and storing the pixels could not give
                     # the file back, so its bytes are stored as they are.
                     taco.Asset(release / "photos" / f"{name}.jpg", path="photo.jpg",
                                metadata=facts(f"photos/{name}.jpg")),
                 ],
                 metadata=taco.Metadata(
-                    stac=STAC(proj_code=f"EPSG:{image['crs']}", proj_shape=image["shape"],
-                              proj_transform=image["transform"],
-                              datetime=datetime.fromisoformat(row["date"]).replace(tzinfo=timezone.utc)),
+                    stac=where(image, datetime.fromisoformat(row["date"]).replace(tzinfo=timezone.utc)),
                     split=Split(split=SPLITS[row["split"]]),
                     scene=Scene(cloud_cover=float(row["cloud_cover"])),
                     release=ReleaseSample(split=row["split"], row=position, cloud_cover=row["cloud_cover"]),
@@ -210,7 +238,9 @@ def check(release: Path, container: Path) -> dict:
             with rasterio.open(original) as src:
                 expected = src.read()
                 assert stored.dtype == expected.dtype and np.array_equal(stored, expected), original
-                assert info.crs == src.crs.to_epsg(), original
+                assert pyproj.CRS.from_user_input(info.crs) == pyproj.CRS.from_wkt(src.crs.to_wkt()), original
+                assert row["release:crs_wkt"] in (None, src.crs.to_wkt()), original
+                assert (row["release:crs_wkt"] is None) == isinstance(info.crs, int), original
                 assert tuple(info.transform) == tuple(src.transform)[:6], original
                 assert json.loads(row["release:tags"] or "{}") == src.tags(), original
                 if src.nodata is not None:

@@ -18,7 +18,7 @@ can be read.
    | --- | --- |
    | Original bytes | `taco.read_bytes(location)` equals the file's bytes |
    | Rumi | Data type, shape and band order are the same, and every value is equal (`np.array_equal(a, b, equal_nan=True)`) |
-   | Rumi with a grid | The EPSG code and the six transform coefficients are equal |
+   | Rumi with a grid | The projection has the same definition as the file's (compared with `pyproj`), and the six transform coefficients are equal |
    | Rumi with dates | Each time equals the release's date for that step |
    | Any raster | The nodata value in `values` or `labels` equals the file's, and the tags in `release:tags` equal the file's tags |
    | Metadata columns | The index or annotation file, rebuilt from the columns, equals the original |
@@ -61,5 +61,5 @@ can be read.
 - A layer that is computed from stored files with a stated formula. The check
   recomputes it and compares.
 
-Data are never skipped. If a file of data cannot be stored yet (a projection without
-an EPSG code, for example), the conversion stops.
+Data are never skipped. If a file of data cannot be stored yet (a projection with a
+height axis, for example), the conversion stops.
