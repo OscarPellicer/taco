@@ -4,7 +4,7 @@ import math
 import time
 from collections.abc import Mapping, Sequence
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from functools import lru_cache
 from importlib.resources import as_file, files
 from typing import Any, ClassVar
@@ -49,9 +49,71 @@ _OCEAN_CODE = 65535
 
 
 @dataclass(frozen=True)
+class _Source:
+    """Where a value comes from, as its producer asks to be credited.
+
+    ``license`` is an SPDX identifier, or ``other`` when the terms at ``url`` have none.
+    """
+
+    product: str
+    provider: str
+    license: str
+    url: str
+    citation: str | None = None
+    doi: str | None = None
+
+    def to_dict(self) -> dict[str, str]:
+        return {name: value for name, value in asdict(self).items() if value is not None}
+
+
+def _openlandmap(product: str, title: str, doi: str, authors: str = "Hengl, T.") -> _Source:
+    return _Source(
+        f"OpenLandMap {product} (v02)",
+        "EnvirometriX Ltd",
+        "CC-BY-SA-4.0",
+        f"https://doi.org/{doi}",
+        f"{authors} (2018). {title} at 6 standard depths (Version v02) [Data set]. Zenodo.",
+        doi,
+    )
+
+
+_ERA5 = _Source(
+    "ERA5 monthly averaged data on single levels",
+    "Copernicus Climate Change Service (C3S), ECMWF",
+    "CC-BY-4.0",
+    "https://cds.climate.copernicus.eu/datasets/reanalysis-era5-single-levels-monthly-means",
+    "Contains modified Copernicus Climate Change Service information.",
+    "10.24381/cds.f17050d7",
+)
+_MAJORTOM_INDEX = _Source(
+    "Major TOM global index",
+    "Major TOM",
+    "CC-BY-4.0",
+    "https://source.coop/major-tom/index",
+    "Francis, A. and Czerkawski, M. (2024). Major TOM: Expandable Datasets for Earth Observation. "
+    "IGARSS 2024, 2935-2940.",
+    "10.1109/IGARSS53475.2024.10640760",
+)
+
+
+def _geoboundaries(level: int) -> _Source:
+    # The admin assets rasterize the Earth Engine copy of CGAZ, with mode pyramids.
+    return _Source(
+        f"geoBoundaries CGAZ ADM{level} (v6.0.0)",
+        "William and Mary geoLab",
+        "CC-BY-4.0",
+        f"https://developers.google.com/earth-engine/datasets/catalog/WM_geoLab_geoBoundaries_600_ADM{level}",
+        "Runfola, D. et al. (2020). geoBoundaries: A global database of political administrative boundaries. "
+        "PLoS ONE 15(4): e0231866.",
+        "10.1371/journal.pone.0231866",
+    )
+
+
+@dataclass(frozen=True)
 class _Product:
     asset: str
     description: str
+    source: _Source
     band: str | None = None
     mosaic: bool = False
     reducer: str = "mean"
@@ -82,6 +144,7 @@ class GeoEnrich(Extension):
     __taco_namespace__: ClassVar[str | None] = "geoenrich"
     __taco_row_local__: ClassVar[bool] = True
     __taco_complete_level__: ClassVar[bool] = True
+    __taco_joined_metadata__: ClassVar[frozenset[str]] = frozenset({"sources"})
 
     variables: tuple[str, ...]
     backend: str
@@ -97,84 +160,147 @@ class GeoEnrich(Extension):
         "elevation": _Product(
             "projects/sat-io/open-datasets/GLO-30",
             "Elevation in metres (Copernicus GLO-30 DEM)",
+            _Source(
+                "Copernicus DEM GLO-30",
+                "European Space Agency, Copernicus",
+                "other",
+                "https://docs.sentinel-hub.com/api/latest/static/files/data/dem/resources/license/License-COPDEM-30.pdf",
+                "(c) DLR e.V. 2010-2014 and (c) Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS "
+                "by the European Union and ESA; all rights reserved.",
+            ),
             mosaic=True,
         ),
         "cisi": _Product(
             "projects/sat-io/open-datasets/CISI/global_CISI",
             "Critical Infrastructure Spatial Index, 0 to 1 (Nirandjan et al. 2022)",
+            _Source(
+                "Critical Infrastructure Spatial Index (v1.0.0)",
+                "Nirandjan, Koks, Ward and Aerts",
+                "CC-BY-4.0",
+                "https://doi.org/10.5281/zenodo.4957647",
+                "Nirandjan, S., Koks, E.E., Ward, P.J. et al. A spatially-explicit harmonized global dataset of "
+                "critical infrastructure. Sci Data 9, 150 (2022). https://doi.org/10.1038/s41597-022-01218-4",
+                "10.5281/zenodo.4957647",
+            ),
         ),
         # ERA5 monthly climatologies for 1979-01 to 2020-06, precomputed once and stored in metres and kelvin.
         "precipitation": _Product(
             "projects/ee-csaybar-real/assets/precipitation",
             "Mean annual precipitation in mm per year (ERA5, 1979 to 2020)",
+            _ERA5,
             scale=1000.0,
         ),
         "temperature": _Product(
             "projects/ee-csaybar-real/assets/temperature",
             "Mean annual 2 m air temperature in degrees Celsius (ERA5, 1979 to 2020)",
+            _ERA5,
             offset=-273.15,
         ),
         # OpenLandMap stores scaled integers; the factors are gee:scale in the catalog.
         "soil_clay": _Product(
             "OpenLandMap/SOL/SOL_CLAY-WFRACTION_USDA-3A1A1A_M/v02",
             "Clay content at 0 cm depth in percent by weight (OpenLandMap)",
+            _openlandmap("clay content", "Clay content in % (kg / kg)", "10.5281/zenodo.1476854"),
             band="b0",
         ),
         "soil_sand": _Product(
             "OpenLandMap/SOL/SOL_SAND-WFRACTION_USDA-3A1A1A_M/v02",
             "Sand content at 0 cm depth in percent by weight (OpenLandMap)",
+            _openlandmap("sand content", "Sand content in % (kg / kg)", "10.5281/zenodo.1476851"),
             band="b0",
         ),
         "soil_carbon": _Product(
             "OpenLandMap/SOL/SOL_ORGANIC-CARBON_USDA-6A1C_M/v02",
             "Soil organic carbon at 0 cm depth in g/kg (OpenLandMap)",
+            _openlandmap(
+                "soil organic carbon content",
+                "Soil organic carbon content in x 5 g / kg",
+                "10.5281/zenodo.1475457",
+                authors="Hengl, T. and Wheeler, I.",
+            ),
             band="b0",
             scale=5.0,
         ),
         "soil_bulk_density": _Product(
             "OpenLandMap/SOL/SOL_BULKDENS-FINEEARTH_USDA-4A1H_M/v02",
             "Fine earth bulk density at 0 cm depth in kg/m3 (OpenLandMap)",
+            _openlandmap(
+                "soil bulk density", "Soil bulk density (fine earth) 10 x kg / m-cubic", "10.5281/zenodo.1475970"
+            ),
             band="b0",
             scale=10.0,
         ),
         "soil_ph": _Product(
             "OpenLandMap/SOL/SOL_PH-H2O_USDA-4C1A2A_M/v02",
             "Soil pH in water at 0 cm depth (OpenLandMap)",
+            _openlandmap("soil pH in H2O", "Soil pH in H2O", "10.5281/zenodo.1475459"),
             band="b0",
             scale=0.1,
         ),
         "gdp": _Product(
             "projects/sat-io/open-datasets/GRIDDED_HDI_GDP/total_gdp_perCapita_1990_2022_5arcmin",
             "Total GDP for 2022 in 2017 international dollars, PPP (Kummu et al. 2025)",
+            _Source(
+                "Gridded global GDP per capita PPP, 1990 to 2022 (v3)",
+                "Kummu, Kosonen and Masoumzadeh Sayyar",
+                "CC-BY-4.0",
+                "https://doi.org/10.5281/zenodo.16741980",
+                "Kummu, M., Kosonen, M. & Masoumzadeh Sayyar, S. Downscaled gridded global dataset for gross domestic "
+                "product (GDP) per capita PPP over 1990-2022. Sci Data 12, 178 (2025). "
+                "https://doi.org/10.1038/s41597-025-04487-x",
+                "10.5281/zenodo.16741980",
+            ),
             band="PPP_2022",
         ),
         "human_modification": _Product(
             "projects/sat-io/open-datasets/GHM/HM_1990_2020_OVERALL_300M/HMv20240801_2020c_AA_300",
             "Human modification index for 2020, 0 to 1 (GHM v3, Theobald et al. 2025)",
+            _Source(
+                "Global Human Modification v3, 1990 to 2020",
+                "Theobald, Oakleaf, Moncrieff, Voigt, Kiesecker and Kennedy",
+                "CC-BY-4.0",
+                "https://doi.org/10.5281/zenodo.14449495",
+                "Theobald, D.M., Oakleaf, J.R., Moncrieff, G., Voigt, M., Kiesecker, J. & Kennedy, C.M. (2025). "
+                "Global extent and change in human modification of terrestrial ecosystems from 1990 to 2022. "
+                "Scientific Data 12, 489. https://doi.org/10.1038/s41597-025-04892-2",
+                "10.5281/zenodo.14449495",
+            ),
             band="constant",
         ),
         # GPW masks water and Antarctica. Nobody lives there, so masked pixels become 0 rather than null.
         "population": _Product(
             "CIESIN/GPWv411/GPW_Population_Density/gpw_v4_population_density_rev11_2020_30_sec",
             "Population density in people per km2, 0 over water and Antarctica (GPW v4.11, 2020)",
+            _Source(
+                "Gridded Population of the World v4.11, population density",
+                "NASA SEDAC, CIESIN, Columbia University",
+                "CC-BY-4.0",
+                "https://doi.org/10.7927/H49C6VHW",
+                "CIESIN - Columbia University. 2018. Gridded Population of the World, Version 4 (GPWv4): "
+                "Population Density, Revision 11. Palisades, NY: NASA SEDAC.",
+                "10.7927/H49C6VHW",
+            ),
             band="population_density",
             fill=0.0,
         ),
         "admin_countries": _Product(
             "projects/ee-csaybar-real/assets/admin0",
             "Country name at the centroid, or Ocean/Sea/Lakes",
+            _geoboundaries(0),
             reducer="mode",
             fill=_OCEAN_CODE,
         ),
         "admin_states": _Product(
             "projects/ee-csaybar-real/assets/admin1",
             "State or province name at the centroid",
+            _geoboundaries(1),
             reducer="mode",
             fill=_OCEAN_CODE,
         ),
         "admin_districts": _Product(
             "projects/ee-csaybar-real/assets/admin2",
             "District or county name at the centroid",
+            _geoboundaries(2),
             reducer="mode",
             fill=_OCEAN_CODE,
         ),
@@ -258,9 +384,17 @@ class GeoEnrich(Extension):
         return configuration
 
     def collection_metadata(self) -> Mapping[str, Any]:
+        # Sources credit each product. They never enter `licenses`, which licenses the dataset itself.
+        metadata: dict[str, Any] = {
+            "backend": self.backend,
+            "sources": {name: self._PRODUCTS[name].source.to_dict() for name in self.variables},
+        }
         if self.backend == "majortom-index":
-            return {"backend": self.backend, "index_url": self.index_url}
-        return {"backend": self.backend}
+            metadata["index_url"] = self.index_url
+            # Only the public index is known; another index may hold anything.
+            if self.index_url == self._MAJORTOM_INDEX_URL:
+                metadata["index_source"] = _MAJORTOM_INDEX.to_dict()
+        return metadata
 
     def run(self, context: ExtensionContext) -> Mapping[str, Sequence[Any]]:
         return self.compute({name: context.columns[name] for name in self.requires})

@@ -1,13 +1,15 @@
 # GeoEnrich Extension
 
 - **Title:** GeoEnrich
-- **Identifier:** `https://asterisk.coop/taco/spec/extensions/geoenrich/v1.0.0/schema.json`
+- **Identifier:** `https://asterisk.coop/taco/spec/extensions/geoenrich/v1.1.0/schema.json`
 - **Namespace:** `geoenrich`
 - **Scope:** Sample
 - **Maturity:** Pilot
 - **Owner:** Asterisk Labs
 
-[JSON Schema](geoenrich/v1.0.0/schema.json) · [Example](geoenrich/examples/COLLECTION.json)
+[JSON Schema](geoenrich/v1.1.0/schema.json) · [Example](geoenrich/examples/COLLECTION.json)
+
+Version 1.0.0 remains valid: [JSON Schema](geoenrich/v1.0.0/schema.json). It has no `geoenrich:sources` or `geoenrich:index_source`.
 
 This extension adds environmental, socioeconomic, and administrative variables to samples.
 
@@ -44,12 +46,18 @@ Each selected variable is one column. By default every variable is selected.
 
 ## Collection fields
 
-The writer stores the backend that produced the values. With the `majortom-index` backend it also stores the index they were joined from.
+The writer stores the backend that produced the values and where each value comes from. With the `majortom-index` backend it also stores the index they were joined from.
 
 | Field | Type | Description |
 | --- | --- | --- |
 | `geoenrich:backend` | string | `majortom-index` or `earthengine` |
+| `geoenrich:sources` | object | One source for each stored variable, keyed by its name |
 | `geoenrich:index_url` | string | The index the values were joined from, only with `majortom-index` |
+| `geoenrich:index_source` | object | The source of the public MajorTOM index, present exactly when `index_url` names it |
+
+A source has `product`, `provider`, `license`, `url` and `citation`, and optionally `doi`. `license` is an SPDX identifier, or `other` when the terms at `url` have none. The keys of `geoenrich:sources` MUST be exactly the stored variables.
+
+Sources credit the products the values come from. They are not the dataset's licence, and the writer never adds them to `licenses`. A dataset that publishes these values should credit each source as its licence asks; OpenLandMap soil layers are CC BY-SA 4.0.
 
 ## Writer
 

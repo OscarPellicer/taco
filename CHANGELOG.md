@@ -6,6 +6,14 @@ JavaScript reader are documented here. The format follows
 
 ## Unreleased
 
+### Added
+
+- GeoEnrich 1.1.0 records the source and licence of each variable in `geoenrich:sources`.
+
+### Changed
+
+- Datasets declaring GeoEnrich 1.0.0 remain valid, and appending to them adds the sources.
+
 ### Fixed
 
 - The playground places Rumi previews in ETRS89 UTM zones, EPSG 25828 to 25838,

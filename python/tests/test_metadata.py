@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import copy
+import json
 import struct
 import sys
 from collections.abc import Mapping, Sequence
@@ -431,14 +432,144 @@ def test_geoenrich_configuration() -> None:
         "code": "majortom:code",
         "index_url": "https://data.source.coop/major-tom/index/global.parquet",
     }
-    assert default.collection_metadata() == {
-        "backend": "majortom-index",
-        "index_url": "https://data.source.coop/major-tom/index/global.parquet",
-    }
+    metadata = default.collection_metadata()
+    assert metadata["backend"] == "majortom-index"
+    assert metadata["index_url"] == "https://data.source.coop/major-tom/index/global.parquet"
+    assert list(metadata["sources"]) == ["elevation"]
+    assert metadata["index_source"]["license"] == "CC-BY-4.0"
 
     earthengine = taco.extensions.sample.geoenrich.GeoEnrich(["elevation"], backend="earthengine")
     assert earthengine.requires == ("stac:centroid",)
-    assert earthengine.collection_metadata() == {"backend": "earthengine"}
+    assert set(earthengine.collection_metadata()) == {"backend", "sources"}
+
+
+GeoEnrich = taco.extensions.sample.geoenrich.GeoEnrich
+
+
+def test_geoenrich_sources_credit_only_the_chosen_variables() -> None:
+    sources = GeoEnrich(["soil_ph", "elevation"]).collection_metadata()["sources"]
+    assert list(sources) == ["soil_ph", "elevation"]
+    assert sources["soil_ph"]["license"] == "CC-BY-SA-4.0"
+    assert sources["soil_ph"]["doi"] == "10.5281/zenodo.1475459"
+    # Copernicus DEM has its own licence, with no SPDX identifier.
+    assert sources["elevation"]["license"] == "other"
+    assert "doi" not in sources["elevation"]
+
+
+def test_geoenrich_without_admin_variables_credits_no_boundaries() -> None:
+    boundaries = GeoEnrich(["admin_countries"]).collection_metadata()["sources"]["admin_countries"]
+    sources = GeoEnrich(["elevation", "population"]).collection_metadata()["sources"]
+    assert boundaries not in sources.values()
+
+
+def test_geoenrich_earthengine_records_sources_but_no_index() -> None:
+    metadata = GeoEnrich(["population"], backend="earthengine").collection_metadata()
+    assert set(metadata) == {"backend", "sources"}
+    assert metadata["sources"]["population"]["doi"] == "10.7927/H49C6VHW"
+
+
+def test_geoenrich_credits_only_the_public_index(tmp_path: Path) -> None:
+    public = GeoEnrich(["elevation"]).collection_metadata()
+    assert public["index_source"]["doi"] == "10.1109/IGARSS53475.2024.10640760"
+    private = GeoEnrich(["elevation"], index_url=str(tmp_path / "global.parquet")).collection_metadata()
+    assert "index_source" not in private
+
+
+def test_geoenrich_on_two_levels_joins_their_sources() -> None:
+    contract = taco.Contract(
+        structure=["folder/data.bin"],
+        metadata=[
+            taco.Level(
+                "samples",
+                stac=taco.extensions.sample.stac.STAC,
+                geoenrich=GeoEnrich(["elevation"], backend="earthengine"),
+            ),
+            taco.Level(
+                "sample",
+                stac=taco.extensions.sample.stac.STAC,
+                geoenrich=GeoEnrich(["population", "elevation"], backend="earthengine"),
+            ),
+        ],
+    )
+    assert list(contract.extension_metadata()["geoenrich:sources"]) == ["elevation", "population"]
+
+
+def test_geoenrich_every_variable_has_a_complete_source() -> None:
+    for name, source in GeoEnrich().collection_metadata()["sources"].items():
+        assert {"product", "provider", "license", "url"} <= set(source), name
+        assert all(isinstance(value, str) and value for value in source.values()), name
+
+
+def write_geoenrich(tmp_path: Path, name: str, variables: list[str], *ids: str) -> Path:
+    grid = {"proj_code": "EPSG:4326", "proj_shape": (4, 4), "proj_transform": (0.25, 0, -75.5, 0, -0.25, -11.5)}
+    stac = taco.extensions.sample.stac.STAC(**grid, datetime=datetime(2024, 1, 1, tzinfo=UTC))
+    majortom = taco.extensions.sample.majortom.MajorTOM(dist_km=10)
+    index = tmp_path / "global.parquet"
+    if not index.exists():
+        code = majortom.compute({"stac:centroid": [(-75.0, -12.0)]})["code"][0]
+        pq.write_table(pa.table({"id": [code], "geoenrich:elevation": [3200.5], "geoenrich:soil_ph": [6.5]}), index)
+    level = taco.Level(
+        "samples",
+        stac=taco.extensions.sample.stac.STAC,
+        majortom=majortom,
+        geoenrich=GeoEnrich(variables, index_url=str(index)),
+    )
+    collection = taco.Collection(
+        contract=taco.Contract(structure=["a.bin"], metadata=[level]),
+        id="geoenrich-sources",
+        description="GeoEnrich sources",
+        licenses=["CC-BY-4.0"],
+        providers=[{"name": "Asterisk Labs"}],
+    )
+    output = tmp_path / name
+    with taco.open_writer(collection, output, append=output.exists()) as writer:
+        writer.extend(taco.Sample(id=id_, assets=b"x", metadata=taco.Metadata(stac=stac)) for id_ in ids)
+        writer.run()
+    return output
+
+
+def test_geoenrich_sources_stay_out_of_the_dataset_licenses(tmp_path: Path) -> None:
+    output = write_geoenrich(tmp_path, "dataset.zip", ["elevation", "soil_ph"], "a")
+    dataset = taco.open_dataset(output)
+    # OpenLandMap is CC-BY-SA-4.0; that must not put ShareAlike on the whole dataset.
+    assert dataset.collection.licenses == ("CC-BY-4.0",)
+    assert list(dataset.collection.to_dict()["geoenrich:sources"]) == ["elevation", "soil_ph"]
+    assert taco.validate(output).ok
+
+
+@pytest.mark.parametrize(
+    ("change", "message"),
+    [
+        (lambda sources: sources.pop("soil_ph"), "does not credit ['soil_ph']"),
+        (lambda sources: sources.update(gdp=sources["elevation"]), "no level stores ['gdp']"),
+    ],
+    ids=["missing", "extra"],
+)
+def test_validate_reports_sources_that_miss_the_stored_variables(tmp_path: Path, change, message: str) -> None:
+    output = write_geoenrich(tmp_path, "dataset", ["elevation", "soil_ph"], "a")
+    path = output / "COLLECTION.json"
+    document = json.loads(path.read_text())
+    change(document["geoenrich:sources"])
+    path.write_text(json.dumps(document))
+    assert any(message in issue.message for issue in taco.validate(output).errors)
+
+
+def test_append_adds_sources_to_a_geoenrich_1_0_0_dataset(tmp_path: Path) -> None:
+    output = write_geoenrich(tmp_path, "dataset", ["elevation"], "a")
+    path = output / "COLLECTION.json"
+    document = json.loads(path.read_text())
+    del document["geoenrich:sources"]
+    document["taco:extensions"] = [
+        url.replace("geoenrich/v1.1.0", "geoenrich/v1.0.0") for url in document["taco:extensions"]
+    ]
+    path.write_text(json.dumps(document))
+    assert taco.validate(output).ok
+
+    write_geoenrich(tmp_path, "dataset", ["elevation"], "b")
+    document = json.loads(path.read_text())
+    assert list(document["geoenrich:sources"]) == ["elevation"]
+    assert any("geoenrich/v1.1.0" in url for url in document["taco:extensions"])
+    assert taco.validate(output).ok
 
 
 def test_geoenrich_reads_majortom_index_in_input_order(tmp_path) -> None:

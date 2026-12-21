@@ -71,6 +71,8 @@ class Extension(ABC):
     # True when each output row depends only on its input row, which skips the
     # writer's check that runs the first row again on its own.
     __taco_row_local__: ClassVar[bool] = False
+    # Collection metadata objects that instances on several levels join key by key; others must be equal.
+    __taco_joined_metadata__: ClassVar[frozenset[str]] = frozenset()
 
     @property
     def input_model(self) -> type[BaseModel] | None:

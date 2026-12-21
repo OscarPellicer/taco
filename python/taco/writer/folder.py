@@ -17,6 +17,7 @@ import pyarrow.parquet as pq
 from ..container.publish import exchange, publish_file, publish_many
 from ..contract.collection import Collection
 from ..contract.contract import SAMPLE_ID, SAMPLES_LEVEL
+from ..contract.extension_registry import SUPPORTED_OWNERS
 from ..contract.naming import COLLECTION_FILENAME, DATA_DIR, METADATA_DIR, level_to_filename
 from ..errors import WriterError
 from .base import BuildResult, Writer
@@ -40,6 +41,12 @@ def _looks_like_taco_folder(path: Path) -> bool:
 
 def _interprets_values(name: str) -> bool:
     return name.startswith("labels:") or name in {"instrument:files", "values:files"}
+
+
+def _added_by_upgrade(name: str, declared: set[str]) -> bool:
+    # A dataset that declares an older version of a built-in lacks the fields its current version adds.
+    identifiers = SUPPORTED_OWNERS.get(name.partition(":")[0], ())
+    return bool(identifiers) and identifiers[0] not in declared and not declared.isdisjoint(identifiers[1:])
 
 
 def _is_sample_directory(name: str) -> bool:
@@ -306,8 +313,13 @@ class FolderWriter(Writer):
         if existing.contract != self.contract:
             raise WriterError("the existing dataset was built with a different contract")
         existing_collection = existing.collection.to_dict()
+        declared = set(existing_collection["taco:extensions"])
+        # Append writes the fields a newer built-in version adds; any other missing field is a change.
         incompatible = [
-            name for name, value in self.contract.extension_metadata().items() if existing_collection.get(name) != value
+            name
+            for name, value in self.contract.extension_metadata().items()
+            if existing_collection.get(name) != value
+            and not (name not in existing_collection and _added_by_upgrade(name, declared))
         ]
         # These groups give stored codes and bands their meaning, so they must not change or disappear.
         new_collection = self.collection.to_dict()

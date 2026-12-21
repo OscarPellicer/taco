@@ -72,13 +72,14 @@
       <h1>GeoEnrich Extension</h1>
 <ul class="list">
 <li><strong>Title:</strong> GeoEnrich</li>
-<li><strong>Identifier:</strong> <code>https://asterisk.coop/taco/spec/extensions/geoenrich/v1.0.0/schema.json</code></li>
+<li><strong>Identifier:</strong> <code>https://asterisk.coop/taco/spec/extensions/geoenrich/v1.1.0/schema.json</code></li>
 <li><strong>Namespace:</strong> <code>geoenrich</code></li>
 <li><strong>Scope:</strong> Sample</li>
 <li><strong>Maturity:</strong> Pilot</li>
 <li><strong>Owner:</strong> Asterisk Labs</li>
 </ul>
-<p><a href="geoenrich/v1.0.0/schema.json">JSON Schema</a> · <a href="geoenrich/examples/COLLECTION.json">Example</a></p>
+<p><a href="geoenrich/v1.1.0/schema.json">JSON Schema</a> · <a href="geoenrich/examples/COLLECTION.json">Example</a></p>
+<p>Version 1.0.0 remains valid: <a href="geoenrich/v1.0.0/schema.json">JSON Schema</a>. It has no <code>geoenrich:sources</code> or <code>geoenrich:index_source</code>.</p>
 <p>This extension adds environmental, socioeconomic, and administrative variables to samples.</p>
 <h2 class="part" id="backends">Backends</h2>
 <table class="spec">
@@ -208,7 +209,7 @@
 </tbody>
 </table>
 <h2 class="part" id="collection-fields">Collection fields</h2>
-<p>The writer stores the backend that produced the values. With the <code>majortom-index</code> backend it also stores the index they were joined from.</p>
+<p>The writer stores the backend that produced the values and where each value comes from. With the <code>majortom-index</code> backend it also stores the index they were joined from.</p>
 <table class="spec">
 <thead>
 <tr>
@@ -224,12 +225,24 @@
 <td><code>majortom-index</code> or <code>earthengine</code></td>
 </tr>
 <tr>
+<td><code>geoenrich:sources</code></td>
+<td>object</td>
+<td>One source for each stored variable, keyed by its name</td>
+</tr>
+<tr>
 <td><code>geoenrich:index_url</code></td>
 <td>string</td>
 <td>The index the values were joined from, only with <code>majortom-index</code></td>
 </tr>
+<tr>
+<td><code>geoenrich:index_source</code></td>
+<td>object</td>
+<td>The source of the public MajorTOM index, present exactly when <code>index_url</code> names it</td>
+</tr>
 </tbody>
 </table>
+<p>A source has <code>product</code>, <code>provider</code>, <code>license</code>, <code>url</code> and <code>citation</code>, and optionally <code>doi</code>. <code>license</code> is an SPDX identifier, or <code>other</code> when the terms at <code>url</code> have none. The keys of <code>geoenrich:sources</code> MUST be exactly the stored variables.</p>
+<p>Sources credit the products the values come from. They are not the dataset's licence, and the writer never adds them to <code>licenses</code>. A dataset that publishes these values should credit each source as its licence asks; OpenLandMap soil layers are CC BY-SA 4.0.</p>
 <h2 class="part" id="writer">Writer</h2>
 <pre><code class="language-python">taco.Level(
     &quot;samples&quot;,

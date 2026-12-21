@@ -417,7 +417,11 @@ class Contract:
                     validate_qualified_field(f"{group.namespace}:{name}")
                     qualified = f"{group.namespace}:{name}"
                     if qualified in result and result[qualified] != value:
-                        raise ContractError(f"extensions declare conflicting collection metadata {qualified!r}")
+                        previous = result[qualified]
+                        joined = name in type(group.extension).__taco_joined_metadata__
+                        if not joined or any(previous.get(key, item) != item for key, item in value.items()):
+                            raise ContractError(f"extensions declare conflicting collection metadata {qualified!r}")
+                        value = {**previous, **value}
                     result[qualified] = value
         return result
 

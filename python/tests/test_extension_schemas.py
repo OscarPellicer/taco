@@ -255,6 +255,25 @@ INVALID: dict[str, tuple[str, Callable[[dict[str, Any]], Any]]] = {
     "unknown backend": ("geoenrich", lambda d: d.update({"geoenrich:backend": "gee"})),
     "earthengine with index": ("geoenrich", lambda d: d.update({"geoenrich:backend": "earthengine"})),
     "index without majortom": ("geoenrich", without_extension("majortom")),
+    "geoenrich without sources": ("geoenrich", lambda d: d.pop("geoenrich:sources")),
+    "source without license": ("geoenrich", lambda d: d["geoenrich:sources"]["elevation"].pop("license")),
+    "source without citation": ("geoenrich", lambda d: d["geoenrich:sources"]["elevation"].pop("citation")),
+    "license that is not an spdx id": (
+        "geoenrich",
+        lambda d: d["geoenrich:sources"]["population"].update(license="CC BY 4.0"),
+    ),
+    "source url that is not a link": ("geoenrich", lambda d: d["geoenrich:sources"]["population"].update(url="GPW")),
+    "public index without its source": ("geoenrich", lambda d: d.pop("geoenrich:index_source")),
+    "private index with the public source": (
+        "geoenrich",
+        lambda d: d.update({"geoenrich:index_url": "s3://bucket/index.parquet"}),
+    ),
+    "source of unknown variable": ("geoenrich", lambda d: d["geoenrich:sources"].update(ndvi={})),
+    "malformed doi": ("geoenrich", lambda d: d["geoenrich:sources"]["population"].update(doi="H49C6VHW")),
+    "earthengine with index source": (
+        "geoenrich",
+        lambda d: (d.update({"geoenrich:backend": "earthengine"}), d.pop("geoenrich:index_url")),
+    ),
     # Split
     "split not listed": ("split", without_extension("split")),
     "split strategy outside the list": ("split", lambda d: d.update({"split:strategy": "geographic"})),
@@ -538,6 +557,15 @@ def test_only_values_1_1_0_knows_quantity() -> None:
     for bands in doc["values:files"].values():
         for band in bands:
             band.pop("quantity", None)
+    assert errors(doc) == []
+
+
+def test_only_geoenrich_1_1_0_knows_sources() -> None:
+    doc = copy.deepcopy(example("geoenrich"))
+    doc["taco:extensions"] = [url.replace("geoenrich/v1.1.0", "geoenrich/v1.0.0") for url in doc["taco:extensions"]]
+    assert errors(doc)
+    doc.pop("geoenrich:sources")
+    doc.pop("geoenrich:index_source")
     assert errors(doc) == []
 
 

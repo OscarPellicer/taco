@@ -1,0 +1,530 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://asterisk.coop/taco/spec/extensions/geoenrich/v1.1.0/schema.json",
+  "title": "GeoEnrich",
+  "description": "Environmental, socioeconomic and administrative variables of each sample.",
+  "type": "object",
+  "required": [
+    "taco:extensions",
+    "taco:metadata",
+    "geoenrich:backend",
+    "geoenrich:sources"
+  ],
+  "properties": {
+    "taco:extensions": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "allOf": [
+        {
+          "contains": {
+            "const": "https://asterisk.coop/taco/spec/extensions/geoenrich/v1.1.0/schema.json"
+          }
+        }
+      ]
+    },
+    "taco:metadata": {
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/$defs/level"
+      }
+    },
+    "geoenrich:backend": {
+      "enum": [
+        "majortom-index",
+        "earthengine"
+      ]
+    },
+    "geoenrich:index_url": {
+      "type": "string",
+      "minLength": 1
+    },
+    "geoenrich:sources": {
+      "description": "Where each variable comes from, keyed by variable name",
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": {
+        "enum": [
+          "admin_countries",
+          "admin_districts",
+          "admin_states",
+          "cisi",
+          "elevation",
+          "gdp",
+          "human_modification",
+          "population",
+          "precipitation",
+          "soil_bulk_density",
+          "soil_carbon",
+          "soil_clay",
+          "soil_ph",
+          "soil_sand",
+          "temperature"
+        ]
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/source"
+      }
+    },
+    "geoenrich:index_source": {
+      "description": "Where the MajorTOM index comes from, only for the public index",
+      "$ref": "#/$defs/source"
+    }
+  },
+  "propertyNames": {
+    "anyOf": [
+      {
+        "not": {
+          "pattern": "^(geoenrich):"
+        }
+      },
+      {
+        "enum": [
+          "geoenrich:backend",
+          "geoenrich:index_source",
+          "geoenrich:index_url",
+          "geoenrich:sources"
+        ]
+      }
+    ]
+  },
+  "$defs": {
+    "level": {
+      "type": "object",
+      "propertyNames": {
+        "anyOf": [
+          {
+            "not": {
+              "pattern": "^(geoenrich):"
+            }
+          },
+          {
+            "enum": [
+              "geoenrich:admin_countries",
+              "geoenrich:admin_districts",
+              "geoenrich:admin_states",
+              "geoenrich:cisi",
+              "geoenrich:elevation",
+              "geoenrich:gdp",
+              "geoenrich:human_modification",
+              "geoenrich:population",
+              "geoenrich:precipitation",
+              "geoenrich:soil_bulk_density",
+              "geoenrich:soil_carbon",
+              "geoenrich:soil_clay",
+              "geoenrich:soil_ph",
+              "geoenrich:soil_sand",
+              "geoenrich:temperature"
+            ]
+          }
+        ]
+      },
+      "properties": {
+        "geoenrich:elevation": {
+          "type": "object",
+          "required": [
+            "type",
+            "nullable",
+            "description"
+          ],
+          "properties": {
+            "type": {
+              "const": "float"
+            },
+            "nullable": {
+              "const": true
+            },
+            "description": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        "geoenrich:cisi": {
+          "type": "object",
+          "required": [
+            "type",
+            "nullable",
+            "description"
+          ],
+          "properties": {
+            "type": {
+              "const": "float"
+            },
+            "nullable": {
+              "const": true
+            },
+            "description": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        "geoenrich:precipitation": {
+          "type": "object",
+          "required": [
+            "type",
+            "nullable",
+            "description"
+          ],
+          "properties": {
+            "type": {
+              "const": "float"
+            },
+            "nullable": {
+              "const": true
+            },
+            "description": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        "geoenrich:temperature": {
+          "type": "object",
+          "required": [
+            "type",
+            "nullable",
+            "description"
+          ],
+          "properties": {
+            "type": {
+              "const": "float"
+            },
+            "nullable": {
+              "const": true
+            },
+            "description": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        "geoenrich:soil_clay": {
+          "type": "object",
+          "required": [
+            "type",
+            "nullable",
+            "description"
+          ],
+          "properties": {
+            "type": {
+              "const": "float"
+            },
+            "nullable": {
+              "const": true
+            },
+            "description": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        "geoenrich:soil_sand": {
+          "type": "object",
+          "required": [
+            "type",
+            "nullable",
+            "description"
+          ],
+          "properties": {
+            "type": {
+              "const": "float"
+            },
+            "nullable": {
+              "const": true
+            },
+            "description": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        "geoenrich:soil_carbon": {
+          "type": "object",
+          "required": [
+            "type",
+            "nullable",
+            "description"
+          ],
+          "properties": {
+            "type": {
+              "const": "float"
+            },
+            "nullable": {
+              "const": true
+            },
+            "description": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        "geoenrich:soil_bulk_density": {
+          "type": "object",
+          "required": [
+            "type",
+            "nullable",
+            "description"
+          ],
+          "properties": {
+            "type": {
+              "const": "float"
+            },
+            "nullable": {
+              "const": true
+            },
+            "description": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        "geoenrich:soil_ph": {
+          "type": "object",
+          "required": [
+            "type",
+            "nullable",
+            "description"
+          ],
+          "properties": {
+            "type": {
+              "const": "float"
+            },
+            "nullable": {
+              "const": true
+            },
+            "description": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        "geoenrich:gdp": {
+          "type": "object",
+          "required": [
+            "type",
+            "nullable",
+            "description"
+          ],
+          "properties": {
+            "type": {
+              "const": "float"
+            },
+            "nullable": {
+              "const": true
+            },
+            "description": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        "geoenrich:human_modification": {
+          "type": "object",
+          "required": [
+            "type",
+            "nullable",
+            "description"
+          ],
+          "properties": {
+            "type": {
+              "const": "float"
+            },
+            "nullable": {
+              "const": true
+            },
+            "description": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        "geoenrich:population": {
+          "type": "object",
+          "required": [
+            "type",
+            "nullable",
+            "description"
+          ],
+          "properties": {
+            "type": {
+              "const": "float"
+            },
+            "nullable": {
+              "const": true
+            },
+            "description": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        "geoenrich:admin_countries": {
+          "type": "object",
+          "required": [
+            "type",
+            "nullable",
+            "description"
+          ],
+          "properties": {
+            "type": {
+              "const": "string"
+            },
+            "nullable": {
+              "const": false
+            },
+            "description": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        "geoenrich:admin_states": {
+          "type": "object",
+          "required": [
+            "type",
+            "nullable",
+            "description"
+          ],
+          "properties": {
+            "type": {
+              "const": "string"
+            },
+            "nullable": {
+              "const": false
+            },
+            "description": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        "geoenrich:admin_districts": {
+          "type": "object",
+          "required": [
+            "type",
+            "nullable",
+            "description"
+          ],
+          "properties": {
+            "type": {
+              "const": "string"
+            },
+            "nullable": {
+              "const": false
+            },
+            "description": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        }
+      }
+    },
+    "source": {
+      "type": "object",
+      "required": [
+        "product",
+        "provider",
+        "license",
+        "url",
+        "citation"
+      ],
+      "properties": {
+        "product": {
+          "type": "string",
+          "minLength": 1
+        },
+        "provider": {
+          "type": "string",
+          "minLength": 1
+        },
+        "license": {
+          "description": "SPDX license identifier, or other when the terms at url have none",
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9.+-]*$"
+        },
+        "url": {
+          "description": "Page that states the terms",
+          "type": "string",
+          "pattern": "^https?://\\S+$"
+        },
+        "citation": {
+          "type": "string",
+          "minLength": 1
+        },
+        "doi": {
+          "type": "string",
+          "pattern": "^10[.][0-9]{4,9}/\\S+$"
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "geoenrich:backend": {
+            "const": "majortom-index"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "taco:extensions": {
+            "contains": {
+              "type": "string",
+              "pattern": "^https://asterisk[.]coop/taco/spec/extensions/majortom/v1[.][0-9]+[.][0-9]+/schema[.]json$"
+            }
+          }
+        },
+        "required": [
+          "geoenrich:index_url"
+        ]
+      },
+      "else": {
+        "properties": {
+          "taco:extensions": {
+            "contains": {
+              "type": "string",
+              "pattern": "^https://asterisk[.]coop/taco/spec/extensions/stac/v1[.][0-9]+[.][0-9]+/schema[.]json$"
+            }
+          }
+        },
+        "not": {
+          "required": [
+            "geoenrich:index_url"
+          ]
+        }
+      }
+    },
+    {
+      "description": "Only the public MajorTOM index has a known source, and it always records it",
+      "if": {
+        "required": [
+          "geoenrich:index_url"
+        ],
+        "properties": {
+          "geoenrich:index_url": {
+            "const": "https://data.source.coop/major-tom/index/global.parquet"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "geoenrich:index_source"
+        ]
+      },
+      "else": {
+        "not": {
+          "required": [
+            "geoenrich:index_source"
+          ]
+        }
+      }
+    }
+  ]
+}

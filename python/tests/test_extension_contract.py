@@ -241,6 +241,26 @@ def test_extensions_reject_conflicting_collection_metadata() -> None:
         contract.extension_metadata()
 
 
+class Joined(CollectionTagged):
+    __taco_joined_metadata__: ClassVar[frozenset[str]] = frozenset({"names"})
+
+    def collection_metadata(self) -> Mapping[str, Any]:
+        key, _, value = self.value.partition("=")
+        return {"names": {key: value}}
+
+
+def test_joined_collection_metadata_still_conflicts_on_a_shared_key() -> None:
+    def joined(first: str, second: str) -> taco.Contract:
+        return taco.Contract(
+            structure=["folder/data.bin"],
+            metadata=[taco.Level("samples", tag=Joined(first)), taco.Level("sample", tag=Joined(second))],
+        )
+
+    assert joined("a=1", "b=2").extension_metadata() == {"tag:names": {"a": "1", "b": "2"}}
+    with pytest.raises(ContractError, match="conflicting collection metadata 'tag:names'"):
+        joined("a=1", "a=2").extension_metadata()
+
+
 def test_collection_rejects_metadata_that_conflicts_with_an_extension() -> None:
     contract = taco.Contract(
         structure=["data.bin"],
@@ -277,4 +297,25 @@ def test_append_rejects_changed_extension_metadata(tmp_path: Path) -> None:
     with taco.open_writer(tagged("second"), output, append=True) as writer:
         writer.add(taco.Sample(id="second", assets=b"y"))
         with pytest.raises(WriterError, match="different extension metadata"):
+            writer.run()
+
+
+class WithMode(CollectionTagged):
+    def collection_metadata(self) -> Mapping[str, Any]:
+        return {"setting": self.value, "mode": "strict"}
+
+
+def test_append_rejects_extension_metadata_the_dataset_lacks(tmp_path: Path) -> None:
+    # Only a newer built-in version may add collection fields on append.
+    def tagged(extension: CollectionTagged) -> taco.Collection:
+        return collection(taco.Contract(structure=["data.bin"], metadata=[taco.Level("samples", tag=extension)]))
+
+    output = tmp_path / "dataset"
+    with taco.open_writer(tagged(CollectionTagged("first")), output) as writer:
+        writer.add(taco.Sample(id="first", assets=b"x"))
+        writer.run()
+
+    with taco.open_writer(tagged(WithMode("first")), output, append=True) as writer:
+        writer.add(taco.Sample(id="second", assets=b"y"))
+        with pytest.raises(WriterError, match=r"different extension metadata: \['tag:mode'\]"):
             writer.run()

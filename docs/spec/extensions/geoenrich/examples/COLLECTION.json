@@ -87,7 +87,7 @@
     "sample": {}
   },
   "taco:extensions": [
-    "https://asterisk.coop/taco/spec/extensions/geoenrich/v1.0.0/schema.json",
+    "https://asterisk.coop/taco/spec/extensions/geoenrich/v1.1.0/schema.json",
     "https://asterisk.coop/taco/spec/extensions/majortom/v1.0.0/schema.json",
     "https://asterisk.coop/taco/spec/extensions/stac/v1.0.0/schema.json"
   ],
@@ -104,5 +104,38 @@
   "majortom:sep": "_",
   "majortom:centroid": "stac:centroid",
   "geoenrich:backend": "majortom-index",
-  "geoenrich:index_url": "https://data.source.coop/major-tom/index/global.parquet"
+  "geoenrich:index_url": "https://data.source.coop/major-tom/index/global.parquet",
+  "geoenrich:sources": {
+    "elevation": {
+      "product": "Copernicus DEM GLO-30",
+      "provider": "European Space Agency, Copernicus",
+      "license": "other",
+      "url": "https://docs.sentinel-hub.com/api/latest/static/files/data/dem/resources/license/License-COPDEM-30.pdf",
+      "citation": "(c) DLR e.V. 2010-2014 and (c) Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved."
+    },
+    "population": {
+      "product": "Gridded Population of the World v4.11, population density",
+      "provider": "NASA SEDAC, CIESIN, Columbia University",
+      "license": "CC-BY-4.0",
+      "url": "https://doi.org/10.7927/H49C6VHW",
+      "citation": "CIESIN - Columbia University. 2018. Gridded Population of the World, Version 4 (GPWv4): Population Density, Revision 11. Palisades, NY: NASA SEDAC.",
+      "doi": "10.7927/H49C6VHW"
+    },
+    "admin_countries": {
+      "product": "geoBoundaries CGAZ ADM0 (v6.0.0)",
+      "provider": "William and Mary geoLab",
+      "license": "CC-BY-4.0",
+      "url": "https://developers.google.com/earth-engine/datasets/catalog/WM_geoLab_geoBoundaries_600_ADM0",
+      "citation": "Runfola, D. et al. (2020). geoBoundaries: A global database of political administrative boundaries. PLoS ONE 15(4): e0231866.",
+      "doi": "10.1371/journal.pone.0231866"
+    }
+  },
+  "geoenrich:index_source": {
+    "product": "Major TOM global index",
+    "provider": "Major TOM",
+    "license": "CC-BY-4.0",
+    "url": "https://source.coop/major-tom/index",
+    "citation": "Francis, A. and Czerkawski, M. (2024). Major TOM: Expandable Datasets for Earth Observation. IGARSS 2024, 2935-2940.",
+    "doi": "10.1109/IGARSS53475.2024.10640760"
+  }
 }

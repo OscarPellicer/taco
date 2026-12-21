@@ -1,13 +1,14 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://asterisk.coop/taco/spec/extensions/geoenrich/v1.0.0/schema.json",
+  "$id": "https://asterisk.coop/taco/spec/extensions/geoenrich/v1.1.0/schema.json",
   "title": "GeoEnrich",
   "description": "Environmental, socioeconomic and administrative variables of each sample.",
   "type": "object",
   "required": [
     "taco:extensions",
     "taco:metadata",
-    "geoenrich:backend"
+    "geoenrich:backend",
+    "geoenrich:sources"
   ],
   "properties": {
     "taco:extensions": {
@@ -18,7 +19,7 @@
       "allOf": [
         {
           "contains": {
-            "const": "https://asterisk.coop/taco/spec/extensions/geoenrich/v1.0.0/schema.json"
+            "const": "https://asterisk.coop/taco/spec/extensions/geoenrich/v1.1.0/schema.json"
           }
         }
       ]
@@ -38,6 +39,37 @@
     "geoenrich:index_url": {
       "type": "string",
       "minLength": 1
+    },
+    "geoenrich:sources": {
+      "description": "Where each variable comes from, keyed by variable name",
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": {
+        "enum": [
+          "admin_countries",
+          "admin_districts",
+          "admin_states",
+          "cisi",
+          "elevation",
+          "gdp",
+          "human_modification",
+          "population",
+          "precipitation",
+          "soil_bulk_density",
+          "soil_carbon",
+          "soil_clay",
+          "soil_ph",
+          "soil_sand",
+          "temperature"
+        ]
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/source"
+      }
+    },
+    "geoenrich:index_source": {
+      "description": "Where the MajorTOM index comes from, only for the public index",
+      "$ref": "#/$defs/source"
     }
   },
   "propertyNames": {
@@ -50,7 +82,9 @@
       {
         "enum": [
           "geoenrich:backend",
-          "geoenrich:index_url"
+          "geoenrich:index_source",
+          "geoenrich:index_url",
+          "geoenrich:sources"
         ]
       }
     ]
@@ -388,6 +422,45 @@
           "additionalProperties": false
         }
       }
+    },
+    "source": {
+      "type": "object",
+      "required": [
+        "product",
+        "provider",
+        "license",
+        "url",
+        "citation"
+      ],
+      "properties": {
+        "product": {
+          "type": "string",
+          "minLength": 1
+        },
+        "provider": {
+          "type": "string",
+          "minLength": 1
+        },
+        "license": {
+          "description": "SPDX license identifier, or other when the terms at url have none",
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9.+-]*$"
+        },
+        "url": {
+          "description": "Page that states the terms",
+          "type": "string",
+          "pattern": "^https?://\\S+$"
+        },
+        "citation": {
+          "type": "string",
+          "minLength": 1
+        },
+        "doi": {
+          "type": "string",
+          "pattern": "^10[.][0-9]{4,9}/\\S+$"
+        }
+      },
+      "additionalProperties": false
     }
   },
   "allOf": [
@@ -424,6 +497,31 @@
         "not": {
           "required": [
             "geoenrich:index_url"
+          ]
+        }
+      }
+    },
+    {
+      "description": "Only the public MajorTOM index has a known source, and it always records it",
+      "if": {
+        "required": [
+          "geoenrich:index_url"
+        ],
+        "properties": {
+          "geoenrich:index_url": {
+            "const": "https://data.source.coop/major-tom/index/global.parquet"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "geoenrich:index_source"
+        ]
+      },
+      "else": {
+        "not": {
+          "required": [
+            "geoenrich:index_source"
           ]
         }
       }
