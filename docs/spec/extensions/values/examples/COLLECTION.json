@@ -20,7 +20,18 @@
     "preview.jpg"
   ],
   "taco:metadata": {
-    "samples": {},
+    "samples": {
+      "scene:biomass": {
+        "type": "double",
+        "nullable": true,
+        "description": "Above-ground biomass, mean over the scene, Mg ha-1"
+      },
+      "scene:cropland": {
+        "type": "double",
+        "nullable": false,
+        "description": "Share of the scene under crops, percent"
+      }
+    },
     "sample": {}
   },
   "taco:extensions": [
@@ -73,5 +84,14 @@
         "quantity": "rendered"
       }
     ]
+  },
+  "values:columns": {
+    "scene:biomass": {
+      "unit": "Mg ha-1",
+      "nodata": -9999
+    },
+    "scene:cropland": {
+      "unit": "%"
+    }
   }
 }

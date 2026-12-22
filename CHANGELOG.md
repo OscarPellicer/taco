@@ -10,6 +10,8 @@ JavaScript reader are documented here. The format follows
 
 - Values 1.2.0 adds the quantity `rendered` for bands stored as a picture made
   for viewing, whose values no scale and offset convert to a physical quantity.
+- Values 1.2.0 adds `values:columns`: the scale, offset, unit, nodata and
+  quantity of numeric metadata fields. `values:files` becomes optional.
 
 ### Changed
 
