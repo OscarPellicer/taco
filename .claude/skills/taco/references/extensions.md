@@ -297,8 +297,9 @@ and `VH`. A mixed stack uses `[{"band": ..., "instruments": [...]}]` in file ord
 (Instrument 1.1.0). Known IDs resolve against the bundled AEOI catalogue. Use
 `instruments=...` for new IDs or AEOI entries without bands. A band of such a
 record may give only its `common_name` when the camera has no published band
-response (Instrument 1.2.0). Pass an `Instrument` model so the writer resolves
-known records. Refresh the catalogue with
+response (Instrument 1.2.0). In the per-band list, `"instruments": []` marks a
+band that no instrument records, such as an alpha channel (Instrument 1.2.0).
+Pass an `Instrument` model so the writer resolves known records. Refresh the catalogue with
 `python tools/update_aeoi.py`.
 
 ## ML

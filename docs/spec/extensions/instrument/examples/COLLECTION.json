@@ -18,6 +18,7 @@
     "s1.tif",
     "stack.tif",
     "photo.jpg",
+    "rgba.png",
     "mask.tif"
   ],
   "taco:metadata": {
@@ -103,7 +104,34 @@
         "green",
         "blue"
       ]
-    }
+    },
+    "rgba.png": [
+      {
+        "band": "B4",
+        "instruments": [
+          "MSI_S2A",
+          "MSI_S2B"
+        ]
+      },
+      {
+        "band": "B3",
+        "instruments": [
+          "MSI_S2A",
+          "MSI_S2B"
+        ]
+      },
+      {
+        "band": "B2",
+        "instruments": [
+          "MSI_S2A",
+          "MSI_S2B"
+        ]
+      },
+      {
+        "band": "alpha",
+        "instruments": []
+      }
+    ]
   },
   "instrument:instruments": {
     "CSAR_S1A": {

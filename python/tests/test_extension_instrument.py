@@ -12,6 +12,7 @@ import taco
 from taco.errors import CollectionError
 from taco.extensions._builtin.instrument.models import _catalogue, _radar_bands, _source
 from taco.extensions.collection.instrument import Instrument
+from taco.extensions.collection.values import Band, Values
 
 S2 = {"instruments": ["MSI_S2A", "MSI_S2B"], "bands": ["B2", "B4"]}
 S1 = {"instruments": ["CSAR_S1A", "CSAR_S1C"], "bands": ["VV", "VH"]}
@@ -237,6 +238,42 @@ def test_a_camera_without_a_published_response_names_only_its_colours(tmp_path: 
     assert taco.validate(path).ok
 
 
+RGBA = [
+    *({"band": band, "instruments": ["MSI_S2A", "MSI_S2B"]} for band in ("B4", "B3", "B2")),
+    {"band": "alpha", "instruments": []},
+]
+
+
+def test_a_band_from_no_instrument_has_an_empty_list(tmp_path: Path) -> None:
+    value = taco.Collection(
+        contract=taco.Contract(structure=["cam.tif"]),
+        id="instruments",
+        description="Instruments",
+        licenses=["MIT"],
+        providers=["me"],
+        instrument=Instrument(files={"cam.tif": RGBA}),
+        values=Values(files={"cam.tif": [Band(name) for name in ("B4", "B3", "B2", "alpha")]}),
+    )
+    path = write(tmp_path, value)
+    values = stored(path)
+    assert values["instrument:files"] == {"cam.tif": RGBA}
+    assert sorted(values["instrument:instruments"]) == ["MSI_S2A", "MSI_S2B"]
+    assert taco.validate(path).ok
+
+
+def test_a_file_needs_one_band_from_an_instrument() -> None:
+    with pytest.raises(ValidationError, match="at least one band must come from an instrument"):
+        Instrument(files={"cam.tif": [{"band": "alpha", "instruments": []}]})
+
+
+def test_instrument_1_1_0_needs_an_instrument_on_every_band(tmp_path: Path) -> None:
+    old = "https://asterisk.coop/taco/spec/extensions/instrument/v1.1.0/schema.json"
+    path = write(tmp_path, collection(files={"cam.tif": RGBA}))
+    document = json.loads((path / "COLLECTION.json").read_text())
+    (path / "COLLECTION.json").write_text(json.dumps({**document, "taco:extensions": [old]}))
+    assert not taco.validate(path).ok
+
+
 def test_instrument_1_1_0_still_validates_but_needs_band_numbers(tmp_path: Path) -> None:
     old = "https://asterisk.coop/taco/spec/extensions/instrument/v1.1.0/schema.json"
     measured = write(
@@ -289,7 +326,7 @@ def test_a_bandless_aeoi_instrument_takes_custom_bands_band_by_band() -> None:
     [
         ({"s2.tif": []}, "at least 1 item"),
         ({"s2.tif": [{"band": "B2", "instruments": ["CSAR_S1A"]}]}, "lists bands ['B2'] that 'CSAR_S1A' does not have"),
-        ({"s2.tif": [{"band": "B2", "instruments": []}]}, "at least 1 item"),
+        ({"s2.tif": [{"band": "B2", "instruments": []}]}, "at least one band must come from an instrument"),
         ({"s2.tif": [{"band": "B2", "instruments": ["MSI_S2A", "MSI_S2A"]}]}, "must not repeat a name"),
         ({"s2.tif": [{"band": " ", "instruments": ["MSI_S2A"]}]}, "String should match pattern"),
         ({"s2.tif": [{"band": "B2", "instruments": ["MSI_S2A"], "nodata": 0}]}, "Extra inputs are not permitted"),

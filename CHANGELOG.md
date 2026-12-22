@@ -11,6 +11,8 @@ JavaScript reader are documented here. The format follows
 - Instrument 1.2.0 lets a band of a supplied record give only its `common_name`,
   for cameras without a published band response. The schema checks
   `common_name` and `gsd` on every band.
+- Instrument 1.2.0 accepts an empty `instruments` list for a band that no
+  instrument records, such as an alpha channel, in a file listed band by band.
 
 ### Changed
 

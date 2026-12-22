@@ -5,7 +5,16 @@ from functools import cache
 from importlib.resources import files
 from typing import TYPE_CHECKING, Annotated, Any, ClassVar, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator, model_serializer, model_validator
+from pydantic import (
+    AfterValidator,
+    BaseModel,
+    ConfigDict,
+    Field,
+    StringConstraints,
+    field_validator,
+    model_serializer,
+    model_validator,
+)
 
 if TYPE_CHECKING:  # pragma: no cover - typing only
     from ....contract.contract import Contract
@@ -149,12 +158,12 @@ class _FileRecord(BaseModel):
 
 
 class _BandEntry(BaseModel):
-    """One band of a file and the instruments that can provide it."""
+    """One band of a file and the instruments that can provide it; none for an alpha or a mask band."""
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     band: _Name
-    instruments: list[_Name] = Field(min_length=1)
+    instruments: list[_Name]
 
     @field_validator("instruments")
     @classmethod
@@ -164,7 +173,13 @@ class _BandEntry(BaseModel):
         return values
 
 
-_File = _FileRecord | Annotated[list[_BandEntry], Field(min_length=1)]
+def _some_instrument(entries: list[_BandEntry]) -> list[_BandEntry]:
+    if not any(entry.instruments for entry in entries):
+        raise ValueError("at least one band must come from an instrument")
+    return entries
+
+
+_File = _FileRecord | Annotated[list[_BandEntry], Field(min_length=1), AfterValidator(_some_instrument)]
 
 
 def _bands(file: _File) -> list[tuple[str, list[str]]]:

@@ -53,6 +53,10 @@ Instrument(
 )
 ```
 
+A file that holds a band from no sensor beside sensor bands (the alpha channel of
+an RGBA picture, a usable-data mask) lists its bands one by one and gives that band
+an empty `instruments` list. Keep the file as the release ships it.
+
 A file whose bands come from no sensor (an elevation model, a model output) gets
 no entry in `instrument`. Its bands are still named and described, in the
 `values` extension:

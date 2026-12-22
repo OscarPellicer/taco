@@ -94,6 +94,25 @@ For example, Sentinel-2 bands and Sentinel-1 polarizations can share a file:
 
 Two entries may share a band name; their positions distinguish them.
 
+An entry with an empty `instruments` list is a band that no instrument records,
+such as the alpha channel of an RGBA picture or a usable-data mask stored beside
+the image bands. At least one entry of the file MUST list an instrument; a file
+without any instrument band has no entry in `instrument:files`. Describe the
+other band in [Values](values.md), whose band names follow this list:
+
+```json
+"instrument:files": {
+  "image.png": [
+    {"band": "B4", "instruments": ["OLI_L8", "OLI2_L9"]},
+    {"band": "B3", "instruments": ["OLI_L8", "OLI2_L9"]},
+    {"band": "B2", "instruments": ["OLI_L8", "OLI2_L9"]},
+    {"band": "alpha", "instruments": []}
+  ]
+}
+```
+
+Instrument 1.1.0 requires an instrument on every entry.
+
 Every key of `instrument:files` MUST be a declaration in `taco:structure`. The writer
 resolves known identifiers from AEOI, copies only the bands in use, and records the
 catalogue version and commit. A custom record needs a non-empty `name`, `type` and
