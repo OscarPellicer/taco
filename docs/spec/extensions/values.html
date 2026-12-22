@@ -79,8 +79,9 @@
 <li><strong>Owner:</strong> Asterisk Labs</li>
 </ul>
 <p><a href="values/v1.2.0/schema.json">JSON Schema</a> · <a href="values/examples/COLLECTION.json">Example</a> · <a href="values/v1.1.0/schema.json">Version 1.1.0</a> · <a href="values/v1.0.0/schema.json">Version 1.0.0</a></p>
-<p>Values records each band's scale, offset, unit, nodata and optional quantity. Apply
-<code>physical = stored * scale + offset</code> after checking for nodata.</p>
+<p>Values records each band's scale, offset, unit, nodata and optional quantity, and
+the same keys for numeric metadata fields. Apply <code>physical = stored * scale + offset</code>
+after checking for nodata.</p>
 <h2 class="part" id="collection-fields">Collection fields</h2>
 <table class="spec">
 <thead>
@@ -95,6 +96,11 @@
 <td><code>values:files</code></td>
 <td>object</td>
 <td>For each structure declaration, its bands in file order</td>
+</tr>
+<tr>
+<td><code>values:columns</code></td>
+<td>object</td>
+<td>For each numeric metadata field, how to read its values</td>
 </tr>
 </tbody>
 </table>
@@ -184,11 +190,23 @@ measured quantity outside the list.</p>
 order MUST match.</p>
 <p>If <code>labels:files</code> lists a file, <code>values:files</code> MUST NOT set <code>nodata</code> or <code>quantity</code> for it.
 Mark codes without ground truth in <a href="labels.html">Labels</a>.</p>
-<p>The writer and <code>taco.validate()</code> check agreement with Instrument and Labels.</p>
+<p>A dataset MUST store <code>values:files</code>, <code>values:columns</code>, or both, and neither may be empty.</p>
+<pre><code class="language-json">&quot;values:columns&quot;: {
+  &quot;scene:biomass&quot;: {&quot;unit&quot;: &quot;Mg ha-1&quot;, &quot;nodata&quot;: -9999},
+  &quot;scene:cropland&quot;: {&quot;unit&quot;: &quot;%&quot;}
+}
+</code></pre>
+<p>Each key of <code>values:columns</code> MUST be a field in <code>taco:metadata</code>, at one or more
+levels, that stores numbers or lists of numbers. Its entry takes the keys of a
+band except <code>band</code>, at least one of them, with the same meaning. They apply to
+every value of the field, and to each element of a list. If <code>labels:columns</code>
+lists a field, <code>values:columns</code> MUST NOT set <code>nodata</code> or <code>quantity</code> for it.</p>
+<p>The writer and <code>taco.validate()</code> check agreement with Instrument and Labels, and
+that each column is a numeric metadata field.</p>
 <h2 class="part" id="level-fields">Level fields</h2>
 <p>None.</p>
 <h2 class="part" id="writer">Writer</h2>
-<pre><code class="language-python">from taco.extensions.collection.values import Band, Values
+<pre><code class="language-python">from taco.extensions.collection.values import Band, Column, Values
 
 taco.Collection(
     ...,
@@ -201,11 +219,12 @@ taco.Collection(
             &quot;s1.tif&quot;: [Band(&quot;VV&quot;, unit=&quot;dB&quot;, nodata=float(&quot;nan&quot;), quantity=&quot;sigma0&quot;)],
             &quot;dem.tif&quot;: [Band(&quot;elevation&quot;, unit=&quot;m&quot;, nodata=-32768)],
             &quot;preview.jpg&quot;: [Band(name, quantity=&quot;rendered&quot;) for name in (&quot;red&quot;, &quot;green&quot;, &quot;blue&quot;)],
-        }
+        },
+        columns={&quot;scene:biomass&quot;: Column(unit=&quot;Mg ha-1&quot;, nodata=-9999), &quot;scene:cropland&quot;: Column(unit=&quot;%&quot;)},
     ),
 )
 </code></pre>
-<p>A band may also be a dictionary with the same keys. <code>nodata=float(&quot;nan&quot;)</code> is stored as <code>&quot;nan&quot;</code>, and <code>nodata=2**64 - 1</code> as <code>&quot;18446744073709551615&quot;</code>.</p>
+<p>A band or a column may also be a dictionary with the same keys. <code>nodata=float(&quot;nan&quot;)</code> is stored as <code>&quot;nan&quot;</code>, and <code>nodata=2**64 - 1</code> as <code>&quot;18446744073709551615&quot;</code>.</p>
 
     </article>
 
