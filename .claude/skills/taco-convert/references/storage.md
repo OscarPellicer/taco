@@ -7,7 +7,9 @@ Each section gives the rule for one kind of release file and the reason for it.
 A GeoTIFF, an ENVI file or any raster whose compression loses nothing goes to a Rumi
 Image with the same data type, the same band order and the same grid. Do not convert
 integers to floats, apply the scale factor or replace nodata values: `values` records
-the scale, the offset and the nodata value, and a reader applies them.
+the scale, the offset and the nodata value, and a reader applies them. A GeoTIFF
+with an internal validity mask (`MaskFlags.per_dataset` in `src.mask_flag_enums`)
+keeps its bytes, because Rumi has no mask.
 
 Several dates of the same grid go to one Rumi Cube with axes (time, band, row,
 column) and one time per step. Dates on different grids stay separate files, declared
@@ -38,11 +40,12 @@ A PNG or TIFF that holds data (class codes, 16-bit measurements, one band of a
 sensor) goes to Rumi like any other raster. The check then compares pixel values,
 because a PNG encoder will not write the same bytes twice.
 
-JPEG 2000 files and GeoTIFFs with JPEG compression carry a grid and sensor bands, so
-they go to Rumi with their decoded values, and `release:encoding` records the
-original encoding. The decoded values are fixed by the file, so the check compares
-them exactly. The container grows, because the lossy file was smaller than any
-lossless copy of its pixels. Say so in the description.
+A raster with lossy compression (a GeoTIFF with JPEG compression, a lossy JPEG
+2000) keeps its bytes too, so that the release can be rebuilt. Store its decoded
+values in Rumi instead only if the user asks: then `release:encoding` records the
+original encoding, the check compares the decoded values exactly and lists the file
+in its report as compared by value, and the description says that the original
+file cannot be rebuilt and why the container grew.
 
 ## Video and audio
 
@@ -58,10 +61,10 @@ and store it by the rules above: the bytes of a JPEG stay as they are, and an ar
 goes to Rumi. Every other column becomes a metadata column.
 
 The check rebuilds the table from the container and compares it with the original
-row by row and value by value, including the image bytes. It does not compare the
-Parquet files byte for byte, because the bytes of a Parquet file depend on the
-library version, the compression and the row-group size that wrote it, while the
-content does not.
+row by row and value by value, including the images: the bytes of a picture kept as
+bytes, the values of an array stored in Rumi. It does not compare the Parquet files
+byte for byte, because the bytes of a Parquet file depend on the library version,
+the compression and the row-group size that wrote it, while the content does not.
 
 ## Index and annotation files
 
@@ -72,9 +75,8 @@ needs the original order of the rows, and sometimes the exact printed form of a
 number (`12.50`), which goes in a `release:` column beside the numeric value.
 
 Boxes, points and polygons in pixel coordinates go to columns that `annotation`
-describes. TACO stores polygons clockwise and without repeating the first vertex. If
-the release uses another order, add a `release:` column that records what was
-changed, so the check can restore it.
+describes. TACO stores the coordinates as given, so keep the release's vertex order
+and its closing vertex.
 
 Vector files in map coordinates (Shapefile, GeoJSON, GeoPackage) are stored as their
 original bytes. If a model needs them as a raster mask, store that mask too as a Rumi
@@ -147,15 +149,23 @@ is a different datum.
 Three things follow from this:
 
 - **The check compares definitions.** `pyproj.CRS.from_user_input(info.crs)` must
-  equal `pyproj.CRS.from_wkt(src.crs.to_wkt())`.
+  equal the file's projection ignoring axis order, the rule Rumi uses to store a
+  code: `.equals(src.crs.to_wkt(), ignore_axis_order=True)`.
 - **The original text is kept when it has no code.** A code or a PROJJSON document
   keeps the definition and loses the names the authors wrote. Store the file's WKT
   in `release:crs_wkt` whenever Rumi did not store a plain code that the file
-  itself names.
+  itself names. Decide it from what Rumi stored (`rumi.info(...).crs`) and from the
+  code written in the file's own text, never from `to_epsg()` or `to_authority()`
+  (`named_code` in the example).
 - **The `stac` fields hold a code only.** `proj_code` accepts `AUTHORITY:CODE`
   (`EPSG:32630`, `ESRI:54009`). For a projection without a code, leave out the three
   `proj_*` fields and give `geometry`, the footprint in longitude and latitude. The
   grid itself is in the Rumi file.
+
+When the file's `AREA_OR_POINT` tag is `Point`, pass `pixel_is_point=True` to
+`rumi.write` with the transform of the pixel centres,
+`src.transform * Affine.translation(0.5, 0.5)`: rasterio gives the corners, and Rumi
+reads the coordinates of a PixelIsPoint grid as centres.
 
 Rumi stores a geographic or projected grid in two dimensions. If the file's
 projection adds a height axis (a compound projection) or is a local grid without a

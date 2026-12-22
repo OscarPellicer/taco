@@ -1,10 +1,10 @@
 # When TACO or a catalogue lacks something
 
-A missing piece does not stop a conversion, with one exception (a projection that
-Rumi cannot store). Convert with what TACO accepts today, and open an issue or a pull
+A missing piece does not stop a conversion, except in the cases below that say
+stop. Convert with what TACO accepts today, and open an issue or a pull
 request in the project that owns the missing piece. Never edit an installed library
 to get a build through, and never write your own keys into the namespace of a
-built-in extension: the writer and `taco.validate` reject them.
+built-in extension: `taco.validate` rejects them.
 
 ## An instrument that the catalogue lacks
 
