@@ -6,9 +6,12 @@ JavaScript reader are documented here. The format follows
 
 ## Unreleased
 
+## 0.20.0 - 2026-12-22
+
 ### Added
 
 - GeoEnrich 1.1.0 records the source and licence of each variable in `geoenrich:sources`.
+- The `taco-convert` agent skill converts an existing dataset to TACO and checks it 1:1.
 
 ### Changed
 
