@@ -13,9 +13,11 @@ JavaScript reader are documented here. The format follows
 ### Changed
 
 - Datasets declaring GeoEnrich 1.0.0 remain valid, and appending to them adds the sources.
+- The core builds with Karu 0.6.3 instead of 0.6.2.
 
 ### Fixed
 
+- On Windows, the core reads environment variables that Python or R set after loading it.
 - The playground places Rumi previews in ETRS89 UTM zones, EPSG 25828 to 25838,
   on the map. It showed them only in the side panel before.
 - The playground zooms in to level 20.
