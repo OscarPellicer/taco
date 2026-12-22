@@ -8,7 +8,8 @@ JavaScript reader are documented here. The format follows
 
 ### Added
 
-- ML 1.2.0 adds optional `ml:names`, a short name for each input and target.
+- ML 1.2.0 adds optional `ml:names`, a short name for each input and target, and
+  `ml:tasks`, the task of an input or target when `tasks` lists several.
 
 ### Changed
 

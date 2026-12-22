@@ -176,6 +176,7 @@ smallest result:
 | Fact | Where |
 | --- | --- |
 | Which files and fields a model reads and which it predicts, and a short name for each | `ml` (`ML(inputs=..., targets=..., names=...)`) |
+| The task of each input or target, when `tasks` lists several | `ml` (`tasks=...`): a task from `tasks`, or the field holding each sample's task |
 | Sensor and bands of each file, in file order | `instrument` |
 | Scale, offset, unit, nodata and physical quantity of each band | `values` |
 | Class code, name and description; codes without ground truth | `labels`, with `nodata=True` on those codes |

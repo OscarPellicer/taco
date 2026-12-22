@@ -302,6 +302,9 @@ INVALID: dict[str, tuple[str, Callable[[dict[str, Any]], Any]]] = {
     "ml name starts with a digit": ("ml", lambda d: d["ml:names"].update({"s2.tif": "2a"})),
     "ml name with a dash": ("ml", lambda d: d["ml:names"].update({"s2.tif": "sentinel-2"})),
     "ml names a blank entry": ("ml", lambda d: d["ml:names"].update({" ": "blank"})),
+    "ml tasks empty": ("ml", lambda d: d.update({"ml:tasks": {}})),
+    "ml task not a string": ("ml", lambda d: d["ml:tasks"].update({"mask.tif": ["segmentation"]})),
+    "ml task blank": ("ml", lambda d: d["ml:tasks"].update({"mask.tif": " "})),
     "ml level field": (
         "ml",
         lambda d: sample(d).update({"ml:split": {"type": "string", "nullable": False, "description": ""}}),
@@ -527,11 +530,13 @@ def test_ml_needs_inputs_or_targets(missing: str) -> None:
     assert errors(doc) == []
 
 
-def test_only_ml_1_2_0_knows_names() -> None:
+def test_only_ml_1_2_0_knows_names_and_tasks() -> None:
     doc = copy.deepcopy(example("ml"))
     doc["taco:extensions"] = [f"{BASE}/ml/v1.1.0/schema.json"]
     assert errors(doc)
     doc.pop("ml:names")
+    assert errors(doc)
+    doc.pop("ml:tasks")
     assert errors(doc) == []
 
 

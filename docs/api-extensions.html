@@ -364,8 +364,8 @@ True</code></pre>
       <p>Fields and rules: <a href="spec/extensions/labels.html">Labels extension</a>.</p>
 
       <h3 id="ml">ML</h3>
-<pre><code class="sig language-python">ML(*, inputs=[], targets=[], names={})</code></pre>
-      <p>Which structure declarations or metadata fields a model reads and which it predicts. Inputs, targets or both, and no entry in both lists. An unlabelled dataset, such as a pretraining set, gives inputs only. <code>names</code>, if given, gives every entry a short name of letters, digits and underscores, such as <code>flood</code> for <code>mask.tif</code>.</p>
+<pre><code class="sig language-python">ML(*, inputs=[], targets=[], names={}, tasks={})</code></pre>
+      <p>Which structure declarations or metadata fields a model reads and which it predicts. Inputs, targets or both, and no entry in both lists. An unlabelled dataset, such as a pretraining set, gives inputs only. <code>names</code>, if given, gives every entry a short name of letters, digits and underscores, such as <code>flood</code> for <code>mask.tif</code>. <code>tasks</code> gives the task an entry serves when <code>tasks</code> of the collection lists several: one of those, or a metadata field holding each sample's task.</p>
 <pre><code class="language-python">from taco.extensions.collection.ml import ML
 
 contract = taco.Contract(structure=["s2.tif", "mask.tif"])

@@ -64,6 +64,17 @@
         "type": "string",
         "pattern": "^[A-Za-z][A-Za-z0-9_]*$"
       }
+    },
+    "ml:tasks": {
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": {
+        "pattern": "\\S"
+      },
+      "additionalProperties": {
+        "type": "string",
+        "pattern": "\\S"
+      }
     }
   },
   "propertyNames": {
@@ -77,7 +88,8 @@
         "enum": [
           "ml:inputs",
           "ml:targets",
-          "ml:names"
+          "ml:names",
+          "ml:tasks"
         ]
       }
     ]

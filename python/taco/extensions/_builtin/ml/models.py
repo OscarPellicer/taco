@@ -31,6 +31,40 @@ def _name_problems(entries: list[str], names: dict[str, Any]) -> list[str]:
     return problems
 
 
+def _holds_text(spec: str) -> bool:
+    """Whether a field type is a string or a list of strings."""
+    import pyarrow as pa
+
+    from ....contract.types import parse_type
+
+    dtype = parse_type(spec)
+    if pa.types.is_list(dtype) or pa.types.is_large_list(dtype):
+        dtype = dtype.value_type
+    return bool(pa.types.is_string(dtype) or pa.types.is_large_string(dtype))
+
+
+def _task_problems(entries: list[str], tasks: dict[str, Any], contract: Contract | None = None) -> list[str]:
+    """Return tasks given for anything but an entry, and task fields the contract cannot hold."""
+    problems = []
+    unknown = [entry for entry in tasks if entry not in entries]
+    if unknown:
+        problems.append(f"ml:tasks {unknown} are not in ml:inputs or ml:targets")
+    if contract is None:
+        return problems
+    for entry, task in tasks.items():
+        # A task field has a ':', as ml entries do; a task name never does.
+        if not isinstance(task, str) or ":" not in task:
+            continue
+        levels = [level for level, fields in contract.metadata.items() if task in fields]
+        if not levels:
+            problems.append(f"ml:tasks field {task!r} of {entry!r} is not a metadata field")
+        elif len(levels) > 1:
+            problems.append(f"ml:tasks field {task!r} of {entry!r} appears at more than one level {levels}")
+        elif not _holds_text(contract.metadata[levels[0]][task].type):
+            problems.append(f"ml:tasks field {task!r} of {entry!r} must hold a string or a list of strings")
+    return problems
+
+
 def _entry_problems(inputs: list[str], targets: list[str], contract: Contract) -> list[str]:
     """Return invalid or ambiguous entries."""
     fields: dict[str, list[str]] = {}
@@ -56,7 +90,9 @@ class ML(BaseModel):
     Each entry is a structure declaration, such as ``"s2.tif"``, or a metadata
     field, such as ``"scene:category"``. Give inputs, targets or both; an
     unlabelled dataset has inputs only. ``names`` gives every entry a short
-    name, such as ``{"s1.tif": "sar", "label.tif": "flood"}``.
+    name, such as ``{"s1.tif": "sar", "label.tif": "flood"}``. ``tasks`` gives
+    the task an entry serves, one the collection lists in ``tasks``, or a
+    metadata field holding each sample's task, such as ``{"qa:answer": "qa:task"}``.
     """
 
     model_config = ConfigDict(extra="forbid", frozen=True)
@@ -67,6 +103,7 @@ class ML(BaseModel):
     inputs: list[str] = Field(default_factory=list)
     targets: list[str] = Field(default_factory=list)
     names: dict[str, str] = Field(default_factory=dict)
+    tasks: dict[str, str] = Field(default_factory=dict)
 
     @model_validator(mode="after")
     def _entries(self) -> ML:
@@ -84,10 +121,17 @@ class ML(BaseModel):
             problems = _name_problems(entries, self.names)
             if problems:
                 raise ValueError("; ".join(problems))
+        if any(not task.strip() for task in self.tasks.values()):
+            raise ValueError("ml tasks must not be empty")
+        problems = _task_problems(entries, self.tasks)
+        if problems:
+            raise ValueError("; ".join(problems))
         return self
 
     def __taco_check_contract__(self, contract: Contract) -> None:
-        problems = _entry_problems(self.inputs, self.targets, contract)
+        problems = _entry_problems(self.inputs, self.targets, contract) + _task_problems(
+            [*self.inputs, *self.targets], self.tasks, contract
+        )
         if problems:
             raise ValueError("; ".join(problems))
 
@@ -99,6 +143,10 @@ class ML(BaseModel):
         }
         if self.names:
             stored["names"] = {entry: self.names[entry] for entry in (*self.inputs, *self.targets)}
+        if self.tasks:
+            stored["tasks"] = {
+                entry: self.tasks[entry] for entry in (*self.inputs, *self.targets) if entry in self.tasks
+            }
         return stored
 
 
