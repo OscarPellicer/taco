@@ -103,10 +103,5 @@
         }
       }
     }
-  },
-  "dependentRequired": {
-    "ml:tasks": [
-      "ml:targets"
-    ]
   }
 }
